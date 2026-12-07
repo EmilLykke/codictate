@@ -772,8 +772,8 @@ mod tests {
             serde_json::from_str(r#"{"id":7,"audioPath":"C:\\clips\\sample.wav"}"#)
                 .expect("request should decode");
 
-        assert_eq!(request.id, 7);
-        assert_eq!(request.audio_path, r"C:\clips\sample.wav");
+        assert_eq!(request.id, Some(7));
+        assert_eq!(request.audio_path.as_deref(), Some(r"C:\clips\sample.wav"));
         assert!(
             serde_json::from_str::<TranscribeSessionRequest>(
                 r#"{"id":-1,"audioPath":"sample.wav"}"#
