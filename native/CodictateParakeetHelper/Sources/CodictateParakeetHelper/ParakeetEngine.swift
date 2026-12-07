@@ -133,31 +133,40 @@ final class ParakeetEngine: @unchecked Sendable {
 /// one `samples.count`. Each cut lies in the back third of the piece it ends, at the centre of
 /// the quietest 100 ms there, which in speech is a pause between words.
 func longAudioCuts(_ samples: [Float], maxSegment: Int) -> [Int] {
-  let window = 1_600  // 100 ms
-  let hop = 160  // 10 ms
   var cuts: [Int] = []
   var start = 0
   while samples.count - start > maxSegment {
-    let searchFrom = start + maxSegment * 2 / 3
-    let searchTo = start + maxSegment - window
-    var best = start + maxSegment
-    var bestEnergy = Float.infinity
-    var position = searchFrom
-    while position <= searchTo {
-      var energy: Float = 0
-      for i in position..<(position + window) { energy += samples[i] * samples[i] }
-      // `<=`: of two equally quiet windows the later one, so pieces stay long.
-      if energy <= bestEnergy {
-        bestEnergy = energy
-        best = position + window / 2
-      }
-      position += hop
-    }
-    cuts.append(best)
-    start = best
+    let cut = pauseCut(samples, start: start, maxSegment: maxSegment)
+    cuts.append(cut)
+    start = cut
   }
   cuts.append(samples.count)
   return cuts
+}
+
+/// Where to end a piece of at most `maxSegment` samples that starts at `start`: the centre of
+/// the quietest 100 ms in the piece's back third, which in speech is a pause between words.
+/// `start + maxSegment` when the piece is too short to search. `samples` must hold at least
+/// `start + maxSegment` samples.
+func pauseCut(_ samples: [Float], start: Int, maxSegment: Int) -> Int {
+  let window = 1_600  // 100 ms
+  let hop = 160  // 10 ms
+  let searchFrom = start + maxSegment * 2 / 3
+  let searchTo = start + maxSegment - window
+  var best = start + maxSegment
+  var bestEnergy = Float.infinity
+  var position = searchFrom
+  while position <= searchTo {
+    var energy: Float = 0
+    for i in position..<(position + window) { energy += samples[i] * samples[i] }
+    // `<=`: of two equally quiet windows the later one, so pieces stay long.
+    if energy <= bestEnergy {
+      bestEnergy = energy
+      best = position + window / 2
+    }
+    position += hop
+  }
+  return best
 }
 
 struct ParakeetEngineError: Error, CustomStringConvertible {

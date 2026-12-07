@@ -14,6 +14,10 @@ import {
 import { modelManager } from './model-manager'
 import { log } from '../logger'
 import type { AudioDucking } from '../audio/audio-ducking'
+import {
+  PARAKEET_STREAM_FINISH_TIMEOUT_MS,
+  stopStreamHelper,
+} from './stop-parakeet-stream'
 
 export type StreamHandlers = {
   onStopped: () => void
@@ -175,9 +179,21 @@ export async function startParakeetStream(
   return { status: 'started', session: { proc, streamDebugId } }
 }
 
+/**
+ * Stops the stream and waits until the helper has exited. With `finish` (the default) the
+ * macOS helper first finishes the open segment and types it, so this resolves after the last
+ * words are in the field; a helper that takes longer than `PARAKEET_STREAM_FINISH_TIMEOUT_MS`
+ * is killed. Without it the helper is killed at once, as a cancel wants.
+ */
 export async function stopParakeetStream(
-  session: StreamSession
+  session: StreamSession,
+  { finish = true }: { finish?: boolean } = {}
 ): Promise<void> {
-  session.proc.kill('SIGINT')
-  await session.proc.exited
+  const outcome = await stopStreamHelper(session.proc, { finish })
+  if (finish && outcome === 'killed') {
+    log('stream', 'Parakeet stream helper did not finish in time; killed it', {
+      finishTimeoutMs: PARAKEET_STREAM_FINISH_TIMEOUT_MS,
+      streamDebugId: session.streamDebugId,
+    })
+  }
 }

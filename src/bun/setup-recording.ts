@@ -661,14 +661,14 @@ export const setupRecording = (
       return true
     },
     // As Escape does: the helper has already written its text into the field, so there is
-    // nothing left to discard. The stream just ends.
+    // nothing left to discard. The stream just ends, without finishing the open segment.
     cancel: () => {
       if (appConfig.getSoundEffectsEnabled()) playCancelSound()
       if (streamStarting) {
         pendingStreamHoldReleaseWhileStarting = true
         return
       }
-      void tryStopStream()
+      void tryStopStream({ finish: false })
     },
   })
 
@@ -830,10 +830,16 @@ export const setupRecording = (
     }
   }
 
-  const tryStopStream = async () => {
+  /**
+   * Ends the stream. By default the helper finishes the open segment and types it first, and
+   * the Dictation stays claimed until it has; a cancel (`finish: false`) ends it at once.
+   */
+  const tryStopStream = async ({
+    finish = true,
+  }: { finish?: boolean } = {}) => {
     if (streamSession === null) return
     const streamDebugId = streamSession.streamDebugId
-    log('stream', 'stopping stream session', { streamDebugId })
+    log('stream', 'stopping stream session', { streamDebugId, finish })
     const session = streamSession
     const end = streamEnd
     streamSession = null
@@ -843,7 +849,7 @@ export const setupRecording = (
     pendingStreamHoldReleaseStartedAtMs = 0
     resetHoldGate()
     try {
-      await stopParakeetStream(session)
+      await stopParakeetStream(session, { finish })
     } finally {
       setTrayIdle()
       onStatusChange?.('ready')
@@ -1059,7 +1065,7 @@ export const setupRecording = (
       if (streamSession !== null) {
         log('shortcut', 'escape stopping active stream session')
         if (appConfig.getSoundEffectsEnabled()) playCancelSound()
-        void tryStopStream()
+        void tryStopStream({ finish: false })
         return
       }
       if (discardRecording()) return
