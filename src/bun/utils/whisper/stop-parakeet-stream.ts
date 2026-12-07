@@ -4,10 +4,10 @@ import type { ProcessSupervisorClock } from './engines/process-supervisor'
  * How long a stopped Live Transcription helper gets to finish before it is killed.
  *
  * On SIGINT the macOS helper does not exit at once: it reads the audio it already captured,
- * runs one last pass on the open segment (about 30-200 ms) and types the result, so the words
- * said just before the stop reach the field. That normally takes well under a second. The
- * bound is for a helper that cannot finish, such as one still compiling its Metal shaders on
- * its first run.
+ * runs one last pass on the audio after the words it has already typed (about 60-120 ms, since
+ * its window stays a few seconds long) and types the rest, so the words said just before the
+ * stop reach the field. That normally takes well under a second. The bound is for a helper
+ * that cannot finish, such as one still compiling its Metal shaders on its first run.
  */
 export const PARAKEET_STREAM_FINISH_TIMEOUT_MS = 3_000
 

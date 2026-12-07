@@ -71,32 +71,11 @@ private func transcribeFile(_ engine: ParakeetEngine, _ path: String) throws -> 
   try engine.transcribe(samples: readAudioFile16kMono(URL(fileURLWithPath: path)))
 }
 
-private func joinTranscript(_ prefix: String, _ suffix: String) -> String {
-  if prefix.isEmpty { return suffix }
-  if suffix.isEmpty { return prefix }
-  return prefix + " " + suffix
-}
-
-private func padToMinimumTranscribeLength(
-  _ samples: [Float], minimum: Int = 16_000
-) -> [Float] {
-  if samples.count >= minimum { return samples }
-  return samples + Array(repeating: 0, count: minimum - samples.count)
-}
-
-/// Live mode: full-buffer ASR sometimes returns empty (trailing silence / edge cases) while
-/// partials were non-empty — without a fallback the UI keeps stale `injectedDisplay` vs
-/// `committedText` and the next utterance looks like every other phrase was dropped.
-private func resolveLiveUtteranceText(finalRaw: String, lastPartial: String) -> String {
-  let f = finalRaw.trimmingCharacters(in: .whitespacesAndNewlines)
-  if !f.isEmpty { return f }
-  return lastPartial.trimmingCharacters(in: .whitespacesAndNewlines)
-}
-
 /// Spoken-form ASR → written-form (numbers, money, dates, etc.) via NeMo ITN
 /// ([FluidInference/text-processing-rs](https://github.com/FluidInference/text-processing-rs),
 /// built by pre-build and linked through CNemoTextProcessing).
-/// Used for one-shot `transcribe` and stream **VAD** only — live stream stays raw for stable partials.
+/// Used for one-shot `transcribe` and stream **VAD** only. Live Transcription types the raw text: a
+/// word it types is final, and ITN rewrites spans of words ("twenty one" → "21") after the fact.
 private func applyInverseTextNormalization(_ raw: String) -> String {
   let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
   guard !trimmed.isEmpty else { return "" }
@@ -588,8 +567,9 @@ struct CodictateParakeetHelperMain {
   ///
   /// **vad** — RMS VAD, one batch transcription per utterance (silence commit), paste + space.
   ///
-  /// **live** — Re-transcribe the growing buffer on a cadence (≥1s audio, no partial padding),
-  ///            updating the focused field with append-or-LCP-replace. Raw ASR text (no ITN).
+  /// **live** — Re-transcribe a sliding window about every 300 ms and type only the words two
+  ///            passes in a row agree on (LocalAgreement-2). Typed text is never taken back.
+  ///            Raw ASR text (no ITN).
   static func streamCommand(_ args: [String]) async throws {
     guard args.count >= 2 else { usage() }
     let mode = args[0]
@@ -703,178 +683,30 @@ struct CodictateParakeetHelperMain {
 
   // MARK: Live mode
 
+  /// Types only words two passes in a row agree on, and never takes typed text back
+  /// (`LiveTranscriber`). After a stop the loop drains what was captured without regular passes,
+  /// then one last pass commits everything said after the committed words.
   private static func runLiveMode(
     engine: ParakeetEngine, audioStream: AsyncStream<[Float]>, stop: StreamStop
   ) async throws {
     if liveStreamDebugEnabled() {
       logPhase(
-        "stream [live][debug] CODICTATE_LIVE_DEBUG on — logging partials, cuts, commits, discards")
+        "stream [live][debug] CODICTATE_LIVE_DEBUG on — logging passes, commits and cuts")
     }
-
-    // The 1s floor below dates from the old FluidAudio engine, which rejected < 1s of audio.
-    // The 1s floor and padding are kept as tuned, not re-tuned for parakeet.cpp, which
-    // takes any length. Do not zero-pad partial snapshots — padding
-    // makes TDT hallucinate long junk, then finals are shorter and the UI deletes huge
-    // spans. Partials only run on real ≥1s buffers; short tails are padded only once at
-    // utterance end.
-    let rmsThreshold: Float = 0.010
-    // ~1.5s @ 16kHz — longer than brief phrase gaps so one PTT hold stays fewer segments / less churn.
-    let silenceCommit = 24_000
-    let minUtterance = 2_400
-    // First partial waits for 1s of real audio (see above).
-    let minSamplesForInfer = 16_000
-    // How much new 16kHz audio between re-transcribe passes (~300ms). Smaller =
-    // snappier UI but more GPU work; wall time is still dominated by TDT on long buffers.
-    let minSamplesBetweenUpdates = 4_800
-    let maxUtterance = 16_000 * 20
-
-    var line = LiveLine()
-    var utterance: [Float] = []
-    var inSpeech = false
-    /// Live mode only: increments when the RMS gate opens a new segment after a silence commit (same process).
-    var utteranceSegmentIndex = 0
-    var silenceAccum = 0
-    var samplesSinceLastUpdate = 0
+    var live = LiveTranscriber(
+      transcribe: { try engine.transcribe(samples: $0) },
+      log: { logLiveDebug($0) })
 
     // Ends after a stop, once every chunk captured before it has been read.
     for await chunk in audioStream {
-      let rms = sqrt(chunk.map { $0 * $0 }.reduce(0, +) / Float(chunk.count))
-
-      if rms >= rmsThreshold {
-        silenceAccum = 0
-        if !inSpeech {
-          inSpeech = true
-          utteranceSegmentIndex += 1
-          utterance = []
-          samplesSinceLastUpdate = 0
-          logPhase(
-            "stream [live]: segment #\(utteranceSegmentIndex) — voice active (same process)")
-        }
-
-        utterance.append(contentsOf: chunk)
-        samplesSinceLastUpdate += chunk.count
-
-        // After a stop the loop only drains what was captured; the one pass at the end
-        // covers it, so a partial now would be typed only to be replaced.
-        let shouldEmitUpdate =
-          !stop.isRequested
-          && utterance.count >= minSamplesForInfer
-          && samplesSinceLastUpdate >= minSamplesBetweenUpdates
-        if shouldEmitUpdate {
-          samplesSinceLastUpdate = 0
-          let partialText = try engine.transcribe(samples: utterance).text
-          if await line.showPartial(partialText) {
-            logLiveDebug(
-              "partial utteranceSamples=\(utterance.count) text=\(debugSnippet(partialText))")
-          } else {
-            logLiveDebug(
-              "ignore[partial] utteranceSamples=\(utterance.count) text=\(debugSnippet(partialText))")
-          }
-        }
-
-        if utterance.count >= maxUtterance {
-          // Cut at a pause, not at this sample: a cut here is usually mid-word, and
-          // parakeet.cpp returns nothing or invented text for the first seconds of a segment
-          // that starts mid-word. The rest is carried over as the start of the next segment.
-          let cut = pauseCut(utterance, start: 0, maxSegment: utterance.count)
-          let carried = Array(utterance[cut...])
-          logLiveDebug(
-            "cut[maxUtterance] at=\(seconds(cut))s of \(seconds(utterance.count))s carried=\(seconds(carried.count))s reason=quietest 100 ms in the last third"
-          )
-          try await commitLiveSegment(
-            engine: engine, samples: Array(utterance[..<cut]), reason: "maxUtterance",
-            line: &line)
-          utterance = carried
-          samplesSinceLastUpdate = 0
-        }
-      } else if inSpeech {
-        utterance.append(contentsOf: chunk)
-        silenceAccum += chunk.count
-
-        if silenceAccum >= silenceCommit {
-          inSpeech = false
-          silenceAccum = 0
-          logPhase(
-            "stream [live]: segment #\(utteranceSegmentIndex) — silence commit (finalising)")
-          if utterance.count >= minUtterance {
-            try await commitLiveSegment(
-              engine: engine, samples: utterance, reason: "silence", line: &line)
-          } else {
-            logLiveDebug(
-              "discard[short] utteranceSamples=\(utterance.count) min=\(minUtterance) (no commit)")
-            line.dropPartial()
-          }
-          utterance = []
-          samplesSinceLastUpdate = 0
-        }
-      }
+      let commit = try live.feed(chunk, passes: !stop.isRequested)
+      await type(commit)
     }
-
-    // Stopped. The open segment is the last thing said: without this pass it never reaches
-    // the field, and its last partial saw the final word half spoken at best.
-    if inSpeech, utterance.count >= minUtterance {
-      logPhase("stream [live]: segment #\(utteranceSegmentIndex) — stopped (finalising)")
-      try await commitLiveSegment(engine: engine, samples: utterance, reason: "stop", line: &line)
-    }
+    await type(try live.finish())
   }
 
-  /// One last pass over a finished segment, appended to the committed text. A final may be
-  /// shorter than the partial on screen (the model hearing the last word whole); an empty one
-  /// keeps the last partial.
-  private static func commitLiveSegment(
-    engine: ParakeetEngine, samples: [Float], reason: String, line: inout LiveLine
-  ) async throws {
-    let finalInput =
-      samples.count >= 16_000 ? samples : padToMinimumTranscribeLength(samples)
-    let rawFinal = try engine.transcribe(samples: finalInput).text
-    let fallback =
-      rawFinal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-      && !line.partial.isEmpty
-    let finalText = resolveLiveUtteranceText(finalRaw: rawFinal, lastPartial: line.partial)
-    logLiveDebug(
-      "commit[\(reason)] samples=\(finalInput.count) fallbackToPartial=\(fallback) text=\(debugSnippet(finalText))"
-    )
-    await line.commit(finalText)
-  }
-
-  private static func seconds(_ samples: Int) -> String {
-    String(format: "%.2f", Double(samples) / 16_000)
-  }
-}
-
-/// What Live Transcription has typed into the focused field: the committed segments, then the
-/// partial of the open segment.
-private struct LiveLine {
-  private(set) var committed = ""
-  private(set) var partial = ""
-  private var displayed = ""
-
-  /// Shows `raw` as the open segment's partial, or ignores it (returning false) when it is
-  /// empty, unchanged, or only a shorter start of the partial on screen. Such a pass is a
-  /// transient bad window (parakeet.cpp can stop at a sentence's full stop and leave the rest
-  /// blank), and showing it would backspace words the user has already seen. A segment's
-  /// final may still shorten the line.
-  mutating func showPartial(_ raw: String) async -> Bool {
-    let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-    if text.isEmpty || text == partial { return false }
-    if text.count < partial.count, partial.hasPrefix(text) { return false }
-    partial = text
-    await StreamInjection.updateLiveLine(
-      displayed: &displayed, newFull: joinTranscript(committed, text))
-    return true
-  }
-
-  /// Ends the open segment with `finalText`.
-  mutating func commit(_ finalText: String) async {
-    partial = ""
-    guard !finalText.isEmpty else { return }
-    committed = joinTranscript(committed, finalText)
-    await StreamInjection.updateLiveLine(displayed: &displayed, newFull: committed)
-  }
-
-  /// Forgets the open segment's partial without committing it. It stays on screen until the
-  /// next update replaces it, as before.
-  mutating func dropPartial() {
-    partial = ""
+  private static func type(_ commit: LiveCommit) async {
+    guard !commit.text.isEmpty else { return }
+    await StreamInjection.pasteOnly(commit.text)
   }
 }

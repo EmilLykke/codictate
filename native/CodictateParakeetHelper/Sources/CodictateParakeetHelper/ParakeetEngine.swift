@@ -149,14 +149,18 @@ func longAudioCuts(_ samples: [Float], maxSegment: Int) -> [Int] {
 /// `start + maxSegment` when the piece is too short to search. `samples` must hold at least
 /// `start + maxSegment` samples.
 func pauseCut(_ samples: [Float], start: Int, maxSegment: Int) -> Int {
+  quietestPoint(samples, from: start + maxSegment * 2 / 3, to: start + maxSegment)
+}
+
+/// The centre of the quietest 100 ms that lies wholly in `samples[from..<to]`, searched in 10 ms
+/// steps; `to` when the range is shorter than 100 ms.
+func quietestPoint(_ samples: [Float], from: Int, to: Int) -> Int {
   let window = 1_600  // 100 ms
   let hop = 160  // 10 ms
-  let searchFrom = start + maxSegment * 2 / 3
-  let searchTo = start + maxSegment - window
-  var best = start + maxSegment
+  var best = to
   var bestEnergy = Float.infinity
-  var position = searchFrom
-  while position <= searchTo {
+  var position = from
+  while position <= to - window {
     var energy: Float = 0
     for i in position..<(position + window) { energy += samples[i] * samples[i] }
     // `<=`: of two equally quiet windows the later one, so pieces stay long.
