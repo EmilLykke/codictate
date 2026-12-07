@@ -75,3 +75,7 @@ Two costs, both accepted deliberately rather than argued away.
 - **Signed like the other Vendor Binaries, with no entitlements file.** The macOS binary links only system frameworks, and `post-build.ts` already signs every Mach-O under `native-helpers/` with hardened runtime. Windows ships it unsigned, like every other Windows binary.
 - **The benchmark never selects it.** A Run can ask only for `crispasr` (`SELECTABLE_BENCHMARK_HARNESSES`); `parakeet-cli` is forced for ekko the way crispasr is forced for hviske. So each Speech Model is still measured by one Harness, which is what keeps the ASR Harness out of the v2 `compatibilityKey` (`docs/BENCHMARK_CONTRACT.md`).
 - **The same accepted risk, a second time.** ekko has no degrade path either: an unresolvable `parakeet-cli` fails the Dictation loudly (ADR-0005). The pin and the digest are what stand between an upstream release and users.
+
+### parakeet.cpp also behind the Parakeet helper (amended 2026-12)
+
+On macOS the Parakeet Speech Engine now runs on parakeet.cpp too, linked into `CodictateParakeetHelper` from a patched source build (`docs/adr/0013-parakeet-runs-on-parakeet-cpp.md`). That is not a third Harness and not a second Harness for Parakeet: the helper's commands and protocol are unchanged, `parakeet-cli` still runs ekko alone, and each Speech Engine still has exactly one way to run.

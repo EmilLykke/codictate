@@ -1,5 +1,7 @@
 # Parakeet cold load on macOS and iOS
 
+> **Status (2026-12):** historical. The decision this note fed has moved on: Parakeet no longer runs on FluidAudio or the Neural Engine on macOS. It runs on parakeet.cpp with Codictate's mmap patch, loads in under a second with no compile, and Parakeet Preparation is retired. See `docs/adr/0013-parakeet-runs-on-parakeet-cpp.md`. The measurements below describe FluidAudio 0.17.7 and are kept as they were.
+
 Research note, 2026-10-28, updated 2026-10-29 with the eviction, GPU encoder and process-name measurements and the decisions in section 7. Question: why is the first Parakeet TDT 0.6B v3 Dictation slow on the
 Codictate macOS app and the Codictate iOS app, what is the best fix on each platform, what does it
 cost to keep the model loaded, and do other on-device speech models avoid the problem.

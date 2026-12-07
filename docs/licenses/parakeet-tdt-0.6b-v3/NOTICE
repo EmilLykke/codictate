@@ -1,0 +1,11 @@
+Parakeet V3 (GGUF)
+
+Parakeet TDT 0.6B v3 by NVIDIA Corporation:
+https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+Licensed under the Creative Commons Attribution 4.0 International License
+(CC BY 4.0, see LICENSE).
+
+Modifications: the weights were converted to GGUF for parakeet.cpp and
+quantized to q4_k. They were not retrained. On macOS Codictate downloads the
+q4_k file from its Mirror, https://huggingface.co/emillykkegrann/parakeet-tdt-0.6b-v3-GGUF,
+at revision d1e2ec131332baa54db03d7ced1bf6c633210c39.
