@@ -22,6 +22,7 @@ import { HistoryManager } from './utils/history/history-manager'
 import { StatsManager } from './utils/stats/stats-manager'
 import { APP_DATA_DIR, RECORDING_PATH } from './platform/runtime'
 import { modelManager } from './utils/whisper/model-manager'
+import { speechModelUpdatesToDownloadAtLaunch } from './model-operations'
 import { SPEECH_MODELS } from '../shared/speech-models'
 import { killParakeetSessions } from './utils/whisper/engines/parakeet-session'
 import { appPunctuationRestorer } from './utils/punctuation/app-punctuation-restorer'
@@ -826,6 +827,7 @@ resolveCommandHandlers(
       UserAppConfig.getTranscriptionLanguageId(),
     isModelAvailable: (id) => modelManager.isModelAvailable(id),
     isModelOffered: (id) => modelManager.isModelOffered(id),
+    isModelUpdatePending: (id) => modelManager.isModelUpdatePending(id),
     fileTranscriptions,
     fileSettings: UserAppConfig,
     showMainWindow: () => {
@@ -851,14 +853,18 @@ resolveCommandHandlers(
 // Push initial app state once the first window's RPC bridge is live.
 setTimeout(pushInitialState, 500)
 
-// A Speech Model whose old weights no longer load (Parakeet V3's Core ML install on a Mac
-// that ran FluidAudio, ADR-0013) gets its new weights now, through the same download the
-// Models page shows, so the user sees its progress and can cancel it there. Its selection
+// A selected Speech Model whose old weights no longer load (Parakeet V3's Core ML install on
+// a Mac that ran FluidAudio, ADR-0013) gets its new weights now, through the same download
+// the Models page shows, so the user sees its progress and can cancel it there. Its selection
 // was kept by the heal pass; a press meanwhile says what it is waiting for. When it lands,
 // the download's own heal pass and `reconcileInstalls()` remove the old install. Once per
-// launch: when it fails, `modelManager` remembers it, and the press and readiness tell the
-// user to download the Speech Model again on the Models page.
-for (const modelId of modelManager.modelsAwaitingUpdate()) {
+// launch: when it fails or is cancelled, nothing is downloading it, and the press and
+// readiness tell the user to press Update on the Models page. An update nobody selected
+// waits for that Update: nothing is blocked by it, so it costs no 644 MB at every launch.
+for (const modelId of speechModelUpdatesToDownloadAtLaunch(
+  modelManager.modelsAwaitingUpdate(),
+  UserAppConfig.getSelectedSpeechModelIds()
+)) {
   log('model-manager', 'downloading the update of an installed Speech Model', {
     modelId,
   })

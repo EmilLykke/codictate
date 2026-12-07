@@ -40,6 +40,7 @@ import type {
 } from '../../shared/types'
 import {
   DEFAULT_MODEL_ID,
+  SPEECH_MODELS,
   coerceTranscriptionLanguageIdForModel,
 } from '../../shared/speech-models'
 import type { PlatformCapabilities } from '../../shared/platform'
@@ -122,8 +123,8 @@ export interface AppConfigDependencies {
   readonly isModelAvailable: (id: string) => boolean
   /** A Speech Model waiting on its update (`DictationAvailability.isModelUpdatePending`). */
   readonly isModelUpdatePending?: (id: string) => boolean
-  /** Its last update download did not finish (`DictationAvailability.isModelUpdateDownloadFailed`). */
-  readonly isModelUpdateDownloadFailed?: (id: string) => boolean
+  /** Nothing is downloading its update (`DictationAvailability.isModelUpdateNotDownloading`). */
+  readonly isModelUpdateNotDownloading?: (id: string) => boolean
   readonly getModelAvailability: () => Record<string, boolean>
   readonly detectFormattingAvailable: () => boolean
   readonly isFormatterModelInstalled: (tier: FormatterModelTier) => boolean
@@ -1105,6 +1106,7 @@ export class AppConfig {
       },
       themePreference: this.themePreference,
       modelAvailability: this.dependencies.getModelAvailability(),
+      speechModelUpdatesPending: this.speechModelUpdatesPending(),
       punctuationModelInstalled:
         this.dependencies.isPunctuationModelInstalled(),
       healAnnouncements: this.getHealAnnouncements(),
@@ -1116,6 +1118,26 @@ export class AppConfig {
     }
   }
 
+  private speechModelUpdatesPending(): string[] {
+    const pending = this.dependencies.isModelUpdatePending
+    if (pending === undefined) return []
+    return SPEECH_MODELS.filter((model) => pending(model.id)).map(
+      (model) => model.id
+    )
+  }
+
+  /**
+   * Every Speech Model a selection names: the Dictation's (Live Transcription's too) and
+   * File Transcription's. What boot downloads a pending update for.
+   */
+  public getSelectedSpeechModelIds(): string[] {
+    const ids = [
+      this.speechModelId,
+      this.getFileTranscriptionSettings().speechModelId,
+    ]
+    return ids.filter((id, index) => ids.indexOf(id) === index)
+  }
+
   /**
    * The `(settings, availability)` pair ADR-0005 is built on. `modelManager` and the platform
    * probe are read here and nowhere deeper, which is what keeps the heal pass itself pure.
@@ -1124,8 +1146,8 @@ export class AppConfig {
     return {
       isModelAvailable: this.dependencies.isModelAvailable,
       isModelUpdatePending: this.dependencies.isModelUpdatePending,
-      isModelUpdateDownloadFailed:
-        this.dependencies.isModelUpdateDownloadFailed,
+      isModelUpdateNotDownloading:
+        this.dependencies.isModelUpdateNotDownloading,
       streamSupported:
         this.dependencies.getPlatformCapabilities().supportsStreamMode,
       punctuationModelInstalled:

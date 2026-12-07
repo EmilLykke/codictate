@@ -69,11 +69,13 @@ export interface DictationAvailability {
    */
   isModelUpdatePending?: (speechModelId: string) => boolean
   /**
-   * The last download of a pending update's new weights ended without installing them
-   * (failed, or cancelled), so nothing is fetching them until the user downloads the Speech
-   * Model again. Only asked about a Speech Model whose update is pending. Absent means no.
+   * Nothing is downloading a pending update's new weights: the last download ended without
+   * installing them (failed, or cancelled), or none has started, since Codictate downloads an
+   * update at launch only for a Speech Model that is selected. The user starts it with Update
+   * on the Models page. Only asked about a Speech Model whose update is pending. Absent means
+   * a download is running.
    */
-  isModelUpdateDownloadFailed?: (speechModelId: string) => boolean
+  isModelUpdateNotDownloading?: (speechModelId: string) => boolean
   streamSupported: boolean
   /**
    * The Punctuation Model (ekko-pnc) is fully on disk with its pinned hashes. A plain fact
@@ -147,11 +149,13 @@ export function countingPendingUpdatesAsInstalled(
 }
 
 /**
- * Whether the selection is waiting on its update, by the availability as given: false under
- * `countingPendingUpdatesAsInstalled`, which already counts it as installed. That is how the
- * heal pass, which judges by that wrapper, never sees the wait as a reason to switch anything.
+ * Whether this Speech Model is waiting on its update, by the availability as given: false
+ * under `countingPendingUpdatesAsInstalled`, which already counts it as installed. That is how
+ * the heal pass, which judges by that wrapper, never sees the wait as a reason to switch
+ * anything. Asked about the selection: a Speech Model whose update is pending blocks nothing
+ * unless it is the one selected.
  */
-function selectionUpdatePending(
+export function speechModelUpdatePending(
   speechModelId: string,
   availability: DictationAvailability
 ): boolean {
@@ -161,11 +165,11 @@ function selectionUpdatePending(
   )
 }
 
-function updateDownloadFailed(
+function updateNotDownloading(
   speechModelId: string,
   availability: DictationAvailability
 ): boolean {
-  return availability.isModelUpdateDownloadFailed?.(speechModelId) === true
+  return availability.isModelUpdateNotDownloading?.(speechModelId) === true
 }
 
 /** Whether any Speech Model that can run Live Transcription is installed. */
@@ -512,7 +516,7 @@ export function getDictationReadiness(
   const judged = countingPendingUpdatesAsInstalled(availability)
   const translate = translateReadiness(input, judged)
   const live = streamModeReadiness(input, judged)
-  if (!selectionUpdatePending(input.speechModelId, availability)) {
+  if (!speechModelUpdatePending(input.speechModelId, availability)) {
     return {
       translateToEnglish: translate,
       liveTranscription: live,
@@ -520,7 +524,7 @@ export function getDictationReadiness(
     }
   }
   const label = modelLabel(input.speechModelId)
-  const failed = updateDownloadFailed(input.speechModelId, availability)
+  const idle = updateNotDownloading(input.speechModelId, availability)
   const waiting = <Reason extends string>(
     readiness: CapabilityReadiness<Reason>,
     reason: Reason,
@@ -530,10 +534,10 @@ export function getDictationReadiness(
       ? {
           ready: false,
           reason,
-          message: updatePendingCapabilityMessage(capability, label, failed),
-          // Nothing is fetching the weights after a failed download, so the way forward is to
-          // download them again; while it runs, there is nothing to start.
-          downloadModelId: failed ? input.speechModelId : null,
+          message: updatePendingCapabilityMessage(capability, label, idle),
+          // Nothing is fetching the weights, so the way forward is to start their download
+          // (an update's download selects nothing); while it runs, there is nothing to start.
+          downloadModelId: idle ? input.speechModelId : null,
         }
       : readiness
   return {
@@ -554,15 +558,16 @@ export function getDictationReadiness(
 
 /**
  * Readiness's sentence for a capability that waits on the selection's update, in the two
- * states of the download: running (or starting, at launch), or ended without installing.
+ * states of the download: running, or not running (ended without installing, or never
+ * started), when the Models page shows Update.
  */
 function updatePendingCapabilityMessage(
   capability: string,
   label: string,
-  downloadFailed: boolean
+  notDownloading: boolean
 ): string {
-  return downloadFailed
-    ? `${capability} cannot start because the download of the new ${label} weights did not finish. Download ${label} again on the Models page.`
+  return notDownloading
+    ? `${capability} cannot start until the new ${label} weights are downloaded. Press Update on ${label} on the Models page.`
     : `${capability} cannot start until the new ${label} weights are downloaded. Follow the download on the Models page.`
 }
 
@@ -688,12 +693,12 @@ export interface BlockedDictationPlan {
   /** One finished sentence, shown to the user as written. */
   message: string
   /**
-   * Only with `speech_model_update_pending`: the last download of the new weights ended
-   * without installing them, so nothing is fetching them now
-   * (`DictationAvailability.isModelUpdateDownloadFailed`). Every surface that writes its own
-   * sentence for the reason tells the user to download the Speech Model again.
+   * Only with `speech_model_update_pending`: nothing is fetching the new weights now, because
+   * their last download ended without installing them or none has started
+   * (`DictationAvailability.isModelUpdateNotDownloading`). Every surface that writes its own
+   * sentence for the reason tells the user to press Update on the Models page.
    */
-  updateDownloadFailed?: true
+  updateNotDownloading?: true
 }
 
 export type DictationPlan = RunnableDictationPlan | BlockedDictationPlan
@@ -710,7 +715,7 @@ const BLOCKED_MESSAGES: Record<
   speech_model_not_installed: (label) =>
     `Dictation stopped because the ${label} weights are no longer installed. The Speech Model selection has been reset, so the next press works.`,
   speech_model_update_pending: (label) =>
-    `Dictation cannot start until the new ${label} weights are downloaded. Codictate downloads them when it opens; follow the download on the Models page, or pick another Speech Model there.`,
+    `Dictation cannot start until the new ${label} weights are downloaded. Follow the download on the Models page, or pick another Speech Model there.`,
   model_cannot_translate: (label) =>
     `Dictation stopped because Translate to English is on and ${label} cannot translate. Translate to English has been turned off, so the next press works.`,
   no_translate_source_language: () =>
@@ -846,15 +851,15 @@ export function buildDictationPlan(
 
   // Before everything else, in both modes: a Speech Model waiting on its update reads as
   // installed to the heal pass and readiness, so nothing below would name the real reason.
-  if (selectionUpdatePending(selected, availability)) {
-    if (!updateDownloadFailed(selected, availability)) {
+  if (speechModelUpdatePending(selected, availability)) {
+    if (!updateNotDownloading(selected, availability)) {
       return blocked('speech_model_update_pending')
     }
     const label = modelLabel(selected)
     return {
       ...blocked('speech_model_update_pending'),
-      message: `Dictation cannot start because the download of the new ${label} weights did not finish. Download ${label} again on the Models page, or pick another Speech Model there.`,
-      updateDownloadFailed: true,
+      message: `Dictation cannot start until the new ${label} weights are downloaded. Press Update on ${label} on the Models page, or pick another Speech Model there.`,
+      updateNotDownloading: true,
     }
   }
 

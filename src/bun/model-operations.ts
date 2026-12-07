@@ -7,9 +7,14 @@
  * waits on one the window started. Every download and every removal ends in the same heal
  * pass (ADR-0005): an availability change is what it corrects.
  *
- * The app asks too (`'app'`): at boot, for the new weights of a Speech Model whose update is
- * pending. Its download runs like the window's (progress on the Models page, the window's
- * Cancel stops it, nobody else's release does) but never selects anything when it lands.
+ * The app asks too (`'app'`): at boot, for the new weights of a selected Speech Model whose
+ * update is pending (`speechModelUpdatesToDownloadAtLaunch`). Its download runs like the
+ * window's (progress on the Models page, the window's Cancel stops it, nobody else's release
+ * does) but never selects anything when it lands. The window's Update of a pending update is
+ * the app's download too, so it selects nothing either.
+ *
+ * Removing weights stops their download first, and deletes only once the store has wound it
+ * down, so a partial download is gone with the rest and nothing lands after the delete.
  *
  * A request right after a Cancel never joins the cancelled download. It starts a new one,
  * but only once the store has finished winding the old one down: `modelManager` keys its
@@ -55,8 +60,23 @@ export interface ModelOperations {
   download(modelId: string, requester: ModelDownloadRequester): ModelDownload
   /** The window's Cancel: stops the download for everyone waiting on it. */
   cancelDownload(modelId: string): void
-  /** Deletes the weights and runs the heal pass. False when there was nothing to delete. */
+  /**
+   * Stops a running download of the weights, deletes them and runs the heal pass. False when
+   * there was nothing to delete.
+   */
   remove(modelId: string): Promise<boolean>
+}
+
+/**
+ * The pending updates boot downloads: those of a Speech Model the user selected, for
+ * Dictation or for File Transcription. Any other keeps its old install until the user
+ * presses Update on the Models page, since nothing waits on it.
+ */
+export function speechModelUpdatesToDownloadAtLaunch(
+  awaitingUpdate: readonly string[],
+  selectedSpeechModelIds: readonly string[]
+): string[] {
+  return awaitingUpdate.filter((id) => selectedSpeechModelIds.includes(id))
 }
 
 export interface ModelOperationsDeps {
@@ -66,6 +86,11 @@ export interface ModelOperationsDeps {
   pushAvailability(data: { modelId: string; available: boolean }): void
   /** The heal pass, the settings push and the tray sync that follow an availability change. */
   onAvailabilityChanged(): Promise<void>
+  /**
+   * Whether the Speech Model's update is pending (`modelManager.isModelUpdatePending`): the
+   * window's download of it is the app's, which selects nothing. Absent means none.
+   */
+  isUpdatePending?(modelId: string): boolean
   log(event: string, data?: Record<string, unknown>): void
 }
 
@@ -181,7 +206,12 @@ export function createModelOperations(
   }
 
   return {
-    download(modelId, requester) {
+    download(modelId, asked) {
+      // An update keeps the selection the user has, so the window's Update selects nothing.
+      const requester =
+        asked === 'window' && deps.isUpdatePending?.(modelId) === true
+          ? 'app'
+          : asked
       const current = running.get(modelId)
       const entry =
         current === undefined
@@ -226,6 +256,13 @@ export function createModelOperations(
     cancelDownload: cancel,
 
     async remove(modelId) {
+      // A download of these weights stops first, and the store finishes winding it down
+      // (its temp file removed, nothing renamed into place) before anything is deleted.
+      const downloading = running.get(modelId)
+      if (downloading !== undefined) {
+        cancel(modelId)
+        await downloading.storeSettled
+      }
       // Deleting weights is never refused, so the configuration is what gets corrected: a
       // dangling selection, a Translate toggle with nothing to translate with, a Live
       // Transcription switched on without Parakeet.

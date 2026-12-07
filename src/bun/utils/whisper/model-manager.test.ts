@@ -516,57 +516,50 @@ describe('the Parakeet V3 update on macOS', () => {
     expect(manager.isModelUpdatePending(PARAKEET)).toBe(true)
   })
 
-  test('a failed download is remembered, and the press tells the user to download again', async () => {
+  test('nothing downloading it is the state the press and readiness point at Update for', async () => {
     const { manager } = parakeetStore({ [parakeetUrl]: 'tampered' })
     putCoreMlInstall()
     const availability: DictationAvailability = {
       ...availabilityWithUpdates(manager),
-      isModelUpdateDownloadFailed: (id) =>
-        manager.isModelUpdateDownloadFailed(id),
+      isModelUpdateNotDownloading: (id) =>
+        manager.isModelUpdateNotDownloading(id),
     }
-    expect(manager.isModelUpdateDownloadFailed(PARAKEET)).toBe(false)
-    const waiting = buildDictationPlan(livePlanSettings, availability)
-    if (waiting.status !== 'blocked') throw new Error('expected a blocked plan')
-    expect(waiting.message).toContain('when it opens')
+    // Before any download: an update nobody selected waits for Update.
+    expect(manager.isModelUpdateNotDownloading(PARAKEET)).toBe(true)
+    const idle = buildDictationPlan(livePlanSettings, availability)
+    if (idle.status !== 'blocked') throw new Error('expected a blocked plan')
+    expect(idle.updateNotDownloading).toBe(true)
+    expect(idle.message).toContain('Press Update on Parakeet V3')
 
-    // Set before the download reports its end, so the settings that end pushes carry it.
-    let failedAtEnd: boolean | undefined
+    // Running: the press says to follow it. Ended without installing, before the end is
+    // reported, so the settings that end pushes carry it.
+    let whileRunning: string | undefined
+    let notDownloadingAtEnd: boolean | undefined
     await manager.downloadModel(PARAKEET, (_fraction, done) => {
-      if (done) failedAtEnd = manager.isModelUpdateDownloadFailed(PARAKEET)
+      if (done) {
+        notDownloadingAtEnd = manager.isModelUpdateNotDownloading(PARAKEET)
+        return
+      }
+      const plan = buildDictationPlan(livePlanSettings, availability)
+      if (plan.status === 'blocked') whileRunning = plan.message
     })
-    expect(failedAtEnd).toBe(true)
+    expect(whileRunning).toContain('Follow the download')
+    expect(notDownloadingAtEnd).toBe(true)
 
     const failed = buildDictationPlan(livePlanSettings, availability)
     if (failed.status !== 'blocked') throw new Error('expected a blocked plan')
     expect(failed.reason).toBe('speech_model_update_pending')
-    expect(failed.updateDownloadFailed).toBe(true)
-    expect(failed.message).toContain('Download Parakeet V3 again')
+    expect(failed.updateNotDownloading).toBe(true)
     // The heal pass still keeps the selection and Live Transcription.
     expect(
       healDictationSettings(livePlanSettings, availability).unchanged
     ).toBe(true)
   })
 
-  test('downloading again clears the failure while it runs', async () => {
-    const { manager } = parakeetStore({ [parakeetUrl]: 'tampered' })
-    putCoreMlInstall()
-    await download(manager, PARAKEET)
-    expect(manager.isModelUpdateDownloadFailed(PARAKEET)).toBe(true)
-
-    let failedWhileRunning: boolean | undefined
-    await manager.downloadModel(PARAKEET, (_fraction, done) => {
-      if (!done)
-        failedWhileRunning = manager.isModelUpdateDownloadFailed(PARAKEET)
-    })
-    expect(failedWhileRunning).toBe(false)
-    // Failed again: remembered again.
-    expect(manager.isModelUpdateDownloadFailed(PARAKEET)).toBe(true)
-  })
-
-  test('a failed download of a Speech Model with no pending update is not an update failure', async () => {
+  test('a Speech Model with no pending update is never "not downloading" an update', async () => {
     const { manager } = parakeetStore({ [parakeetUrl]: 'tampered' })
     await download(manager, PARAKEET)
-    expect(manager.isModelUpdateDownloadFailed(PARAKEET)).toBe(false)
+    expect(manager.isModelUpdateNotDownloading(PARAKEET)).toBe(false)
   })
 
   test('at boot, a verified GGUF already on disk retires the Core ML install', () => {
@@ -594,5 +587,18 @@ describe('the Parakeet V3 update on macOS', () => {
     )
     expect(healed.settings.speechModelId).toBe(DEFAULT_MODEL_ID)
     expect(manager.deleteModel(PARAKEET)).toBe(false)
+  })
+
+  test('deleting it while pending removes a partial GGUF and the old temp folder too', () => {
+    const { manager } = parakeetStore({})
+    const coreMl = putCoreMlInstall()
+    const coreMlTemp = putCoreMlInstall('parakeet-tdt-0.6b-v3.tmp')
+    const partial = join(modelsDir, parakeet.artifactName + '.tmp')
+    writeFileSync(partial, 'abc')
+    expect(manager.deleteModel(PARAKEET)).toBe(true)
+    expect(existsSync(coreMl)).toBe(false)
+    expect(existsSync(coreMlTemp)).toBe(false)
+    expect(existsSync(partial)).toBe(false)
+    expect(manager.isModelUpdatePending(PARAKEET)).toBe(false)
   })
 })

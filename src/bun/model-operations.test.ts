@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import type { ModelDownloadProgress } from '../shared/types'
 import {
   createModelOperations,
+  speechModelUpdatesToDownloadAtLaunch,
   type SpeechModelStore,
 } from './model-operations'
 
@@ -33,7 +34,7 @@ class FakeStore implements SpeechModelStore {
   }
 }
 
-function setup() {
+function setup(updatesPending: readonly string[] = []) {
   const store = new FakeStore()
   const pushed: ModelDownloadProgress[] = []
   const availability: { modelId: string; available: boolean }[] = []
@@ -45,6 +46,7 @@ function setup() {
     onAvailabilityChanged: async () => {
       heals += 1
     },
+    isUpdatePending: (id) => updatesPending.includes(id),
     log: () => {},
   })
   return {
@@ -225,6 +227,25 @@ describe('createModelOperations', () => {
       expect(await third.result).toEqual({ status: 'installed' })
     })
 
+    test('remove stops a running download and deletes once it has wound down', async () => {
+      const s = slowSetup()
+      const download = s.operations.download('m', 'app')
+      let removed: boolean | undefined
+      void s.operations.remove('m').then((answer) => {
+        removed = answer
+      })
+      await flush()
+      expect(s.store.cancels).toEqual(['m'])
+      // The store still holds its temp file: nothing deleted yet.
+      expect(s.store.deletes).toEqual([])
+
+      s.store.windDown('m', 'Cancelled')
+      expect(await download.result).toEqual({ status: 'cancelled' })
+      await flush()
+      expect(s.store.deletes).toEqual(['m'])
+      expect(removed).toBe(true)
+    })
+
     test('cancelled again before it began, it never reaches the store', async () => {
       const s = slowSetup()
       s.operations.download('m', 'window')
@@ -242,6 +263,26 @@ describe('createModelOperations', () => {
     })
   })
 
+  test("the window's Update of a pending update selects nothing, and outlives a command line's release", async () => {
+    const s = setup(['m'])
+    s.operations.download('m', 'window')
+    const cli = s.operations.download('m', 'command-line')
+    cli.release()
+    expect(s.store.cancels).toEqual([])
+    s.store.report('m', 0.5)
+    expect(s.pushed[s.pushed.length - 1]).toMatchObject({
+      modelId: 'm',
+      requestedByWindow: false,
+    })
+    // A Speech Model with no pending update is the window's, which selects it when it lands.
+    s.operations.download('other', 'window')
+    s.store.report('other', 0.5)
+    expect(s.pushed[s.pushed.length - 1]).toMatchObject({
+      modelId: 'other',
+      requestedByWindow: true,
+    })
+  })
+
   test('remove pushes availability and heals; nothing to delete does neither', async () => {
     const s = setup()
     expect(await s.operations.remove('m')).toBe(true)
@@ -250,5 +291,17 @@ describe('createModelOperations', () => {
     s.store.deleteAnswer = false
     expect(await s.operations.remove('m')).toBe(false)
     expect(s.heals).toBe(1)
+  })
+})
+
+describe('speechModelUpdatesToDownloadAtLaunch', () => {
+  test('downloads a pending update only for a selected Speech Model', () => {
+    expect(
+      speechModelUpdatesToDownloadAtLaunch(['parakeet'], ['large', 'parakeet'])
+    ).toEqual(['parakeet'])
+    expect(
+      speechModelUpdatesToDownloadAtLaunch(['parakeet'], ['large'])
+    ).toEqual([])
+    expect(speechModelUpdatesToDownloadAtLaunch([], ['parakeet'])).toEqual([])
   })
 })

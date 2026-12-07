@@ -56,8 +56,8 @@ export function productionFileTranscriptionDeps(
     healSettings,
     isModelAvailable: (id) => modelManager.isModelAvailable(id),
     isModelUpdatePending: (id) => modelManager.isModelUpdatePending(id),
-    isModelUpdateDownloadFailed: (id) =>
-      modelManager.isModelUpdateDownloadFailed(id),
+    isModelUpdateNotDownloading: (id) =>
+      modelManager.isModelUpdateNotDownloading(id),
     isPunctuationModelInstalled: () => isPunctuationModelInstalled(),
     // The one a Dictation uses, so `codictate transcribe`, the Transcribe page and a
     // Dictation punctuate the same words the same way, on one loaded Punctuation Model.

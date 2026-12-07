@@ -1600,6 +1600,20 @@ describe('models.remove', () => {
       )
     ).toMatchObject({ code: 'internal' })
   })
+
+  test('removes an old install waiting on its update, which is not installed', async () => {
+    const f = allowed({
+      isModelUpdatePending: (id) => id === NOT_INSTALLED_ID,
+    })
+    const h = createCommandHandlers(f.deps)
+    expect(
+      await h['models.remove'](
+        req('models.remove', { id: NOT_INSTALLED_ID }),
+        context().ctx
+      )
+    ).toEqual({ type: 'result', speechModelId: NOT_INSTALLED_ID })
+    expect(f.models.removes).toEqual([NOT_INSTALLED_ID])
+  })
 })
 
 describe('languages.use', () => {
@@ -1642,7 +1656,7 @@ describe('languages.use', () => {
 })
 
 describe('blockedPlanError for a Speech Model whose update is pending', () => {
-  const plan = (downloadFailed: boolean) => {
+  const plan = (notDownloading: boolean) => {
     const built = buildDictationPlan(
       {
         speechModelId: PARAKEET_ID,
@@ -1655,7 +1669,7 @@ describe('blockedPlanError for a Speech Model whose update is pending', () => {
       {
         isModelAvailable: () => false,
         isModelUpdatePending: (id) => id === PARAKEET_ID,
-        isModelUpdateDownloadFailed: () => downloadFailed,
+        isModelUpdateNotDownloading: () => notDownloading,
         streamSupported: true,
         punctuationModelInstalled: false,
       }
@@ -1664,16 +1678,15 @@ describe('blockedPlanError for a Speech Model whose update is pending', () => {
     return built
   }
 
-  test('says the download is running, or that it did not finish', () => {
+  test('says the download is running, or points at Update when nothing downloads it', () => {
     const running = blockedPlanError(plan(false), PARAKEET_ID)
     expect(running).toMatchObject({ code: 'model_not_installed' })
-    expect(running.message).toContain('when it opens')
+    expect(running.message).toContain('still downloading')
 
-    const failed = blockedPlanError(plan(true), PARAKEET_ID)
-    expect(failed).toMatchObject({ code: 'model_not_installed' })
-    expect(failed.message).toContain('did not finish')
-    expect(failed.message).toContain('Download Parakeet V3 again')
-    expect(failed.message).toContain(`codictate models download ${PARAKEET_ID}`)
-    expect(failed.message).not.toContain('\u2014')
+    const idle = blockedPlanError(plan(true), PARAKEET_ID)
+    expect(idle).toMatchObject({ code: 'model_not_installed' })
+    expect(idle.message).toContain('Press Update on Parakeet V3')
+    expect(idle.message).toContain(`codictate models download ${PARAKEET_ID}`)
+    expect(idle.message).not.toContain('\u2014')
   })
 })

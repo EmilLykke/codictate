@@ -264,9 +264,9 @@ function blockedFailure(
     case 'speech_model_update_pending':
       return fileTranscriptionFailure(
         'model_not_installed',
-        plan.updateDownloadFailed
-          ? `The download of the new ${label} weights did not finish. Download ${label} again on the Models page, or choose another Speech Model.`
-          : `The new ${label} weights are still to be downloaded. Codictate downloads them when it opens; follow the download on the Models page, or choose another Speech Model.`
+        plan.updateNotDownloading
+          ? `The new ${label} weights are not downloaded yet. Press Update on ${label} on the Models page, or choose another Speech Model.`
+          : `The new ${label} weights are still downloading. Follow the download on the Models page, or choose another Speech Model.`
       )
     case 'model_cannot_translate':
       return fileTranscriptionFailure(

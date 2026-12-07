@@ -31,6 +31,7 @@ import {
   countingPendingUpdatesAsInstalled,
   getDictationReadiness,
   modelLabel,
+  speechModelUpdatePending,
   type DictationAvailability,
   type TranslateReadiness,
 } from './dictation-plan'
@@ -315,6 +316,21 @@ export function applyRunnableDictationPatch(
   patch: RunnableDictationSettingsPatch,
   availability: DictationAvailability
 ): SettingsWriteOutcome {
+  // A Speech Model whose update is pending stays selected when it already was, but it is not
+  // a new choice: it cannot run until its Update on the Models page lands, and the Models page
+  // offers no way to select it meanwhile. The heal pass counts it as installed, so it would
+  // let this through.
+  if (
+    patch.speechModelId !== undefined &&
+    patch.speechModelId !== current.speechModelId &&
+    speechModelUpdatePending(patch.speechModelId, availability)
+  ) {
+    return {
+      kind: 'refused',
+      refusedTargets: ['speech_model'],
+      announcements: [],
+    }
+  }
   const healed = healDictationSettings({ ...current, ...patch }, availability)
   const refusedTargets = healed.announcements
     .map((announcement) => announcement.target)

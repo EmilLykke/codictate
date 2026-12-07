@@ -1351,47 +1351,48 @@ describe('a Speech Model whose update is pending', () => {
     expect(readiness.reason).toBe('model_cannot_translate')
   })
 
-  describe('after its download did not finish', () => {
-    const failed = (): DictationAvailability => ({
+  describe('while nothing is downloading it', () => {
+    // Its last download ended without installing, or none started: an update of a Speech
+    // Model nobody selected at launch waits for its Update button.
+    const idle = (): DictationAvailability => ({
       ...pending(),
-      isModelUpdateDownloadFailed: (id) => id === PARAKEET,
+      isModelUpdateNotDownloading: (id) => id === PARAKEET,
     })
 
-    test('the press says so and points at the Download on the Models page', () => {
+    test('the press points at Update on the Models page', () => {
       for (const streamMode of [false, true]) {
         const plan = buildDictationPlan(
           planInput({ speechModelId: PARAKEET, streamMode }),
-          failed()
+          idle()
         )
         if (plan.status !== 'blocked')
           throw new Error('expected a blocked plan')
         expect(plan.reason).toBe('speech_model_update_pending')
-        expect(plan.updateDownloadFailed).toBe(true)
-        expect(plan.message).toContain('did not finish')
+        expect(plan.updateNotDownloading).toBe(true)
         expect(plan.message).toContain(
-          'Download Parakeet V3 again on the Models page'
+          'Press Update on Parakeet V3 on the Models page'
         )
-        expect(plan.message).not.toContain('when it opens')
+        expect(plan.message).not.toContain('Follow the download')
         expect(plan.message).not.toContain('\u2014')
       }
     })
 
     test('readiness says so too, and offers the download', () => {
-      const readiness = live(input({ speechModelId: PARAKEET }), failed())
+      const readiness = live(input({ speechModelId: PARAKEET }), idle())
       if (readiness.ready) throw new Error('expected not ready')
       expect(readiness.reason).toBe('speech_model_update_pending')
-      expect(readiness.message).toContain('did not finish')
+      expect(readiness.message).toContain('Press Update')
       expect(readiness.downloadModelId).toBe(PARAKEET)
     })
 
-    test('a running download is not called failed', () => {
+    test('a running download is followed, not started again', () => {
       const plan = buildDictationPlan(
         planInput({ speechModelId: PARAKEET }),
         pending()
       )
       if (plan.status !== 'blocked') throw new Error('expected a blocked plan')
-      expect(plan.updateDownloadFailed).toBeUndefined()
-      expect(plan.message).toContain('when it opens')
+      expect(plan.updateNotDownloading).toBeUndefined()
+      expect(plan.message).toContain('Follow the download')
     })
   })
 
@@ -1409,5 +1410,26 @@ describe('a Speech Model whose update is pending', () => {
       pending()
     )
     expect(plan.status).toBe('runnable')
+  })
+
+  test('an update nobody selected leaves readiness as it would be without it', () => {
+    // Whether or not its download runs: it is not the selection, so nothing waits on it.
+    const unselected: DictationAvailability = {
+      ...pending(TRANSCRIBE_ONLY),
+      isModelUpdateNotDownloading: (id) => id === PARAKEET,
+    }
+    const selection = input({ speechModelId: TRANSCRIBE_ONLY })
+    expect(translate(selection, unselected).reason).not.toBe(
+      'speech_model_update_pending'
+    )
+    expect(live(selection, unselected).reason).not.toBe(
+      'speech_model_update_pending'
+    )
+    expect(
+      buildDictationPlan(
+        planInput({ speechModelId: TRANSCRIBE_ONLY }),
+        unselected
+      ).status
+    ).toBe('runnable')
   })
 })

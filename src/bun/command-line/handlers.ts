@@ -100,6 +100,11 @@ export interface CommandLineDeps {
    * `models list` leaves out what it does not offer. Absent means every one is offered.
    */
   isModelOffered?(speechModelId: string): boolean
+  /**
+   * An old install waiting on its update (`modelManager.isModelUpdatePending`): not installed,
+   * but `models remove` still has weights to delete. Absent means none.
+   */
+  isModelUpdatePending?(speechModelId: string): boolean
   fileTranscriptions: Pick<FileTranscriptionQueue, 'enqueue' | 'snapshot'>
   /** What `transcribe` runs with when the request does not say. `AppConfig` satisfies it. */
   fileSettings: { getFileTranscriptionSettings(): FileTranscriptionSettings }
@@ -445,9 +450,9 @@ const BLOCKED_PLAN_ERRORS: Record<
   ],
   speech_model_update_pending: (id, plan) => [
     'model_not_installed',
-    plan.updateDownloadFailed
-      ? `The download of the new ${modelLabel(id)} weights did not finish. Download ${modelLabel(id)} again on Codictate's Models page, or run codictate models download ${id}.`
-      : `The new ${modelLabel(id)} weights are still to be downloaded. Codictate downloads them when it opens; follow the download on Codictate's Models page, or run codictate models download ${id}.`,
+    plan.updateNotDownloading
+      ? `The new ${modelLabel(id)} weights are not downloaded yet. Press Update on ${modelLabel(id)} on Codictate's Models page, or run codictate models download ${id}.`
+      : `The new ${modelLabel(id)} weights are still downloading. Follow the download on Codictate's Models page, or run codictate models download ${id}.`,
   ],
   parakeet_not_installed: (_id, plan) => ['model_not_installed', plan.message],
   model_cannot_translate: (id) => [
@@ -788,7 +793,12 @@ const modelsRemove =
         `${model.label} comes with Codictate and cannot be removed.`
       )
     }
-    if (!deps.isModelAvailable(id)) return { type: 'result', speechModelId: id }
+    if (
+      !deps.isModelAvailable(id) &&
+      deps.isModelUpdatePending?.(id) !== true
+    ) {
+      return { type: 'result', speechModelId: id }
+    }
     if (!(await deps.models.remove(id))) {
       return errorEvent(
         'internal',

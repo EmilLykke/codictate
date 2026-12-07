@@ -83,6 +83,7 @@ export function ModelPicker({
   value,
   models,
   modelAvailability,
+  updatesPending = [],
   downloadProgress,
   onSelect,
   onDownload,
@@ -92,6 +93,12 @@ export function ModelPicker({
   value: string;
   models?: SpeechModel[];
   modelAvailability: Record<string, boolean>;
+  /**
+   * Speech Models whose update is pending (`AppSettings.speechModelUpdatesPending`): not
+   * installed and not selectable, but their old install is on disk, so the row offers Update
+   * and Remove. Update is the download, which selects nothing.
+   */
+  updatesPending?: readonly string[];
   downloadProgress: Record<string, number>;
   onSelect: (modelId: string) => void;
   onDownload: (modelId: string) => void;
@@ -108,7 +115,11 @@ export function ModelPicker({
           modelAvailability[model.id] ?? model.bundled ?? false;
         const progress = downloadProgress[model.id];
         const isDownloading = progress !== undefined;
-        const isDeletable = isAvailable && !model.bundled;
+        const isUpdatePending =
+          !isAvailable && updatesPending.includes(model.id);
+        // An update pending is removable too, while its download runs included: Remove stops
+        // the download and deletes the old install.
+        const isDeletable = (isAvailable || isUpdatePending) && !model.bundled;
         const isPendingDelete = confirmDelete === model.id;
         const stats = MODEL_RATINGS[model.id];
         // SHORT_DESC covers the curated models, large-v3-q5_0, the hviske and Edda Quantizations and ekko. Anything else
@@ -186,6 +197,11 @@ export function ModelPicker({
                   <p className="mt-1 text-[14px] text-overlay/48 leading-snug">
                     {desc}
                   </p>
+                  {isUpdatePending && (
+                    <p className="mt-1 text-[13px] text-overlay/40 leading-snug">
+                      Installed for an older version. Update to use it.
+                    </p>
+                  )}
                 </div>
 
                 {stats && (
@@ -312,8 +328,13 @@ export function ModelPicker({
                         onDownload(model.id);
                       }}
                       className="shrink-0 px-2.5 py-1 rounded-lg text-[12px] font-medium border border-overlay/12 hover:border-overlay/22 bg-surface-1 hover:bg-surface-3 text-overlay/48 hover:text-overlay/68 transition-colors duration-200 cursor-pointer"
+                      aria-label={
+                        isUpdatePending
+                          ? `Update ${model.label} model`
+                          : `Download ${model.label} model`
+                      }
                     >
-                      Download
+                      {isUpdatePending ? "Update" : "Download"}
                     </button>
                   )}
 

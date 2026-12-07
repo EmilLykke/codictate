@@ -178,7 +178,7 @@ describe('selectFileTranscription and planFileTranscription', () => {
     const running = planFileTranscription(selected.selection, pending)
     const failed = planFileTranscription(selected.selection, {
       ...pending,
-      isModelUpdateDownloadFailed: (id: string) => id === PARAKEET,
+      isModelUpdateNotDownloading: (id: string) => id === PARAKEET,
     })
     for (const planned of [running, failed]) {
       expect(planned).toMatchObject({
@@ -190,9 +190,8 @@ describe('selectFileTranscription and planFileTranscription', () => {
     if (running.status !== 'blocked' || failed.status !== 'blocked') {
       throw new Error('expected blocked plans')
     }
-    expect(running.failure.message).toContain('when it opens')
-    expect(failed.failure.message).toContain('did not finish')
-    expect(failed.failure.message).toContain('Download Parakeet V3 again')
+    expect(running.failure.message).toContain('still downloading')
+    expect(failed.failure.message).toContain('Press Update on Parakeet V3')
   })
 
   test('Add punctuation on without the Punctuation Model stops the file, and says the switch is off', () => {

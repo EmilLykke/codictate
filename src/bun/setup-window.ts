@@ -218,7 +218,7 @@ export function setupWindow(deps: WindowDeps): WindowHandle {
 
   /**
    * A pending update's download starting or ending without installing changes readiness and
-   * the blocked sentence (`isModelUpdateDownloadFailed`) with no availability change, so no
+   * the blocked sentence (`isModelUpdateNotDownloading`) with no availability change, so no
    * heal pass pushes the settings; its first progress and its end do.
    */
   const updateDownloadsRunning = new Set<string>()
@@ -243,6 +243,7 @@ export function setupWindow(deps: WindowDeps): WindowHandle {
     pushAvailability: (data) =>
       sendIfWindowAlive(() => rpc.send.updateModelAvailability(data)),
     onAvailabilityChanged: healAfterAvailabilityChange,
+    isUpdatePending: (modelId) => modelManager.isModelUpdatePending(modelId),
     log: (event, data) => log('model-operations', event, data),
   })
 

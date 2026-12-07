@@ -274,6 +274,12 @@ export interface AppSettings {
   themePreference: ThemePreference
   modelAvailability: Record<string, boolean>
   /**
+   * Speech Models whose update is pending: an old install this version no longer loads, its
+   * new weights not downloaded yet (Parakeet V3's Core ML install, ADR-0013). Not installed,
+   * so `modelAvailability` says false; the Models page shows Update and Remove for them.
+   */
+  speechModelUpdatesPending: string[]
+  /**
    * Add punctuation: global, off by default, read by an hviske selection alone. Whether it
    * can run is `dictationReadiness.addPunctuation`.
    */

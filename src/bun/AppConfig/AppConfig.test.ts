@@ -551,6 +551,74 @@ describe('File Transcription Settings', () => {
   })
 })
 
+/**
+ * Parakeet V3's old Core ML install on a Mac that ran FluidAudio (ADR-0013): an update pending.
+ * Boot downloads it only for a selection, and the Models page offers Update for the rest.
+ */
+describe('a Speech Model whose update is pending', () => {
+  const SMALL = 'small-q5_1'
+  const PARAKEET = 'parakeet-tdt-0.6b-v3'
+
+  function pendingDependencies() {
+    return testDependencies({
+      isModelAvailable: (id) => id === DEFAULT_MODEL_ID || id === SMALL,
+      getModelAvailability: () => ({ [DEFAULT_MODEL_ID]: true, [SMALL]: true }),
+      isModelUpdatePending: (id) => id === PARAKEET,
+    })
+  }
+
+  test('the settings list it, and the selections name what boot downloads', async () => {
+    const dependencies = pendingDependencies()
+    writeFileSync(
+      dependencies.paths.mainConfig,
+      JSON.stringify({
+        speechModelId: SMALL,
+        fileTranscription: {
+          speechModelId: PARAKEET,
+          transcriptionLanguageId: 'auto',
+          translateToEnglish: false,
+        },
+      })
+    )
+    const config = new AppConfig(dependencies)
+    await config.load()
+    expect(config.getSettings().speechModelUpdatesPending).toEqual([PARAKEET])
+    // The heal pass kept the File Transcription's selection of it.
+    expect(config.getSelectedSpeechModelIds()).toEqual([SMALL, PARAKEET])
+  })
+
+  test('a Dictation selection the File Transcription Settings follow is named once', async () => {
+    const dependencies = pendingDependencies()
+    writeFileSync(
+      dependencies.paths.mainConfig,
+      JSON.stringify({ speechModelId: PARAKEET })
+    )
+    const config = new AppConfig(dependencies)
+    await config.load()
+    expect(config.getSpeechModelId()).toBe(PARAKEET)
+    expect(config.getSelectedSpeechModelIds()).toEqual([PARAKEET])
+  })
+
+  test('nobody selected it: it names no selection and cannot be selected until it is updated', async () => {
+    const dependencies = pendingDependencies()
+    writeFileSync(
+      dependencies.paths.mainConfig,
+      JSON.stringify({ speechModelId: SMALL })
+    )
+    const config = new AppConfig(dependencies)
+    await config.load()
+    expect(config.getSelectedSpeechModelIds()).toEqual([SMALL])
+    expect(
+      await config.updateTranscriptionSettings({ speechModelId: PARAKEET })
+    ).toBe(false)
+    expect(config.getSpeechModelId()).toBe(SMALL)
+    expect(
+      await config.updateFileTranscriptionSettings({ speechModelId: PARAKEET })
+    ).toBe(false)
+    expect(config.getSettings().healAnnouncements).toEqual([])
+  })
+})
+
 describe('Words per Caption', () => {
   function persisted(path: string): Record<string, unknown> {
     return JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>

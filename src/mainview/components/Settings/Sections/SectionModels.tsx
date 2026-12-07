@@ -142,6 +142,7 @@ export function SectionModels({
           value={settings.speechModelId}
           models={parakeetModels}
           modelAvailability={modelAvailability}
+          updatesPending={settings.speechModelUpdatesPending}
           downloadProgress={downloadProgress}
           onSelect={onModelSelect}
           onDownload={onModelDownload}

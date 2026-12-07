@@ -185,11 +185,6 @@ export interface ModelManagerOptions {
 
 export class ModelManager {
   private downloads = new Map<string, AbortController>()
-  /**
-   * Speech Models whose update is pending and whose last download ended without installing
-   * (failed or cancelled). In memory: a relaunch downloads the update again at boot.
-   */
-  private unfinishedUpdateDownloads = new Set<string>()
   private readonly modelsDir: string
   private readonly platform: PlatformRuntime
   private readonly fetchFile: (
@@ -276,7 +271,8 @@ export class ModelManager {
    * Whether this Speech Model is waiting on its update: its new weights are not installed,
    * and a Core ML install from before ADR-0013 is still on disk. Parakeet V3 on a Mac that
    * ran FluidAudio. A question, like `isModelAvailable`; the heal pass keeps such a selection
-   * (`DictationAvailability.isModelUpdatePending`) and boot starts its download.
+   * (`DictationAvailability.isModelUpdatePending`), boot starts its download when it is
+   * selected, and otherwise the Models page offers Update.
    */
   isModelUpdatePending(modelId: string): boolean {
     if (this.isModelAvailable(modelId)) return false
@@ -284,18 +280,16 @@ export class ModelManager {
   }
 
   /**
-   * Whether this Speech Model's update is pending and its last download did not finish, so
-   * nothing is fetching the new weights until the user downloads it again
-   * (`DictationAvailability.isModelUpdateDownloadFailed`). Cleared when a download starts.
+   * Whether this Speech Model's update is pending and nothing is downloading its new weights:
+   * the last download ended without installing them, or none has started
+   * (`DictationAvailability.isModelUpdateNotDownloading`). A download is in `downloads` from
+   * its start until just before it reports its end, so the settings that end pushes see it.
    */
-  isModelUpdateDownloadFailed(modelId: string): boolean {
-    return (
-      this.unfinishedUpdateDownloads.has(modelId) &&
-      this.isModelUpdatePending(modelId)
-    )
+  isModelUpdateNotDownloading(modelId: string): boolean {
+    return !this.downloads.has(modelId) && this.isModelUpdatePending(modelId)
   }
 
-  /** Every Speech Model whose update is pending, for boot to download. */
+  /** Every Speech Model whose update is pending, for boot to download the selected ones. */
   modelsAwaitingUpdate(): string[] {
     return Object.keys(MACOS_RETIRED_PARAKEET_COREML_DIRS).filter((id) =>
       this.isModelUpdatePending(id)
@@ -560,7 +554,6 @@ export class ModelManager {
 
     const controller = new AbortController()
     this.downloads.set(modelId, controller)
-    this.unfinishedUpdateDownloads.delete(modelId)
 
     if (this.parakeetUsesOnnx(model)) {
       const destDir = this.getParakeetModelPath(modelId)
@@ -621,11 +614,9 @@ export class ModelManager {
       log('model-manager', 'download complete', { modelId })
       onProgress(1, true)
     } catch (err) {
+      // Before `onProgress`, whose done is what pushes the settings that carry the change
+      // (`isModelUpdateNotDownloading`).
       this.downloads.delete(modelId)
-      // Before `onProgress`, whose done is what pushes the settings that carry the change.
-      if (this.isModelUpdatePending(modelId)) {
-        this.unfinishedUpdateDownloads.add(modelId)
-      }
       const message = downloadErrorMessage(err)
       log('model-manager', 'download failed', { modelId, error: message })
       onProgress(0, true, message)
@@ -742,11 +733,14 @@ export class ModelManager {
     // A Core ML install the GGUF would have replaced is the same Speech Model taking disk
     // space, so a delete that left it behind would not free what the user asked to free. It
     // also ends a pending update: the Speech Model then reads as not installed, and the heal
-    // pass moves the selection as for any deleted weights.
+    // pass moves the selection as for any deleted weights. A partial download's temp file
+    // goes too; the caller stops a running download first (`ModelOperations.remove`).
+    const tempPath = modelPath + '.tmp'
     const retired = this.retiredCoreMlDirs(modelId)
-    if (!existsSync(modelPath) && retired.length === 0) return false
+    const files = [modelPath, tempPath].filter((path) => existsSync(path))
+    if (files.length === 0 && retired.length === 0) return false
     return this.tryRemoveDownloadedModel(modelId, () => {
-      if (existsSync(modelPath)) unlinkSync(modelPath)
+      for (const path of files) unlinkSync(path)
       for (const dir of retired) rmSync(dir, { recursive: true, force: true })
     })
   }
