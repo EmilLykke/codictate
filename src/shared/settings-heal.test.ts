@@ -6,7 +6,10 @@
  */
 
 import { describe, expect, test } from 'bun:test'
-import type { DictationAvailability } from './dictation-plan'
+import {
+  getDictationReadiness,
+  type DictationAvailability,
+} from './dictation-plan'
 import {
   applyFileTranscriptionSettingsPatch,
   applyRunnableDictationPatch,
@@ -1073,5 +1076,90 @@ describe('applyFileTranscriptionSettingsPatch', () => {
         availability([])
       ).kind
     ).toBe('accepted')
+  })
+})
+
+/**
+ * The update from FluidAudio to parakeet.cpp (ADR-0013): a Parakeet V3 selection whose Core ML
+ * install is still on disk and whose GGUF is downloading is kept, with Live Transcription,
+ * rather than switched to Large V3 Turbo as "no longer installed".
+ */
+describe('a selection whose update is pending', () => {
+  const pending = (): DictationAvailability => ({
+    ...availability([]),
+    isModelUpdatePending: (id) => id === PARAKEET,
+  })
+
+  test('keeps the Speech Model and Live Transcription, and announces nothing', () => {
+    const settings = {
+      speechModelId: PARAKEET,
+      transcriptionLanguageId: 'auto',
+      translateDefaultLanguageId: 'auto',
+      translateToEnglish: false,
+      streamMode: true,
+      addPunctuation: false,
+    }
+    const healed = healDictationSettings(settings, pending())
+    expect(healed.unchanged).toBe(true)
+    expect(healed.announcements).toEqual([])
+    expect(healed.settings).toEqual(settings)
+  })
+
+  test('keeps them while readiness shows the wait, and after its download did not finish', () => {
+    const settings = {
+      speechModelId: PARAKEET,
+      transcriptionLanguageId: 'auto',
+      translateDefaultLanguageId: 'auto',
+      translateToEnglish: false,
+      streamMode: true,
+      addPunctuation: false,
+    }
+    const failed: DictationAvailability = {
+      ...pending(),
+      isModelUpdateDownloadFailed: (id) => id === PARAKEET,
+    }
+    // The window is told Live Transcription is waiting...
+    expect(
+      getDictationReadiness(settings, failed).liveTranscription.reason
+    ).toBe('speech_model_update_pending')
+    // ...and the heal pass, which asks the same readiness, switches nothing off for it.
+    const healed = healDictationSettings(settings, failed)
+    expect(healed.unchanged).toBe(true)
+    expect(healed.announcements).toEqual([])
+  })
+
+  test('without the pending update, the same settings heal as deleted weights do', () => {
+    const healed = healDictationSettings(
+      {
+        speechModelId: PARAKEET,
+        transcriptionLanguageId: 'auto',
+        translateDefaultLanguageId: 'auto',
+        translateToEnglish: false,
+        streamMode: true,
+        addPunctuation: false,
+      },
+      availability([])
+    )
+    expect(healed.settings.speechModelId).toBe(DEFAULT_MODEL_ID)
+    expect(healed.announcements.map((a) => a.reason)).toContain(
+      'speech_model_not_installed'
+    )
+  })
+
+  test("keeps the File Transcription's selection too", () => {
+    const healed = healFileTranscriptionSettings(
+      {
+        speechModelId: PARAKEET,
+        transcriptionLanguageId: 'auto',
+        translateToEnglish: false,
+      },
+      {
+        dictationSpeechModelId: DEFAULT_MODEL_ID,
+        translateDefaultLanguageId: 'auto',
+      },
+      pending()
+    )
+    expect(healed.unchanged).toBe(true)
+    expect(healed.settings.speechModelId).toBe(PARAKEET)
   })
 })

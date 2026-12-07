@@ -71,10 +71,12 @@ function checkParakeetStreamRuntimeReady(
       plan.speechModelId
     )
   }
+  // The selected Parakeet Speech Model's own weights: with two of them, another one being
+  // installed does not make this one runnable.
   if (!modelManager.isModelAvailable(plan.speechModelId)) {
     return blockedDictationPlan(
       'live',
-      'parakeet_not_installed',
+      'speech_model_not_installed',
       plan.speechModelId
     )
   }
@@ -92,14 +94,15 @@ export async function startParakeetStream(
   if (blocked !== null) return { status: 'blocked', plan: blocked }
 
   // Spawn at once and never wait on anything first. This helper opens the microphone
-  // itself, before it loads the model, so it loads while the user speaks and a Parakeet
-  // Preparation never loses speech. A Batch Dictation now does the same: its helper is
-  // spawned when recording starts (`parakeet-batch-session.ts`).
+  // itself, before it loads the model, so it loads while the user speaks and a slow load
+  // never loses speech. A Batch Dictation does the same: its helper is spawned when
+  // recording starts (`engines/parakeet-session.ts`). `modelPath` is the GGUF on macOS
+  // (parakeet.cpp, ADR-0013) and the ONNX directory on Windows.
 
   const binary = requireRuntimeBinary('parakeet')
-  const modelDir = modelManager.getParakeetInstallDir(plan.speechModelId)
+  const modelPath = modelManager.getParakeetModelPath(plan.speechModelId)
   const modeArg = streamTranscriptionMode === 'vad' ? 'vad' : 'live'
-  const args = [binary, 'stream', modeArg, modelDir]
+  const args = [binary, 'stream', modeArg, modelPath]
   if (options?.deviceRef) args.push(options.deviceRef)
   const streamDebugId = options?.streamDebugId
 
@@ -108,7 +111,7 @@ export async function startParakeetStream(
     streamArgs: args.slice(1),
     streamTranscriptionMode,
     speechModelId: plan.speechModelId,
-    modelDir,
+    modelPath,
     deviceRef: options?.deviceRef,
     streamDebugId,
   })

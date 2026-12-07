@@ -2,17 +2,16 @@
  * A Batch Dictation's Parakeet Native Helper, spawned when recording starts so the model
  * loads while the user speaks.
  *
- * Loading Parakeet takes about 0.15 s when its weights are already prepared for this device,
- * and 12 to 19 s on the Mac when they are not (a Parakeet Preparation). Nobody can tell
- * which ahead of the load. Spawned after the recording stops, a Preparation is paid in full
- * while the user waits for their text. Spawned when it starts, most of it is paid while they
- * are still speaking, and nothing loads when nobody dictates. iOS does the same, and Live
- * Transcription always has: its helper opens the microphone and loads in one process.
+ * Loading Parakeet on parakeet.cpp takes under a second on the Mac (ADR-0013), with no
+ * compile step. Spawned when recording starts, that load is paid while the user is still
+ * speaking rather than after they stop, and nothing loads when nobody dictates. Live
+ * Transcription does the same: its helper opens the microphone and loads in one process.
  *
- * The helper runs `transcribe-session <modelDir>` (`src/shared/parakeet-session-protocol.ts`):
+ * The helper runs `transcribe-session <modelPath>` (`src/shared/parakeet-session-protocol.ts`),
+ * where `modelPath` is the GGUF on macOS and the ONNX directory on Windows:
  * it loads the model, writes `ready`, then answers one `{id, audioPath}` line with a `final`
- * that carries the same text and `timing` as the one-shot `transcribe`. Closing its stdin
- * makes it exit.
+ * that carries the same text and `timing` as the one-shot `transcribe`, or with an `error`
+ * when it could not transcribe that request. Closing its stdin makes it exit.
  *
  * One session is one Dictation. Its owner either calls `transcribe` once, after which the
  * session closes itself on every path, or `discard`, which kills the helper at once: a
@@ -55,7 +54,7 @@ import {
 
 /**
  * How long a session may take to load before it counts as wedged, measured from the spawn.
- * The same three minutes a one-shot run gets, which covers a Parakeet Preparation many times.
+ * The same three minutes a one-shot run gets, far past any healthy load.
  */
 export const PARAKEET_SESSION_LOAD_TIMEOUT_MS = ENGINE_PROCESS_TIMEOUT_MS
 
@@ -208,7 +207,7 @@ export interface ParakeetSession {
 export interface ParakeetSessionDeps {
   /** The Native Helper's path. Throws when it is not in the installation. */
   resolveHelperBinary: () => string
-  modelDirExists: (modelDir: string) => boolean
+  modelPathExists: (modelPath: string) => boolean
   spawn: (argv: string[]) => ParakeetSessionProcess
   clock: ProcessSupervisorClock
   lowerPriority: (pid: number) => void
@@ -224,7 +223,7 @@ const systemClock: ProcessSupervisorClock = {
 
 const realDeps: ParakeetSessionDeps = {
   resolveHelperBinary: () => requireRuntimeBinary('parakeet'),
-  modelDirExists: existsSync,
+  modelPathExists: existsSync,
   spawn: (argv) =>
     Bun.spawn(argv, {
       stdin: 'pipe',
@@ -260,16 +259,16 @@ export function killParakeetSessions(): void {
 
 /**
  * The pre-spawn race check, both halves: the Native Helper is still in the installation, and
- * the weights are still on disk. Whether that directory is *complete* was answered when the
- * plan was built; what a race can change is whether it is there at all. Shared by the
+ * the weights are still on disk. Whether they are *complete* was answered when the plan was
+ * built; what a race can change is whether it is there at all. Shared by the
  * one-shot spawn and the session spawn, so the two cannot answer it differently.
  */
 export function checkParakeetRuntime(
   speechModelId: string,
-  modelDir: string,
+  modelPath: string,
   deps: Pick<
     ParakeetSessionDeps,
-    'resolveHelperBinary' | 'modelDirExists'
+    'resolveHelperBinary' | 'modelPathExists'
   > = realDeps
 ): { helper: string } | FailedTranscription {
   let helper: string
@@ -280,15 +279,15 @@ export function checkParakeetRuntime(
     log('parakeet', 'helper binary missing at spawn time', { err: detail })
     return failedTranscription('engine_runtime_missing', speechModelId, detail)
   }
-  if (!deps.modelDirExists(modelDir)) {
+  if (!deps.modelPathExists(modelPath)) {
     log('parakeet', 'weights missing at spawn time', {
       modelId: speechModelId,
-      modelDir,
+      modelPath,
     })
     return failedTranscription(
       'engine_runtime_missing',
       speechModelId,
-      `weights not on disk: ${modelDir}`
+      `weights not on disk: ${modelPath}`
     )
   }
   return { helper }
@@ -344,13 +343,13 @@ type LineWait =
  * runs while the user speaks, and `transcribe` waits for whatever is left of it.
  */
 export function startParakeetSession(
-  target: { speechModelId: string; modelDir: string },
+  target: { speechModelId: string; modelPath: string },
   overrides: Partial<ParakeetSessionDeps> = {}
 ): ParakeetSession {
   const deps: ParakeetSessionDeps = { ...realDeps, ...overrides }
-  const { speechModelId, modelDir } = target
+  const { speechModelId, modelPath } = target
 
-  const checked = checkParakeetRuntime(speechModelId, modelDir, deps)
+  const checked = checkParakeetRuntime(speechModelId, modelPath, deps)
   if ('status' in checked) return failedSession(checked)
 
   let proc: ParakeetSessionProcess
@@ -358,7 +357,7 @@ export function startParakeetSession(
     proc = deps.spawn([
       checked.helper,
       PARAKEET_TRANSCRIBE_SESSION_COMMAND,
-      modelDir,
+      modelPath,
     ])
   } catch (err) {
     log('parakeet', 'could not spawn session helper', { err: String(err) })
@@ -373,7 +372,7 @@ export function startParakeetSession(
   const spawnedAt = performance.now()
   log('parakeet', 'session spawned at record start', {
     helper: checked.helper,
-    modelDir,
+    modelPath,
     pid: proc.pid,
   })
 
@@ -509,7 +508,7 @@ export function startParakeetSession(
           if (response === null) continue
           if (response.kind === 'ready') {
             log('parakeet', 'session ready', {
-              // About 150 ms for prepared weights; seconds means a Parakeet Preparation.
+              // Under a second on parakeet.cpp; more than that is worth looking at.
               loadMs: Math.round(performance.now() - spawnedAt),
             })
             return null
@@ -659,6 +658,21 @@ export function startParakeetSession(
 
             const response = parseParakeetSessionResponse(waited.line)
             if (response === null) continue
+            if (
+              response.kind === 'error' &&
+              response.id === DICTATION_REQUEST_ID
+            ) {
+              // The helper is healthy and still reading; it just could not answer this one.
+              log('parakeet', 'helper could not transcribe the request', {
+                message: response.message,
+              })
+              void closeGracefully()
+              return failedTranscription(
+                'parakeet_no_final_line',
+                speechModelId,
+                diagnostic(`request failed: ${response.message}`)
+              )
+            }
             const final =
               response.kind === 'final' && response.id === DICTATION_REQUEST_ID
                 ? parseParakeetFinal(waited.line)

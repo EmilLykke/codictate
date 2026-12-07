@@ -20,6 +20,10 @@ export const MODEL_RATINGS: Record<string, ModelRatings> = {
   'edda-v0.2-q5_0': { speed: 9, accuracy: 9, languages: 1 },
   'edda-v0.2-q8_0': { speed: 9, accuracy: 9, languages: 1 },
   'ekko-v1-tiny-q5_0': { speed: 10, accuracy: 9, languages: 1 },
+  // Not from the archive yet: set by hand from the parakeet.cpp measurement (ADR-0013), macOS
+  // FLEURS da/es/hu plus LibriSpeech pooled WER 7.71 against Parakeet V3's 8.74. Re-add it if
+  // a regeneration drops it before a Benchmark Run measures it.
+  'fluid-speech-pro-q4_k': { speed: 10, accuracy: 10, languages: 8 },
   'hviske-v5-tiny-f16': { speed: 9, accuracy: 9, languages: 1 },
   'hviske-v5-tiny-q4_k': { speed: 10, accuracy: 9, languages: 1 },
   'hviske-v5-tiny-q5_0': { speed: 10, accuracy: 9, languages: 1 },

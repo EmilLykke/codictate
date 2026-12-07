@@ -256,7 +256,7 @@ export const setupTray = (
     speechModelLocksTranscriptionLanguage(appConfig.getSpeechModelId())
       ? {
           type: 'normal' as const,
-          label: 'Language: Automatic (Parakeet)',
+          label: `Language: Automatic (${selectedModelLabel()})`,
           action: 'noop',
         }
       : {

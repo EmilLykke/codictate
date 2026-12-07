@@ -120,6 +120,10 @@ export interface AppConfigDependencies {
   readonly paths: AppConfigPaths
   readonly getPlatformCapabilities: () => PlatformCapabilities
   readonly isModelAvailable: (id: string) => boolean
+  /** A Speech Model waiting on its update (`DictationAvailability.isModelUpdatePending`). */
+  readonly isModelUpdatePending?: (id: string) => boolean
+  /** Its last update download did not finish (`DictationAvailability.isModelUpdateDownloadFailed`). */
+  readonly isModelUpdateDownloadFailed?: (id: string) => boolean
   readonly getModelAvailability: () => Record<string, boolean>
   readonly detectFormattingAvailable: () => boolean
   readonly isFormatterModelInstalled: (tier: FormatterModelTier) => boolean
@@ -603,9 +607,9 @@ export class AppConfig {
     if (typeof raw.addPunctuation === 'boolean') {
       this.addPunctuation = raw.addPunctuation
     }
-    // `parakeetCoreMlReady` in an older config is ignored and dropped on the next save. Whether
-    // Parakeet's weights are prepared is not a fact Codictate can keep: a Parakeet Preparation
-    // can be needed again at any launch.
+    // `parakeetCoreMlReady` in an older config is ignored and dropped on the next save. It
+    // recorded a Parakeet Preparation, which is retired: parakeet.cpp has nothing to prepare
+    // (ADR-0013).
     if (
       raw.streamTranscriptionMode === 'live' ||
       raw.streamTranscriptionMode === 'vad'
@@ -1119,6 +1123,9 @@ export class AppConfig {
   private dictationAvailability(): DictationAvailability {
     return {
       isModelAvailable: this.dependencies.isModelAvailable,
+      isModelUpdatePending: this.dependencies.isModelUpdatePending,
+      isModelUpdateDownloadFailed:
+        this.dependencies.isModelUpdateDownloadFailed,
       streamSupported:
         this.dependencies.getPlatformCapabilities().supportsStreamMode,
       punctuationModelInstalled:
@@ -1380,7 +1387,10 @@ export class AppConfig {
    */
   public recordBlockedDictation(plan: BlockedDictationPlan): void {
     this.blockedDictation = { ...plan }
-    log('config', 'dictation blocked', { mode: plan.mode, reason: plan.reason })
+    log('config', 'dictation blocked', {
+      mode: plan.mode,
+      reason: plan.reason,
+    })
   }
 
   /** Retires the notice once a Dictation runs. Returns true when there was one to retire. */
@@ -1399,7 +1409,10 @@ export class AppConfig {
    * persisted, and no heal pass: the settings were runnable, so there is nothing to correct.
    */
   public recordFailedDictation(failure: DictationFailureNotice): void {
-    this.dictationFailure = { reason: failure.reason, message: failure.message }
+    this.dictationFailure = {
+      reason: failure.reason,
+      message: failure.message,
+    }
     log('config', 'dictation failed', { reason: failure.reason })
   }
 

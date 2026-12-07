@@ -331,3 +331,268 @@ describe('downloading ekko', () => {
     expect(manager.isModelAvailable(EKKO)).toBe(false)
   })
 })
+
+// ── Parakeet (ADR-0013) ─────────────────────────────────────────────────────────
+
+const PARAKEET = 'parakeet-tdt-0.6b-v3'
+const FLUID_SPEECH_PRO = 'fluid-speech-pro-q4_k'
+const parakeet = getSpeechModel(PARAKEET)!
+const fluidSpeechPro = getSpeechModel(FLUID_SPEECH_PRO)!
+const parakeetUrl = singleFileModelDownloadUrl(parakeet)
+const fluidUrl = singleFileModelDownloadUrl(fluidSpeechPro)
+
+/** A store for `platform` whose Parakeet GGUFs are GGUF_BODY (the real ones are 644 MiB). */
+function parakeetStore(
+  files: Record<string, string>,
+  platform: 'macos' | 'windows' = 'macos'
+) {
+  const { fetch, requested } = fakeFetch(files)
+  const manager = new ModelManager({
+    modelsDir,
+    fetch,
+    platform,
+    speechModel: (id) => {
+      const model = getSpeechModel(id)
+      return model?.engine === 'parakeet'
+        ? { ...model, sha256: GGUF_SHA256 }
+        : model
+    },
+    punctuationModel: {
+      dir: punctuationDir,
+      files: PUNCTUATION_FILES,
+      urlFor: (file) => `https://pnc.test/${file.path}`,
+    },
+  })
+  return { manager, requested }
+}
+
+/** The Core ML install FluidAudio read, as a Mac that ran it still holds it. */
+function putCoreMlInstall(folder = PARAKEET): string {
+  const dir = join(modelsDir, folder)
+  mkdirSync(join(dir, 'Encoder.mlmodelc'), { recursive: true })
+  writeFileSync(join(dir, 'Encoder.mlmodelc', 'weight.bin'), 'old')
+  writeFileSync(join(dir, 'parakeet_vocab.json'), '{}')
+  return dir
+}
+
+const livePlanSettings = {
+  ...settings(PARAKEET),
+  transcriptionLanguageId: 'auto',
+  streamMode: true,
+}
+
+function availabilityWithUpdates(manager: ModelManager): DictationAvailability {
+  return {
+    ...availabilityFrom(manager),
+    isModelUpdatePending: (id) => manager.isModelUpdatePending(id),
+  }
+}
+
+describe('Parakeet on macOS: one GGUF per Speech Model', () => {
+  test('is installed with its GGUF on disk, and the helper is handed the file', () => {
+    const { manager } = parakeetStore({})
+    expect(manager.isModelAvailable(PARAKEET)).toBe(false)
+    writeFileSync(join(modelsDir, parakeet.artifactName), GGUF_BODY)
+    expect(manager.isModelAvailable(PARAKEET)).toBe(true)
+    expect(manager.getParakeetModelPath(PARAKEET)).toBe(
+      join(modelsDir, 'parakeet-tdt-0.6b-v3-q4_k.gguf')
+    )
+    expect(manager.getModelPath(FLUID_SPEECH_PRO)).toBe(
+      join(modelsDir, 'fluid-speech-pro-q4_k.gguf')
+    )
+  })
+
+  test('downloads Fluid Speech Pro from its Mirror, checked against its sha256', async () => {
+    const { manager, requested } = parakeetStore({ [fluidUrl]: GGUF_BODY })
+    const events = await download(manager, FLUID_SPEECH_PRO)
+    expect(last(events)).toEqual({ fraction: 1, done: true })
+    expect(requested).toEqual([fluidUrl])
+    expect(manager.isModelAvailable(FLUID_SPEECH_PRO)).toBe(true)
+  })
+
+  test('a GGUF that fails its sha256 is never installed', async () => {
+    const { manager } = parakeetStore({ [parakeetUrl]: 'tampered' })
+    const events = await download(manager, PARAKEET)
+    expect(last(events).error).toContain('checksum')
+    expect(manager.isModelAvailable(PARAKEET)).toBe(false)
+    expect(readdirSync(modelsDir).filter((f) => f.endsWith('.tmp'))).toEqual([])
+  })
+})
+
+describe('Parakeet on Windows', () => {
+  test('Parakeet V3 is the ONNX directory, and Fluid Speech Pro is not offered', async () => {
+    const { manager, requested } = parakeetStore({}, 'windows')
+    expect(manager.getParakeetModelPath(PARAKEET)).toBe(
+      join(modelsDir, 'parakeet-tdt-0.6b-v3-onnx')
+    )
+    expect(manager.isModelOffered(FLUID_SPEECH_PRO)).toBe(false)
+    expect(manager.isModelOffered(PARAKEET)).toBe(true)
+    // A file under its macOS name is not an install on Windows.
+    writeFileSync(join(modelsDir, fluidSpeechPro.artifactName), GGUF_BODY)
+    expect(manager.isModelAvailable(FLUID_SPEECH_PRO)).toBe(false)
+    const events = await download(manager, FLUID_SPEECH_PRO)
+    expect(last(events).error).toContain('not available on this platform')
+    expect(requested).toEqual([])
+  })
+
+  test('a Core ML folder is never an update on Windows', () => {
+    const { manager } = parakeetStore({}, 'windows')
+    putCoreMlInstall()
+    expect(manager.isModelUpdatePending(PARAKEET)).toBe(false)
+    expect(manager.modelsAwaitingUpdate()).toEqual([])
+  })
+})
+
+/**
+ * The update from FluidAudio (ADR-0013). A Mac that ran Parakeet V3 holds its Core ML install
+ * and no GGUF: the Speech Model is "update pending", the selection is kept, the press says it
+ * is waiting, and the old install goes only once the verified GGUF is in place.
+ */
+describe('the Parakeet V3 update on macOS', () => {
+  test('a Core ML install with no GGUF is an update pending, not an install', () => {
+    const { manager } = parakeetStore({})
+    putCoreMlInstall()
+    expect(manager.isModelAvailable(PARAKEET)).toBe(false)
+    expect(manager.isModelUpdatePending(PARAKEET)).toBe(true)
+    expect(manager.isModelUpdatePending(FLUID_SPEECH_PRO)).toBe(false)
+    expect(manager.modelsAwaitingUpdate()).toEqual([PARAKEET])
+  })
+
+  test('so does an install still under the old -coreml folder name', () => {
+    const { manager } = parakeetStore({})
+    putCoreMlInstall('parakeet-tdt-0.6b-v3-coreml')
+    expect(manager.isModelUpdatePending(PARAKEET)).toBe(true)
+  })
+
+  test('a folder of that name holding no Core ML model is not an update', () => {
+    const { manager } = parakeetStore({})
+    mkdirSync(join(modelsDir, PARAKEET))
+    writeFileSync(join(modelsDir, PARAKEET, 'notes.txt'), 'mine')
+    expect(manager.isModelUpdatePending(PARAKEET)).toBe(false)
+  })
+
+  test('the heal keeps the selection and Live Transcription; the press says it waits', () => {
+    const { manager } = parakeetStore({})
+    putCoreMlInstall()
+    const availability = availabilityWithUpdates(manager)
+
+    const healed = healDictationSettings(livePlanSettings, availability)
+    expect(healed.unchanged).toBe(true)
+    expect(healed.announcements).toEqual([])
+
+    const plan = buildDictationPlan(livePlanSettings, availability)
+    if (plan.status !== 'blocked') throw new Error('expected a blocked plan')
+    expect(plan.reason).toBe('speech_model_update_pending')
+  })
+
+  test('the download installs the GGUF and only then removes the Core ML install', async () => {
+    const { manager } = parakeetStore({ [parakeetUrl]: GGUF_BODY })
+    const coreMl = putCoreMlInstall()
+    const legacy = putCoreMlInstall('parakeet-tdt-0.6b-v3-coreml')
+    // Boot: the GGUF is not there yet, so nothing is removed.
+    manager.reconcileInstalls()
+    expect(existsSync(coreMl)).toBe(true)
+
+    const events = await download(manager, PARAKEET)
+    expect(last(events)).toEqual({ fraction: 1, done: true })
+    expect(manager.isModelAvailable(PARAKEET)).toBe(true)
+    expect(existsSync(coreMl)).toBe(false)
+    expect(existsSync(legacy)).toBe(false)
+    expect(manager.isModelUpdatePending(PARAKEET)).toBe(false)
+
+    const plan = buildDictationPlan(
+      livePlanSettings,
+      availabilityWithUpdates(manager)
+    )
+    expect(plan.status).toBe('runnable')
+  })
+
+  test('a failed download keeps the Core ML install and the pending update', async () => {
+    const { manager } = parakeetStore({ [parakeetUrl]: 'tampered' })
+    const coreMl = putCoreMlInstall()
+    const events = await download(manager, PARAKEET)
+    expect(last(events).error).toContain('checksum')
+    expect(existsSync(coreMl)).toBe(true)
+    expect(manager.isModelUpdatePending(PARAKEET)).toBe(true)
+  })
+
+  test('a failed download is remembered, and the press tells the user to download again', async () => {
+    const { manager } = parakeetStore({ [parakeetUrl]: 'tampered' })
+    putCoreMlInstall()
+    const availability: DictationAvailability = {
+      ...availabilityWithUpdates(manager),
+      isModelUpdateDownloadFailed: (id) =>
+        manager.isModelUpdateDownloadFailed(id),
+    }
+    expect(manager.isModelUpdateDownloadFailed(PARAKEET)).toBe(false)
+    const waiting = buildDictationPlan(livePlanSettings, availability)
+    if (waiting.status !== 'blocked') throw new Error('expected a blocked plan')
+    expect(waiting.message).toContain('when it opens')
+
+    // Set before the download reports its end, so the settings that end pushes carry it.
+    let failedAtEnd: boolean | undefined
+    await manager.downloadModel(PARAKEET, (_fraction, done) => {
+      if (done) failedAtEnd = manager.isModelUpdateDownloadFailed(PARAKEET)
+    })
+    expect(failedAtEnd).toBe(true)
+
+    const failed = buildDictationPlan(livePlanSettings, availability)
+    if (failed.status !== 'blocked') throw new Error('expected a blocked plan')
+    expect(failed.reason).toBe('speech_model_update_pending')
+    expect(failed.updateDownloadFailed).toBe(true)
+    expect(failed.message).toContain('Download Parakeet V3 again')
+    // The heal pass still keeps the selection and Live Transcription.
+    expect(
+      healDictationSettings(livePlanSettings, availability).unchanged
+    ).toBe(true)
+  })
+
+  test('downloading again clears the failure while it runs', async () => {
+    const { manager } = parakeetStore({ [parakeetUrl]: 'tampered' })
+    putCoreMlInstall()
+    await download(manager, PARAKEET)
+    expect(manager.isModelUpdateDownloadFailed(PARAKEET)).toBe(true)
+
+    let failedWhileRunning: boolean | undefined
+    await manager.downloadModel(PARAKEET, (_fraction, done) => {
+      if (!done)
+        failedWhileRunning = manager.isModelUpdateDownloadFailed(PARAKEET)
+    })
+    expect(failedWhileRunning).toBe(false)
+    // Failed again: remembered again.
+    expect(manager.isModelUpdateDownloadFailed(PARAKEET)).toBe(true)
+  })
+
+  test('a failed download of a Speech Model with no pending update is not an update failure', async () => {
+    const { manager } = parakeetStore({ [parakeetUrl]: 'tampered' })
+    await download(manager, PARAKEET)
+    expect(manager.isModelUpdateDownloadFailed(PARAKEET)).toBe(false)
+  })
+
+  test('at boot, a verified GGUF already on disk retires the Core ML install', () => {
+    const { manager } = parakeetStore({})
+    const coreMl = putCoreMlInstall()
+    writeFileSync(join(modelsDir, parakeet.artifactName), GGUF_BODY)
+    manager.reconcileInstalls()
+    expect(existsSync(coreMl)).toBe(false)
+    expect(readFileSync(join(modelsDir, parakeet.artifactName), 'utf8')).toBe(
+      GGUF_BODY
+    )
+  })
+
+  test('deleting Parakeet V3 removes the Core ML install too, ending the update', () => {
+    const { manager } = parakeetStore({})
+    const coreMl = putCoreMlInstall()
+    expect(manager.deleteModel(PARAKEET)).toBe(true)
+    expect(existsSync(coreMl)).toBe(false)
+    expect(manager.isModelUpdatePending(PARAKEET)).toBe(false)
+
+    // Now it heals as any deleted weights do.
+    const healed = healDictationSettings(
+      livePlanSettings,
+      availabilityWithUpdates(manager)
+    )
+    expect(healed.settings.speechModelId).toBe(DEFAULT_MODEL_ID)
+    expect(manager.deleteModel(PARAKEET)).toBe(false)
+  })
+})

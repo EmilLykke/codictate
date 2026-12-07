@@ -33,7 +33,10 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { getSpeechModel } from "../../src/shared/speech-models";
+import {
+  PARAKEET_ENGINE_ID,
+  getSpeechModel,
+} from "../../src/shared/speech-models";
 import { generateMarkdownReport, type BenchmarkResults } from "./report";
 import { loadCoverage } from "./coverage";
 import { deepestCursorForDataset } from "./sample-cursor";
@@ -131,7 +134,7 @@ describe("pre-harness archived runs", () => {
         expect(Object.keys(whisperCli).length).toBeGreaterThan(0);
         for (const modelId of Object.keys(whisperCli)) {
           // Parakeet never ran under a Harness, so it must not land in this bucket.
-          expect(getSpeechModel(modelId)?.engine).not.toBe("whisperkit");
+          expect(getSpeechModel(modelId)?.engine).not.toBe(PARAKEET_ENGINE_ID);
         }
       }
     });

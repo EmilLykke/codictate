@@ -112,6 +112,9 @@ export function asrHarnessLanguageArg(
 export const TRANSCRIPTION_LANGUAGE_HINT =
   'Choosing a language improves accuracy. Auto-detect identifies the language per recording.'
 
-/** Hover copy when Parakeet is selected and the transcription language control is locked. */
+/**
+ * Hover copy when a Parakeet Speech Model is selected and the transcription language control is
+ * locked. Not "Parakeet": that name alone means NVIDIA's original, and Fluid Speech Pro locks too.
+ */
 export const PARAKEET_TRANSCRIPTION_LANGUAGE_LOCK_TOOLTIP =
-  'Parakeet detects language automatically. Manual selection is disabled.'
+  'This Speech Model detects language automatically. Manual selection is disabled.'

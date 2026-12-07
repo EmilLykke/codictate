@@ -4,58 +4,91 @@ import {
   CURATED_SPEECH_MODELS,
   DEFAULT_MODEL_ID,
   EKKO_ENGINE_ID,
+  DEFAULT_STREAM_CAPABLE_MODEL_ID,
+  PARAKEET_ENGINE_ID,
   RECOMMENDED_DANISH_SPEECH_MODEL_ID,
+  RECOMMENDED_MULTILINGUAL_SPEECH_MODEL_ID,
   SPEECH_MODELS,
+  STREAM_CAPABLE_SPEECH_MODEL_IDS,
   compareBrowseOrder,
-  fluidAudioModelFolderName,
   getSpeechModel,
   pinnedTranscriptionLanguageId,
   singleFileModelDownloadUrl,
+  speechModelOfferedOn,
   speechModelTimesEachWord,
 } from './speech-models'
 
 /**
- * The folder name Parakeet's weights are installed under.
- *
- * FluidAudio 0.13.6 read the parent of the directory it was handed and re-appended its own
- * `Repo.folderName`, so a name that disagreed by one suffix made an installed 461 MB model
- * invisible. The helper now loads the exact directory (`AsrModels.loadLocal`), so the name
- * is pinned here to keep existing installs where they are.
+ * The two Parakeet Speech Models (ADR-0013): NVIDIA's Parakeet V3 under the id it always had,
+ * so stored selections keep working, and FluidVoice's Fluid Speech Pro, macOS only for now.
+ * On macOS both download one GGUF from their own Mirror at a pinned commit with a sha256.
  */
-describe('fluidAudioModelFolderName', () => {
-  it('strips the -coreml suffix FluidAudio strips', () => {
-    expect(fluidAudioModelFolderName('parakeet-tdt-0.6b-v3-coreml')).toBe(
-      'parakeet-tdt-0.6b-v3'
-    )
-  })
+describe('the Parakeet Speech Models', () => {
+  const parakeet = getSpeechModel('parakeet-tdt-0.6b-v3')!
+  const fluid = getSpeechModel('fluid-speech-pro-q4_k')!
 
-  it('leaves a name with no -coreml suffix alone', () => {
-    expect(fluidAudioModelFolderName('parakeet-tdt-0.6b-v3')).toBe(
-      'parakeet-tdt-0.6b-v3'
-    )
-  })
-
-  it('strips every occurrence, as replacingOccurrences does', () => {
-    expect(fluidAudioModelFolderName('a-coreml-b-coreml')).toBe('a-b')
-  })
-
-  it('maps the catalog Parakeet entry to its install folder', () => {
-    const parakeet = getSpeechModel('parakeet-tdt-0.6b-v3')
-    expect(parakeet?.engine).toBe('whisperkit')
-    // The Hugging Face repo slug keeps -coreml; the local folder must not.
-    expect(parakeet?.artifactName).toBe('parakeet-tdt-0.6b-v3-coreml')
-    expect(fluidAudioModelFolderName(parakeet!.artifactName)).toBe(
-      'parakeet-tdt-0.6b-v3'
-    )
-  })
-
-  it('is a no-op for every non-Parakeet artifact name', () => {
-    for (const model of SPEECH_MODELS) {
-      if (model.engine === 'whisperkit') continue
-      expect(fluidAudioModelFolderName(model.artifactName)).toBe(
-        model.artifactName
+  it('are the only two on the Parakeet Speech Engine', () => {
+    expect(
+      SPEECH_MODELS.filter((m) => m.engine === PARAKEET_ENGINE_ID).map(
+        (m) => m.id
       )
+    ).toEqual(['parakeet-tdt-0.6b-v3', 'fluid-speech-pro-q4_k'])
+    expect(PARAKEET_ENGINE_ID).toBe('parakeet')
+  })
+
+  it('name NVIDIA\'s original "Parakeet V3" and FluidVoice\'s fine-tune apart', () => {
+    expect(parakeet.label).toBe('Parakeet V3')
+    expect(parakeet.description).toContain('NVIDIA')
+    expect(fluid.label).toBe('Fluid Speech Pro')
+    expect(fluid.description).toContain("FluidVoice's Parakeet fine-tune")
+    for (const model of [parakeet, fluid]) {
+      // User-facing copy: no em dashes.
+      expect(model.description).not.toContain('\u2014')
     }
+  })
+
+  it('download their pinned GGUFs from their Mirrors', () => {
+    expect(singleFileModelDownloadUrl(parakeet)).toBe(
+      'https://huggingface.co/emillykkegrann/parakeet-tdt-0.6b-v3-GGUF/resolve/d1e2ec131332baa54db03d7ced1bf6c633210c39/parakeet-tdt-0.6b-v3-q4_k.gguf'
+    )
+    expect(parakeet.sha256).toBe(
+      '993d73feb4206dadda865ab25bd64b50c48dc4d013c3bf6126a721f28b1d5ee8'
+    )
+    expect(singleFileModelDownloadUrl(fluid)).toBe(
+      'https://huggingface.co/emillykkegrann/fluid-speech-pro-GGUF/resolve/c59a820aaa793c7ef5d65b2d80f64d941c6f6f51/fluid-speech-pro-q4_k.gguf'
+    )
+    expect(fluid.sha256).toBe(
+      'b903c2e271de38a7275561ec782bf653a846eb6f4b06c5f6aa437958c50d2fae'
+    )
+  })
+
+  it('have the same capabilities: Batch and Live, 25 languages, no Translate', () => {
+    for (const model of [parakeet, fluid]) {
+      expect(model.modeSupport).toBe('both')
+      expect(model.curated).toBe(true)
+      expect(model.translationSupport).toBe(false)
+      expect(model.supportedTranscriptionLanguageIds).toHaveLength(25)
+    }
+    expect(STREAM_CAPABLE_SPEECH_MODEL_IDS).toEqual([
+      'parakeet-tdt-0.6b-v3',
+      'fluid-speech-pro-q4_k',
+    ])
+  })
+
+  it('offer Fluid Speech Pro on macOS only, and Parakeet V3 everywhere', () => {
+    expect(speechModelOfferedOn(fluid, 'macos')).toBe(true)
+    expect(speechModelOfferedOn(fluid, 'windows')).toBe(false)
+    expect(speechModelOfferedOn(parakeet, 'macos')).toBe(true)
+    expect(speechModelOfferedOn(parakeet, 'windows')).toBe(true)
+    // So Live Transcription offers a download that exists on both platforms.
+    expect(DEFAULT_STREAM_CAPABLE_MODEL_ID).toBe('parakeet-tdt-0.6b-v3')
+  })
+
+  it('recommend Fluid Speech Pro for multilingual, without making it the default', () => {
+    expect(RECOMMENDED_MULTILINGUAL_SPEECH_MODEL_ID).toBe(
+      'fluid-speech-pro-q4_k'
+    )
+    expect(DEFAULT_MODEL_ID).toBe('large-v3-turbo-q5_0')
   })
 })
 
@@ -236,6 +269,9 @@ describe('speechModelTimesEachWord', () => {
 
   it('Parakeet times each word on macOS, and only sentences on Windows', () => {
     expect(speechModelTimesEachWord('parakeet-tdt-0.6b-v3', 'macos')).toBe(true)
+    expect(speechModelTimesEachWord('fluid-speech-pro-q4_k', 'macos')).toBe(
+      true
+    )
     expect(speechModelTimesEachWord('parakeet-tdt-0.6b-v3', 'windows')).toBe(
       false
     )

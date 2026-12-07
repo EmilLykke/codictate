@@ -160,3 +160,24 @@ describe('StatsManager sessions: Punctuation Restoration', () => {
     expect(backfilled.punctuationRestored).toBeNull()
   })
 })
+
+describe('StatsManager sessions: the Parakeet engine id', () => {
+  test("reads a row written as 'whisperkit' as Parakeet, and leaves other engines alone", async () => {
+    const storage = mkdtempSync(join(tmpdir(), 'codictate-stats-'))
+    writeFileSync(
+      join(storage, 'stats.json'),
+      JSON.stringify({
+        entries: [
+          session(localTimestamp(2026, 9, 1), 4, { engineId: 'whisperkit' }),
+          session(localTimestamp(2026, 9, 2), 4, { engineId: 'whisper_cpp' }),
+          session(localTimestamp(2026, 9, 3), 4, { engineId: null }),
+        ],
+      })
+    )
+    const manager = managerAt(2026, 10, 29, storage)
+
+    const engines = (await manager.getSessions()).map((s) => s.engineId)
+
+    expect(engines).toEqual(['parakeet', 'whisper_cpp', null])
+  })
+})

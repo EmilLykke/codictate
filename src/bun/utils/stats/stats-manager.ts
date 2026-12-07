@@ -1,6 +1,10 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { log } from '../logger'
+import {
+  LEGACY_PARAKEET_ENGINE_ID,
+  PARAKEET_ENGINE_ID,
+} from '../../../shared/speech-models'
 import type {
   HistoryEntry,
   StatsRange,
@@ -61,9 +65,14 @@ export class StatsManager {
       if (!(await file.exists())) return { entries: [] }
       const index = (await file.json()) as StatsIndex
       // Rows written before a field existed lack its key. They read as unknown (`null`), the
-      // same as a row backfilled from History, rather than as `undefined`.
+      // same as a row backfilled from History, rather than as `undefined`. Rows written
+      // before Parakeet's engine id was renamed read as the Parakeet they were.
       index.entries = index.entries.map((entry) => ({
         ...entry,
+        engineId:
+          entry.engineId === LEGACY_PARAKEET_ENGINE_ID
+            ? PARAKEET_ENGINE_ID
+            : entry.engineId,
         punctuationRestored: entry.punctuationRestored ?? null,
       }))
       return index

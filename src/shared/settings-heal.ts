@@ -27,8 +27,8 @@
  */
 
 import {
-  PARAKEET_LABEL,
   PUNCTUATION_MODEL_GONE_HEAL_MESSAGE,
+  countingPendingUpdatesAsInstalled,
   getDictationReadiness,
   modelLabel,
   type DictationAvailability,
@@ -122,8 +122,12 @@ export interface SettingsHealResult {
 
 export function healDictationSettings(
   settings: RunnableDictationSettings,
-  availability: DictationAvailability
+  actualAvailability: DictationAvailability
 ): SettingsHealResult {
+  // A Speech Model waiting on its update is kept, not healed away: switching a Parakeet V3
+  // user to Large V3 Turbo while its new weights download would be the silent substitution
+  // this pass exists to avoid. The press reports the wait instead (dictation-plan.ts).
+  const availability = countingPendingUpdatesAsInstalled(actualAvailability)
   const next: RunnableDictationSettings = { ...settings }
   const announcements: SettingsHealAnnouncement[] = []
 
@@ -152,10 +156,17 @@ export function healDictationSettings(
   // One definition of "can this run", so the heal pass and the UI cannot disagree about the
   // single-language combination or about anything else. What differs is only the tense: readiness
   // says why an option is unavailable, an announcement says what was switched off.
+  // Judged by `availability`, which counts a pending update as installed, so readiness never
+  // answers `speech_model_update_pending` here; the guards below say so anyway, since a wait
+  // for new weights is the one not-ready answer that must switch nothing off.
   const readiness = getDictationReadiness(next, availability)
 
   const translate = readiness.translateToEnglish
-  if (next.translateToEnglish && !translate.ready) {
+  if (
+    next.translateToEnglish &&
+    !translate.ready &&
+    translate.reason !== 'speech_model_update_pending'
+  ) {
     next.translateToEnglish = false
     switch (translate.reason) {
       case 'single_language_selected':
@@ -186,7 +197,11 @@ export function healDictationSettings(
   }
 
   const live = readiness.liveTranscription
-  if (next.streamMode && !live.ready) {
+  if (
+    next.streamMode &&
+    !live.ready &&
+    live.reason !== 'speech_model_update_pending'
+  ) {
     next.streamMode = false
     switch (live.reason) {
       case 'unsupported_platform':
@@ -200,7 +215,7 @@ export function healDictationSettings(
         announce(
           'live_transcription',
           'parakeet_not_installed',
-          `Live transcription turned off because the ${PARAKEET_LABEL} weights are no longer installed.`
+          'Live transcription turned off because no Parakeet Speech Model is installed any more.'
         )
         break
       case 'model_cannot_stream':
@@ -214,7 +229,7 @@ export function healDictationSettings(
         announce(
           'live_transcription',
           'language_not_supported_by_parakeet',
-          `Live transcription turned off because ${PARAKEET_LABEL} does not support the selected transcription language.`
+          `Live transcription turned off because ${modelLabel(next.speechModelId)} does not support the selected transcription language.`
         )
         break
     }
@@ -370,8 +385,10 @@ export function fileTranscriptionTranslateReadiness(
 export function healFileTranscriptionSettings(
   settings: FileTranscriptionSettings,
   context: FileTranscriptionHealContext,
-  availability: DictationAvailability
+  actualAvailability: DictationAvailability
 ): FileTranscriptionSettingsHealResult {
+  // Same as the Dictation's heal: a Speech Model waiting on its update stays selected.
+  const availability = countingPendingUpdatesAsInstalled(actualAvailability)
   const next: FileTranscriptionSettings = { ...settings }
   const announcements: SettingsHealAnnouncement[] = []
 
@@ -403,7 +420,11 @@ export function healFileTranscriptionSettings(
     context,
     availability
   )
-  if (next.translateToEnglish && !translate.ready) {
+  if (
+    next.translateToEnglish &&
+    !translate.ready &&
+    translate.reason !== 'speech_model_update_pending'
+  ) {
     next.translateToEnglish = false
     announcements.push(
       translate.reason === 'needs_source_language'

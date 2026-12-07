@@ -7,6 +7,10 @@
  * waits on one the window started. Every download and every removal ends in the same heal
  * pass (ADR-0005): an availability change is what it corrects.
  *
+ * The app asks too (`'app'`): at boot, for the new weights of a Speech Model whose update is
+ * pending. Its download runs like the window's (progress on the Models page, the window's
+ * Cancel stops it, nobody else's release does) but never selects anything when it lands.
+ *
  * A request right after a Cancel never joins the cancelled download. It starts a new one,
  * but only once the store has finished winding the old one down: `modelManager` keys its
  * abort controller and its temp file by Speech Model, so two downloads of the same weights
@@ -28,7 +32,7 @@ export interface SpeechModelStore {
   deleteModel(modelId: string): boolean
 }
 
-export type ModelDownloadRequester = 'window' | 'command-line'
+export type ModelDownloadRequester = 'window' | 'command-line' | 'app'
 
 export type ModelDownloadOutcome =
   | { status: 'installed' }
@@ -67,6 +71,8 @@ export interface ModelOperationsDeps {
 
 interface RunningDownload {
   requestedByWindow: boolean
+  /** The app asked for it (a pending update): it keeps running when command lines release. */
+  requestedByApp: boolean
   commandLineHolders: number
   cancelled: boolean
   listeners: Set<(fraction: number) => void>
@@ -103,6 +109,7 @@ export function createModelOperations(
     let storeSettled!: () => void
     const entry: RunningDownload = {
       requestedByWindow: false,
+      requestedByApp: false,
       commandLineHolders: 0,
       cancelled: false,
       listeners: new Set(),
@@ -119,7 +126,7 @@ export function createModelOperations(
       if (running.get(modelId) === entry) running.delete(modelId)
       if (error === undefined) {
         // The heal pass also settles the runnable-settings observer, which is what starts
-        // Parakeet's preparation when the weights that just landed are the selected ones.
+        // ekko's warm-up when the weights that just landed are the selected ones.
         await healAfterAvailabilityChange()
         settle({ status: 'installed' })
       } else if (entry.cancelled) {
@@ -183,9 +190,10 @@ export function createModelOperations(
             ? start(modelId, current.storeSettled)
             : current
       if (requester === 'window') entry.requestedByWindow = true
+      else if (requester === 'app') entry.requestedByApp = true
       else entry.commandLineHolders += 1
 
-      let released = requester === 'window'
+      let released = requester !== 'command-line'
       const ownListeners = new Set<(fraction: number) => void>()
       return {
         onProgress(listener) {
@@ -206,7 +214,8 @@ export function createModelOperations(
           if (
             running.get(modelId) === entry &&
             entry.commandLineHolders === 0 &&
-            !entry.requestedByWindow
+            !entry.requestedByWindow &&
+            !entry.requestedByApp
           ) {
             cancel(modelId)
           }

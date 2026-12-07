@@ -121,7 +121,7 @@ function harness(
     },
     locations: {
       getModelPath: (id) => `/models/${id}.bin`,
-      getParakeetInstallDir: (id) => `/models/${id}`,
+      getParakeetModelPath: (id) => `/models/${id}`,
     },
     inspectInput: (path) => options.files?.[path] ?? 'file',
     createWorkDir: () => {
@@ -1167,9 +1167,9 @@ describe('per-call overrides', () => {
     h.decodes[0].done.resolve(decoded)
     await flush()
     expect(h.transcribes[0].request).toMatchObject({
-      engineId: 'whisperkit',
+      engineId: 'parakeet',
       speechModelId: PARAKEET,
-      modelDir: `/models/${PARAKEET}`,
+      modelPath: `/models/${PARAKEET}`,
     })
     h.transcribes[0].done.resolve(transcript('hello'))
     expect(await job.result).toMatchObject({

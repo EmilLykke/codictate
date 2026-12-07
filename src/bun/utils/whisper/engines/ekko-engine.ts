@@ -82,10 +82,14 @@ export function ekkoSliceArgv(
 
 /**
  * What ekko adds to the process env. `PARAKEET_ATT_CONTEXT=128` is the attention context the
- * gate (#78) ran with. Spread on top of `process.env` by `ekkoSliceInvocation`.
+ * gate (#78) ran with. `GGML_METAL_NO_RESIDENCY=1` skips ggml's Metal residency sets: built with
+ * a macOS 15+ SDK, freeing them at exit waits on a keep-alive thread that sleeps in 500 ms steps,
+ * which added ~0.4 s to every slice (no effect on the Windows CPU build). Spread on top of
+ * `process.env` by `ekkoSliceInvocation`.
  */
 export const EKKO_ENV: Readonly<Record<string, string>> = {
   PARAKEET_ATT_CONTEXT: '128',
+  GGML_METAL_NO_RESIDENCY: '1',
 }
 
 /** One `parakeet-cli` run on one slice: what to spawn and with which env. */

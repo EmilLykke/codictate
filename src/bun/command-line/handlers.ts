@@ -95,6 +95,11 @@ export interface CommandLineDeps {
   /** The Dictation's Transcription Language. */
   getTranscriptionLanguageId(): string
   isModelAvailable(speechModelId: string): boolean
+  /**
+   * Whether this platform offers the Speech Model at all (Fluid Speech Pro is macOS only).
+   * `models list` leaves out what it does not offer. Absent means every one is offered.
+   */
+  isModelOffered?(speechModelId: string): boolean
   fileTranscriptions: Pick<FileTranscriptionQueue, 'enqueue' | 'snapshot'>
   /** What `transcribe` runs with when the request does not say. `AppConfig` satisfies it. */
   fileSettings: { getFileTranscriptionSettings(): FileTranscriptionSettings }
@@ -172,6 +177,7 @@ const modelsList =
     const selectedId = deps.getSpeechModelId()
     const models: ListedSpeechModel[] = []
     for (const model of SPEECH_MODELS) {
+      if (deps.isModelOffered?.(model.id) === false) continue
       const installed = deps.isModelAvailable(model.id)
       const curated = model.curated === true
       if (!request.args.all && !curated && !installed) continue
@@ -436,6 +442,12 @@ const BLOCKED_PLAN_ERRORS: Record<
   speech_model_not_installed: (id) => [
     'model_not_installed',
     `Speech Model ${id} is not installed. Download it in Codictate's Settings, or run codictate models download ${id}.`,
+  ],
+  speech_model_update_pending: (id, plan) => [
+    'model_not_installed',
+    plan.updateDownloadFailed
+      ? `The download of the new ${modelLabel(id)} weights did not finish. Download ${modelLabel(id)} again on Codictate's Models page, or run codictate models download ${id}.`
+      : `The new ${modelLabel(id)} weights are still to be downloaded. Codictate downloads them when it opens; follow the download on Codictate's Models page, or run codictate models download ${id}.`,
   ],
   parakeet_not_installed: (_id, plan) => ['model_not_installed', plan.message],
   model_cannot_translate: (id) => [

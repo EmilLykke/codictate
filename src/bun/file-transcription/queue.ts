@@ -66,6 +66,10 @@ export interface FileTranscriptionDeps {
   settings: FileTranscriptionSettingsReader
   /** `modelManager.isModelAvailable`: a question, never a write. */
   isModelAvailable(speechModelId: string): boolean
+  /** `modelManager.isModelUpdatePending`; absent means no update is ever pending. */
+  isModelUpdatePending?(speechModelId: string): boolean
+  /** `modelManager.isModelUpdateDownloadFailed`; absent means no update download ever failed. */
+  isModelUpdateDownloadFailed?(speechModelId: string): boolean
   /** The Punctuation Model is fully on disk with its pinned hashes. A question, never a write. */
   isPunctuationModelInstalled(): boolean
   /**
@@ -98,7 +102,7 @@ export interface FileTranscriptionDeps {
   ): Promise<DecodeAudioResult>
   /** Seconds of audio in a WAV, or `null` when it is not a WAV whose length can be read. */
   wavDurationSeconds(wavPath: string): number | null
-  /** `runTranscription`. Parakeet's adapter waits for an in-flight preparation itself. */
+  /** `runTranscription`. */
   transcribe(request: TranscriptionRequest): Promise<TranscriptionResult>
   clock: FileTranscriptionClock
   newJobId(): string
@@ -152,6 +156,8 @@ export function createFileTranscriptionQueue(
   function availability(): FileTranscriptionAvailability {
     return {
       isModelAvailable: deps.isModelAvailable,
+      isModelUpdatePending: deps.isModelUpdatePending,
+      isModelUpdateDownloadFailed: deps.isModelUpdateDownloadFailed,
       punctuationModelInstalled: deps.isPunctuationModelInstalled(),
     }
   }

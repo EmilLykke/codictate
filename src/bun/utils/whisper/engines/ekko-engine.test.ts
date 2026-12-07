@@ -592,7 +592,10 @@ describe('the ekko slice command', () => {
   })
 
   test('runs with the attention context the gate measured', () => {
-    expect(EKKO_ENV).toEqual({ PARAKEET_ATT_CONTEXT: '128' })
+    expect(EKKO_ENV).toEqual({
+      PARAKEET_ATT_CONTEXT: '128',
+      GGML_METAL_NO_RESIDENCY: '1',
+    })
   })
 
   test('one invocation writes the slice as a 16 kHz mono WAV and pairs the argv with the env', () => {

@@ -297,7 +297,7 @@ describe('error codes', () => {
 
 test('public engine names', () => {
   expect(publicEngineName('whisper_cpp')).toBe('whisper')
-  expect(publicEngineName('whisperkit')).toBe('parakeet')
+  expect(publicEngineName('parakeet')).toBe('parakeet')
   expect(publicEngineName('hviske')).toBe('hviske')
   expect(publicEngineName('ekko')).toBe('ekko')
 })

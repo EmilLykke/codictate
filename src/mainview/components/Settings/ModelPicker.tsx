@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { motion } from "motion/react";
 import {
+  PARAKEET_ENGINE_ID,
+  RECOMMENDED_MULTILINGUAL_SPEECH_MODEL_ID,
   SPEECH_MODELS,
   type SpeechModel,
   formatModelSize,
@@ -8,10 +10,18 @@ import {
 } from "../../../shared/speech-models";
 import { MODEL_RATINGS } from "../../../shared/model-ratings";
 import { InstantTooltip } from "../Common/InstantTooltip";
-import { accuracyStatLabel, parseModelTags } from "./ModelBrowseModal";
+import {
+  RecommendedBadge,
+  accuracyStatLabel,
+  parseModelTags,
+} from "./ModelBrowseModal";
 
 const SHORT_DESC: Record<string, string> = {
-  "parakeet-tdt-0.6b-v3": "Fastest. 3-10x faster, 80 MB RAM.",
+  // The two Parakeet Speech Models (ADR-0013). Bare "Parakeet" in the UI means NVIDIA's
+  // original alone, so Fluid Speech Pro says whose fine-tune it is.
+  "parakeet-tdt-0.6b-v3": "NVIDIA's original. Fastest, 25 European languages.",
+  "fluid-speech-pro-q4_k":
+    "FluidVoice's Parakeet fine-tune. Most accurate, 25 European languages.",
   "small.en-q5_1": "Best lightweight English. 475 MB RAM.",
   "medium.en-q5_0": "Best English accuracy. 1.1 GB RAM.",
   "small-q5_1": "Lightweight multilingual. 475 MB RAM.",
@@ -89,7 +99,6 @@ export function ModelPicker({
   onDelete: (modelId: string) => void;
 }) {
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
-  const parakeetLangsTooltip = parakeetSupportedLanguagesTooltipText();
 
   return (
     <div className="flex flex-col gap-2">
@@ -108,7 +117,10 @@ export function ModelPicker({
         // are written in different registers (catalog descriptions carry an engine prefix),
         // so the fallback reads as slightly out of place by design, not by accident.
         const desc = SHORT_DESC[model.id] ?? model.description;
-        const quantTag = parseModelTags(model)[0];
+        // None for Parakeet: each platform ships one Quantization of it, and Parakeet V3's id
+        // carries none, so the tag would read "full" for a q4_k GGUF on macOS.
+        const quantTag =
+          model.engine === PARAKEET_ENGINE_ID ? null : parseModelTags(model)[0];
         const isStream =
           model.modeSupport === "both" || model.modeSupport === "stream";
         const isMultilang =
@@ -147,6 +159,11 @@ export function ModelPicker({
                       <span className="px-1.5 py-0.5 rounded text-[11px] font-medium bg-overlay/8 text-overlay/45">
                         {quantTag}
                       </span>
+                    )}
+                    {model.id === RECOMMENDED_MULTILINGUAL_SPEECH_MODEL_ID && (
+                      <RecommendedBadge>
+                        Recommended for multilingual
+                      </RecommendedBadge>
                     )}
                     {isSelected && isAvailable && (
                       <span className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-accent-blue/15 text-accent-blue/80 border border-accent-blue/20">
@@ -203,9 +220,11 @@ export function ModelPicker({
                         <path d="M2 12h20" />
                       </svg>
                       Multi-language
-                      {model.engine === "whisperkit" && (
+                      {model.engine === PARAKEET_ENGINE_ID && (
                         <InstantTooltip
-                          text={parakeetLangsTooltip}
+                          text={parakeetSupportedLanguagesTooltipText(
+                            model.label,
+                          )}
                           side="bottom"
                           tooltipClassName="pointer-events-auto w-[min(100vw-2rem,26rem)] max-h-[min(55vh,22rem)] overflow-y-auto whitespace-pre-line"
                         >

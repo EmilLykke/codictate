@@ -593,7 +593,7 @@ export const setupRecording = (
     if (recordingSession) recordingSession.discard = true
     recorderProc.kill()
     recorderProc = null
-    // Now rather than when the killed recorder reports back: a Parakeet Preparation for a
+    // Now rather than when the killed recorder reports back: a Parakeet load for a
     // Dictation that will never transcribe should stop at once.
     batchParakeetSession?.discard()
     setTrayIdle()
@@ -918,7 +918,7 @@ export const setupRecording = (
       const parakeetSession = spawnsParakeetSessionAtRecordStart(plan)
         ? startParakeetSession({
             speechModelId: plan.speechModelId,
-            modelDir: modelManager.getParakeetInstallDir(plan.speechModelId),
+            modelPath: modelManager.getParakeetModelPath(plan.speechModelId),
           })
         : null
       batchParakeetSession = parakeetSession

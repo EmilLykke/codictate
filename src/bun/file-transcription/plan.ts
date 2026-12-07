@@ -17,6 +17,7 @@ import {
   buildDictationPlan,
   modelLabel,
   punctuationModelMissingMessage,
+  type BlockedDictationPlan,
   type DictationAvailability,
   type DictationBlockedReason,
   type DictationPlanInput,
@@ -245,21 +246,27 @@ export function planFileTranscription(
   return {
     status: 'blocked',
     reason: plan.reason,
-    failure: blockedFailure(selection, plan.reason, plan.message),
+    failure: blockedFailure(selection, plan),
   }
 }
 
 function blockedFailure(
   selection: FileTranscriptionSelection,
-  reason: DictationBlockedReason,
-  planMessage: string
+  plan: BlockedDictationPlan
 ): FileTranscriptionFailure {
   const label = modelLabel(selection.speechModelId)
-  switch (reason) {
+  switch (plan.reason) {
     case 'speech_model_not_installed':
       return fileTranscriptionFailure(
         'model_not_installed',
         `Speech Model ${selection.speechModelId} is not installed. Download it in Codictate's Settings, or run codictate models download ${selection.speechModelId}.`
+      )
+    case 'speech_model_update_pending':
+      return fileTranscriptionFailure(
+        'model_not_installed',
+        plan.updateDownloadFailed
+          ? `The download of the new ${label} weights did not finish. Download ${label} again on the Models page, or choose another Speech Model.`
+          : `The new ${label} weights are still to be downloaded. Codictate downloads them when it opens; follow the download on the Models page, or choose another Speech Model.`
       )
     case 'model_cannot_translate':
       return fileTranscriptionFailure(
@@ -279,7 +286,7 @@ function blockedFailure(
       )
     default:
       // Live Transcription reasons: unreachable for a batch plan.
-      return fileTranscriptionFailure('internal', planMessage)
+      return fileTranscriptionFailure('internal', plan.message)
   }
 }
 
@@ -304,8 +311,7 @@ export function fileTranscriptionRequest(
 
 const PUBLIC_ENGINE_NAME: Record<SpeechEngineId, PublicSpeechEngineName> = {
   whisper_cpp: 'whisper',
-  // `whisperkit` is a misnomer for FluidAudio's Parakeet.
-  whisperkit: 'parakeet',
+  parakeet: 'parakeet',
   hviske: 'hviske',
   ekko: 'ekko',
 }

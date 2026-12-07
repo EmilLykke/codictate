@@ -50,6 +50,7 @@ const HVISKE = 'hviske-v5-tiny-f16'
 const EDDA = 'edda-v0.2-q5_0'
 const EKKO = 'ekko-v1-tiny-q5_0'
 const PARAKEET = DEFAULT_STREAM_CAPABLE_MODEL_ID
+const FLUID_SPEECH_PRO = 'fluid-speech-pro-q4_k'
 
 const installed =
   (...ids: string[]) =>
@@ -622,7 +623,7 @@ describe('buildDictationPlan - batch Dictation', () => {
       available(PARAKEET)
     )
     if (plan.status !== 'runnable') throw new Error('expected a runnable plan')
-    expect(plan.engineId).toBe('whisperkit')
+    expect(plan.engineId).toBe('parakeet')
     expect(plan.languageCode).toBeNull()
     expect(plan.crispasrBackend).toBeNull()
   })
@@ -750,7 +751,7 @@ describe('buildDictationPlan - Live Transcription', () => {
     if (plan.status !== 'runnable') return
     expect(plan.mode).toBe('live')
     expect(plan.speechModelId).toBe(PARAKEET)
-    expect(plan.engineId).toBe('whisperkit')
+    expect(plan.engineId).toBe('parakeet')
     expect(plan.translateToEnglish).toBe(false)
   })
 
@@ -1066,6 +1067,10 @@ describe('buildDictationPlan - the blocked reasons', () => {
         planInput({ speechModelId: HVISKE, addPunctuation: true }),
         available(HVISKE),
       ],
+      [
+        planInput({ speechModelId: PARAKEET }),
+        { ...available(), isModelUpdatePending: (id) => id === PARAKEET },
+      ],
     ]
 
     const messages = new Map<DictationBlockedReason, string>()
@@ -1075,7 +1080,7 @@ describe('buildDictationPlan - the blocked reasons', () => {
         throw new Error('case is unexpectedly runnable')
       messages.set(plan.reason, plan.message)
     }
-    // The ninth reason is the pre-spawn race check, which no settings snapshot can reach.
+    // The tenth reason is the pre-spawn race check, which no settings snapshot can reach.
     messages.set(
       'parakeet_helper_missing',
       blockedDictationPlan('live', 'parakeet_helper_missing', PARAKEET).message
@@ -1091,6 +1096,7 @@ describe('buildDictationPlan - the blocked reasons', () => {
       'parakeet_not_installed',
       'punctuation_model_not_installed',
       'speech_model_not_installed',
+      'speech_model_update_pending',
     ])
     const all = [...messages.values()]
     expect(new Set(all).size).toBe(all.length)
@@ -1210,5 +1216,198 @@ describe('buildDictationPlan agrees with getDictationReadiness', () => {
         }
       }
     }
+  })
+})
+
+/**
+ * Two Parakeet Speech Models (ADR-0013): Live Transcription runs on either, once it is
+ * installed and selected, and needs no particular one.
+ */
+describe('Live Transcription on either Parakeet Speech Model', () => {
+  test('runs on Fluid Speech Pro with Parakeet V3 not installed', () => {
+    expect(
+      live(
+        input({ speechModelId: FLUID_SPEECH_PRO }),
+        available(FLUID_SPEECH_PRO)
+      ).ready
+    ).toBe(true)
+    const plan = buildDictationPlan(
+      planInput({ speechModelId: FLUID_SPEECH_PRO, streamMode: true }),
+      available(FLUID_SPEECH_PRO)
+    )
+    if (plan.status !== 'runnable') throw new Error('expected a runnable plan')
+    expect(plan.mode).toBe('live')
+    expect(plan.engineId).toBe('parakeet')
+    expect(plan.speechModelId).toBe(FLUID_SPEECH_PRO)
+  })
+
+  test('runs a Batch Dictation on Fluid Speech Pro the way it runs Parakeet V3', () => {
+    const plan = buildDictationPlan(
+      planInput({ speechModelId: FLUID_SPEECH_PRO }),
+      available(FLUID_SPEECH_PRO)
+    )
+    if (plan.status !== 'runnable') throw new Error('expected a runnable plan')
+    expect(plan).toMatchObject({
+      mode: 'batch',
+      engineId: 'parakeet',
+      languageCode: null,
+      punctuationRestoration: false,
+    })
+  })
+
+  test('asks to switch, not to download, when only the other one is installed', () => {
+    const readiness = live(
+      input({ speechModelId: TRANSCRIBE_ONLY }),
+      available(FLUID_SPEECH_PRO)
+    )
+    expect(readiness.reason).toBe('model_cannot_stream')
+    expect(readiness.message).toContain('a Parakeet Speech Model')
+    expect(readiness.downloadModelId).toBeNull()
+  })
+
+  test('offers Parakeet V3 when no Parakeet Speech Model is installed', () => {
+    const readiness = live(
+      input({ speechModelId: FLUID_SPEECH_PRO }),
+      available()
+    )
+    expect(readiness.reason).toBe('parakeet_not_installed')
+    expect(readiness.message).toContain('a Parakeet Speech Model')
+    expect(readiness.downloadModelId).toBe(PARAKEET)
+  })
+
+  test('blocks a selection whose own weights are missing while the other one is installed', () => {
+    const plan = buildDictationPlan(
+      planInput({ speechModelId: FLUID_SPEECH_PRO, streamMode: true }),
+      available(PARAKEET)
+    )
+    if (plan.status !== 'blocked') throw new Error('expected a blocked plan')
+    expect(plan.reason).toBe('speech_model_not_installed')
+  })
+})
+
+/**
+ * Parakeet V3 on a Mac that ran FluidAudio: its Core ML install no longer loads, and its GGUF
+ * is still downloading. The press says so; it is not "no longer installed".
+ */
+describe('a Speech Model whose update is pending', () => {
+  const pending = (...installedIds: string[]): DictationAvailability => ({
+    ...available(...installedIds),
+    isModelUpdatePending: (id) => id === PARAKEET,
+  })
+
+  test('blocks a Batch Dictation and a Live Transcription with its own reason', () => {
+    for (const streamMode of [false, true]) {
+      const plan = buildDictationPlan(
+        planInput({ speechModelId: PARAKEET, streamMode }),
+        pending()
+      )
+      if (plan.status !== 'blocked') throw new Error('expected a blocked plan')
+      expect(plan.reason).toBe('speech_model_update_pending')
+      expect(plan.message).toContain('Parakeet V3')
+      expect(plan.message).toContain('downloaded')
+      expect(plan.message).not.toContain('no longer installed')
+      expect(plan.message).not.toContain('\u2014')
+    }
+  })
+
+  test('reads to the window as waiting with the reason a press gives, not as missing', () => {
+    const readiness = live(input({ speechModelId: PARAKEET }), pending())
+    expect(readiness.ready).toBe(false)
+    if (readiness.ready) throw new Error('expected not ready')
+    expect(readiness.reason).toBe('speech_model_update_pending')
+    expect(readiness.message).toContain('Parakeet V3')
+    expect(readiness.message).toContain('Follow the download')
+    expect(readiness.message).not.toContain('\u2014')
+    // The download is already running: nothing to start.
+    expect(readiness.downloadModelId).toBeNull()
+  })
+
+  test('readiness and the press agree for every selection', () => {
+    for (const speechModelId of [PARAKEET, TRANSCRIBE_ONLY]) {
+      for (const streamMode of [false, true]) {
+        const plan = buildDictationPlan(
+          planInput({ speechModelId, streamMode }),
+          pending(TRANSCRIBE_ONLY)
+        )
+        const readiness = live(
+          input({ speechModelId }),
+          pending(TRANSCRIBE_ONLY)
+        )
+        if (
+          plan.status === 'blocked' &&
+          plan.reason === 'speech_model_update_pending'
+        ) {
+          expect(readiness.ready).toBe(false)
+          expect(readiness.reason).toBe('speech_model_update_pending')
+        } else {
+          expect(readiness.reason).not.toBe('speech_model_update_pending')
+        }
+      }
+    }
+  })
+
+  test('a capability that cannot run anyway keeps its own reason', () => {
+    const readiness = translate(input({ speechModelId: PARAKEET }), pending())
+    expect(readiness.reason).toBe('model_cannot_translate')
+  })
+
+  describe('after its download did not finish', () => {
+    const failed = (): DictationAvailability => ({
+      ...pending(),
+      isModelUpdateDownloadFailed: (id) => id === PARAKEET,
+    })
+
+    test('the press says so and points at the Download on the Models page', () => {
+      for (const streamMode of [false, true]) {
+        const plan = buildDictationPlan(
+          planInput({ speechModelId: PARAKEET, streamMode }),
+          failed()
+        )
+        if (plan.status !== 'blocked')
+          throw new Error('expected a blocked plan')
+        expect(plan.reason).toBe('speech_model_update_pending')
+        expect(plan.updateDownloadFailed).toBe(true)
+        expect(plan.message).toContain('did not finish')
+        expect(plan.message).toContain(
+          'Download Parakeet V3 again on the Models page'
+        )
+        expect(plan.message).not.toContain('when it opens')
+        expect(plan.message).not.toContain('\u2014')
+      }
+    })
+
+    test('readiness says so too, and offers the download', () => {
+      const readiness = live(input({ speechModelId: PARAKEET }), failed())
+      if (readiness.ready) throw new Error('expected not ready')
+      expect(readiness.reason).toBe('speech_model_update_pending')
+      expect(readiness.message).toContain('did not finish')
+      expect(readiness.downloadModelId).toBe(PARAKEET)
+    })
+
+    test('a running download is not called failed', () => {
+      const plan = buildDictationPlan(
+        planInput({ speechModelId: PARAKEET }),
+        pending()
+      )
+      if (plan.status !== 'blocked') throw new Error('expected a blocked plan')
+      expect(plan.updateDownloadFailed).toBeUndefined()
+      expect(plan.message).toContain('when it opens')
+    })
+  })
+
+  test('does not block once its new weights are installed', () => {
+    const plan = buildDictationPlan(planInput({ speechModelId: PARAKEET }), {
+      ...available(PARAKEET),
+      isModelUpdatePending: () => true,
+    })
+    expect(plan.status).toBe('runnable')
+  })
+
+  test('says nothing about a Speech Model that is not the selection', () => {
+    const plan = buildDictationPlan(
+      planInput({ speechModelId: TRANSCRIBE_ONLY }),
+      pending()
+    )
+    expect(plan.status).toBe('runnable')
   })
 })

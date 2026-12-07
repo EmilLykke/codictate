@@ -28,12 +28,13 @@ import {
   EKKO_ENGINE_ID,
   PARAKEET_ENGINE_ID,
   SPEECH_MODELS,
+  STREAM_CAPABLE_SPEECH_MODEL_IDS,
   getSpeechModel,
   isEddaSpeechModelId,
   isHviskeSpeechModelId,
-  parakeetSupportsTranscriptionLanguageId,
   pinnedTranscriptionLanguageId,
   supportsStreamMode,
+  transcriptionLanguageAllowedForModel,
   type SpeechEngineId,
 } from './speech-models'
 import {
@@ -52,11 +53,27 @@ import {
  *
  * This is the "availability snapshot" half of the `(settings, availability)` pair that
  * ADR-0005 names. The Dictation Plan builder takes it, and so does the heal pass in
- * settings-heal.ts. Note what is deliberately absent: Parakeet warmup is persisted settings
- * state, not availability, and it is no reason to call a configuration unrunnable.
+ * settings-heal.ts.
  */
 export interface DictationAvailability {
   isModelAvailable: (speechModelId: string) => boolean
+  /**
+   * A Speech Model whose weights on disk are an older format this version no longer loads,
+   * with its new weights not downloaded yet: Parakeet V3 on a Mac that still holds the Core
+   * ML install from before ADR-0013. Not installed, so no Dictation runs on it
+   * (`speech_model_update_pending`), but not gone either: the heal pass counts it as installed
+   * (`countingPendingUpdatesAsInstalled`), so the user's selection and Live Transcription
+   * survive the update instead of being switched away. Readiness reports it as its own
+   * not-ready state with the same reason, so the window says what a press would. Absent
+   * means none.
+   */
+  isModelUpdatePending?: (speechModelId: string) => boolean
+  /**
+   * The last download of a pending update's new weights ended without installing them
+   * (failed, or cancelled), so nothing is fetching them until the user downloads the Speech
+   * Model again. Only asked about a Speech Model whose update is pending. Absent means no.
+   */
+  isModelUpdateDownloadFailed?: (speechModelId: string) => boolean
   streamSupported: boolean
   /**
    * The Punctuation Model (ekko-pnc) is fully on disk with its pinned hashes. A plain fact
@@ -113,6 +130,54 @@ export function isStreamCapableModelId(id: string): boolean {
 }
 
 /**
+ * The availability the heal pass judges settings by: a Speech Model whose update is pending
+ * counts as installed, so a selection waiting for its new weights is not switched away.
+ * Readiness judges by it too, then reports the wait itself (`speech_model_update_pending`);
+ * the Dictation Plan blocks a press with the same reason until the download lands.
+ */
+export function countingPendingUpdatesAsInstalled(
+  availability: DictationAvailability
+): DictationAvailability {
+  const pending = availability.isModelUpdatePending
+  if (pending === undefined) return availability
+  return {
+    ...availability,
+    isModelAvailable: (id) => availability.isModelAvailable(id) || pending(id),
+  }
+}
+
+/**
+ * Whether the selection is waiting on its update, by the availability as given: false under
+ * `countingPendingUpdatesAsInstalled`, which already counts it as installed. That is how the
+ * heal pass, which judges by that wrapper, never sees the wait as a reason to switch anything.
+ */
+function selectionUpdatePending(
+  speechModelId: string,
+  availability: DictationAvailability
+): boolean {
+  return (
+    !availability.isModelAvailable(speechModelId) &&
+    availability.isModelUpdatePending?.(speechModelId) === true
+  )
+}
+
+function updateDownloadFailed(
+  speechModelId: string,
+  availability: DictationAvailability
+): boolean {
+  return availability.isModelUpdateDownloadFailed?.(speechModelId) === true
+}
+
+/** Whether any Speech Model that can run Live Transcription is installed. */
+function anyStreamCapableModelAvailable(
+  availability: DictationAvailability
+): boolean {
+  return STREAM_CAPABLE_SPEECH_MODEL_IDS.some((id) =>
+    availability.isModelAvailable(id)
+  )
+}
+
+/**
  * The Speech Model's user-facing name, or the raw id when the catalog has never heard of it.
  *
  * Exported because the heal pass writes the past-tense version of these same sentences, and
@@ -122,7 +187,8 @@ export function modelLabel(speechModelId: string): string {
   return getSpeechModel(speechModelId)?.label ?? speechModelId
 }
 
-export const PARAKEET_LABEL = modelLabel(DEFAULT_STREAM_CAPABLE_MODEL_ID)
+/** What Live Transcription needs, as the sentences below say it. */
+const PARAKEET_SPEECH_MODEL = 'a Parakeet Speech Model'
 
 /**
  * The settings readiness depends on. Deliberately not the whole settings object and
@@ -152,12 +218,16 @@ export type TranslateReadinessReason =
   | 'model_not_installed'
   /** Translating from automatic detection is not a thing whisper.cpp can do. */
   | 'needs_source_language'
+  /** The selection's new weights are still to be downloaded (`DictationAvailability.isModelUpdatePending`). */
+  | 'speech_model_update_pending'
 
 /** Why Live Transcription cannot run. Closed union, same contract. */
 export type StreamModeReadinessReason =
   /** No Parakeet plumbing on this platform yet. */
   | 'unsupported_platform'
+  /** No Parakeet Speech Model is installed. */
   | 'parakeet_not_installed'
+  /** The selection is not a Parakeet Speech Model. */
   | 'model_cannot_stream'
   /**
    * Unreachable while Parakeet locks the Transcription Language to automatic
@@ -168,6 +238,12 @@ export type StreamModeReadinessReason =
    * alternative is a Dictation that silently transcribes in the wrong language.
    */
   | 'language_not_supported'
+  /**
+   * The selection's new weights are still to be downloaded (`DictationAvailability.isModelUpdatePending`),
+   * so a press is blocked with the reason of the same name. Never healed: the selection and
+   * the switch are kept for when the download lands.
+   */
+  | 'speech_model_update_pending'
 
 /**
  * One capability, decided. Plain data: it rides the settings payload across the Electrobun
@@ -315,11 +391,11 @@ function streamModeReadiness(
     }
   }
 
-  if (!availability.isModelAvailable(DEFAULT_STREAM_CAPABLE_MODEL_ID)) {
+  if (!anyStreamCapableModelAvailable(availability)) {
     return {
       ready: false,
       reason: 'parakeet_not_installed',
-      message: `Live transcription needs the ${PARAKEET_LABEL} weights. Download them to use it.`,
+      message: `Live transcription needs ${PARAKEET_SPEECH_MODEL}. Download ${modelLabel(DEFAULT_STREAM_CAPABLE_MODEL_ID)} to use it.`,
       downloadModelId: DEFAULT_STREAM_CAPABLE_MODEL_ID,
     }
   }
@@ -328,16 +404,21 @@ function streamModeReadiness(
     return {
       ready: false,
       reason: 'model_cannot_stream',
-      message: `${modelLabel(input.speechModelId)} cannot run live transcription. Switch to ${PARAKEET_LABEL}.`,
+      message: `${modelLabel(input.speechModelId)} cannot run live transcription. Switch to ${PARAKEET_SPEECH_MODEL}.`,
       downloadModelId: null,
     }
   }
 
-  if (!parakeetSupportsTranscriptionLanguageId(input.transcriptionLanguageId)) {
+  if (
+    !transcriptionLanguageAllowedForModel(
+      input.speechModelId,
+      input.transcriptionLanguageId
+    )
+  ) {
     return {
       ready: false,
       reason: 'language_not_supported',
-      message: `${PARAKEET_LABEL} does not support the selected transcription language.`,
+      message: `${modelLabel(input.speechModelId)} does not support the selected transcription language.`,
       downloadModelId: null,
     }
   }
@@ -425,14 +506,64 @@ export function getDictationReadiness(
     ...DictationReadinessInput[],
   ] = [input]
 ): DictationReadiness {
-  return {
-    translateToEnglish: translateReadiness(input, availability),
-    liveTranscription: streamModeReadiness(input, availability),
-    addPunctuation: addPunctuationReadiness(
-      addPunctuationSelections,
-      availability
-    ),
+  // "Can this run once its weights are here" first, which a Speech Model waiting on its
+  // update answers yes to; then a capability that would be ready says what a press would
+  // (`speech_model_update_pending`), so the window never shows ready while every press fails.
+  const judged = countingPendingUpdatesAsInstalled(availability)
+  const translate = translateReadiness(input, judged)
+  const live = streamModeReadiness(input, judged)
+  if (!selectionUpdatePending(input.speechModelId, availability)) {
+    return {
+      translateToEnglish: translate,
+      liveTranscription: live,
+      addPunctuation: addPunctuationReadiness(addPunctuationSelections, judged),
+    }
   }
+  const label = modelLabel(input.speechModelId)
+  const failed = updateDownloadFailed(input.speechModelId, availability)
+  const waiting = <Reason extends string>(
+    readiness: CapabilityReadiness<Reason>,
+    reason: Reason,
+    capability: string
+  ): CapabilityReadiness<Reason> =>
+    readiness.ready
+      ? {
+          ready: false,
+          reason,
+          message: updatePendingCapabilityMessage(capability, label, failed),
+          // Nothing is fetching the weights after a failed download, so the way forward is to
+          // download them again; while it runs, there is nothing to start.
+          downloadModelId: failed ? input.speechModelId : null,
+        }
+      : readiness
+  return {
+    translateToEnglish: waiting(
+      translate,
+      'speech_model_update_pending',
+      'Translate to English'
+    ),
+    liveTranscription: waiting(
+      live,
+      'speech_model_update_pending',
+      'Live transcription'
+    ),
+    // The Punctuation Model's own question: no Speech Model update changes it.
+    addPunctuation: addPunctuationReadiness(addPunctuationSelections, judged),
+  }
+}
+
+/**
+ * Readiness's sentence for a capability that waits on the selection's update, in the two
+ * states of the download: running (or starting, at launch), or ended without installing.
+ */
+function updatePendingCapabilityMessage(
+  capability: string,
+  label: string,
+  downloadFailed: boolean
+): string {
+  return downloadFailed
+    ? `${capability} cannot start because the download of the new ${label} weights did not finish. Download ${label} again on the Models page.`
+    : `${capability} cannot start until the new ${label} weights are downloaded. Follow the download on the Models page.`
 }
 
 // ── The Dictation Plan ──────────────────────────────────────────────────────────
@@ -476,20 +607,28 @@ export interface DictationPlanInput {
  * bucket, because `BLOCKED_MESSAGES` below is an exhaustive `Record` over it and `tsc`
  * refuses to compile a member without a sentence.
  *
- * Eight of the nine share their names with `SettingsHealReason`, on purpose - a blocked
+ * Eight of the ten share their names with `SettingsHealReason`, on purpose - a blocked
  * plan and the heal that follows it are the same fact in two tenses ("this cannot run" and
  * "this was switched off"), so they should not need a translation table between them.
  */
 export type DictationBlockedReason =
   /** The selected Speech Model's weights are not on disk, or the id is not in the catalog. */
   | 'speech_model_not_installed'
+  /**
+   * The selected Speech Model's new weights are still to be downloaded, and its old ones no
+   * longer load (`DictationAvailability.isModelUpdatePending`). Not healed: the selection is
+   * kept, and the press says the download is what it waits for.
+   */
+  | 'speech_model_update_pending'
   /** Translate to English is on and the selection cannot translate: turbo, English-only, Parakeet, hviske or Edda. */
   | 'model_cannot_translate'
   /** Translate to English is on with automatic detection on both language settings. */
   | 'no_translate_source_language'
   /** No Parakeet plumbing on this platform yet. */
   | 'live_transcription_unsupported_platform'
+  /** No Parakeet Speech Model is installed. */
   | 'parakeet_not_installed'
+  /** Live Transcription is on and the selection is not a Parakeet Speech Model. */
   | 'model_cannot_stream'
   /** Same guard as `StreamModeReadinessReason['language_not_supported']`, and unreachable for the same reason. */
   | 'language_not_supported_by_parakeet'
@@ -512,7 +651,7 @@ export interface RunnableDictationPlan {
   mode: DictationMode
   /** The Speech Model that loads. Always the user's selection: nothing substitutes. */
   speechModelId: string
-  /** The Speech Engine that runs it. `whisperkit` is the id; the engine is FluidAudio. */
+  /** The Speech Engine that runs it. */
   engineId: SpeechEngineId
   /** crispasr `--backend` to pin, or `null` for the default backend. hviske needs `cohere`. */
   crispasrBackend: CrispasrBackendId | null
@@ -548,6 +687,13 @@ export interface BlockedDictationPlan {
   reason: DictationBlockedReason
   /** One finished sentence, shown to the user as written. */
   message: string
+  /**
+   * Only with `speech_model_update_pending`: the last download of the new weights ended
+   * without installing them, so nothing is fetching them now
+   * (`DictationAvailability.isModelUpdateDownloadFailed`). Every surface that writes its own
+   * sentence for the reason tells the user to download the Speech Model again.
+   */
+  updateDownloadFailed?: true
 }
 
 export type DictationPlan = RunnableDictationPlan | BlockedDictationPlan
@@ -563,6 +709,8 @@ const BLOCKED_MESSAGES: Record<
 > = {
   speech_model_not_installed: (label) =>
     `Dictation stopped because the ${label} weights are no longer installed. The Speech Model selection has been reset, so the next press works.`,
+  speech_model_update_pending: (label) =>
+    `Dictation cannot start until the new ${label} weights are downloaded. Codictate downloads them when it opens; follow the download on the Models page, or pick another Speech Model there.`,
   model_cannot_translate: (label) =>
     `Dictation stopped because Translate to English is on and ${label} cannot translate. Translate to English has been turned off, so the next press works.`,
   no_translate_source_language: () =>
@@ -570,13 +718,13 @@ const BLOCKED_MESSAGES: Record<
   live_transcription_unsupported_platform: () =>
     'Live transcription cannot start because this platform cannot run it yet. It has been turned off, so the next press dictates normally.',
   parakeet_not_installed: () =>
-    `Live transcription cannot start because the ${PARAKEET_LABEL} weights are no longer installed. Download them in Settings to use it again.`,
+    `Live transcription cannot start because no Parakeet Speech Model is installed any more. Download one in Settings to use it again.`,
   model_cannot_stream: (label) =>
-    `Live transcription cannot start because ${label} cannot run it. Switch to ${PARAKEET_LABEL}, or turn live transcription off.`,
-  language_not_supported_by_parakeet: () =>
-    `Live transcription cannot start because ${PARAKEET_LABEL} does not support the selected transcription language.`,
+    `Live transcription cannot start because ${label} cannot run it. Switch to ${PARAKEET_SPEECH_MODEL}, or turn live transcription off.`,
+  language_not_supported_by_parakeet: (label) =>
+    `Live transcription cannot start because ${label} does not support the selected transcription language.`,
   parakeet_helper_missing: () =>
-    `Live transcription cannot start because the ${PARAKEET_LABEL} helper is missing from this installation. Reinstalling Codictate restores it.`,
+    `Live transcription cannot start because the Parakeet helper is missing from this installation. Reinstalling Codictate restores it.`,
   punctuation_model_not_installed: () =>
     punctuationModelMissingMessage('dictation_shortcut'),
 }
@@ -696,13 +844,27 @@ export function buildDictationPlan(
   const blocked = (reason: DictationBlockedReason) =>
     blockedDictationPlan(mode, reason, selected)
 
+  // Before everything else, in both modes: a Speech Model waiting on its update reads as
+  // installed to the heal pass and readiness, so nothing below would name the real reason.
+  if (selectionUpdatePending(selected, availability)) {
+    if (!updateDownloadFailed(selected, availability)) {
+      return blocked('speech_model_update_pending')
+    }
+    const label = modelLabel(selected)
+    return {
+      ...blocked('speech_model_update_pending'),
+      message: `Dictation cannot start because the download of the new ${label} weights did not finish. Download ${label} again on the Models page, or pick another Speech Model there.`,
+      updateDownloadFailed: true,
+    }
+  }
+
   if (mode === 'live') {
     // Same order as `streamModeReadiness`: platform, then weights, then selection, then
     // language. The platform question first because nothing below it can be true without it.
     if (!availability.streamSupported) {
       return blocked('live_transcription_unsupported_platform')
     }
-    if (!availability.isModelAvailable(DEFAULT_STREAM_CAPABLE_MODEL_ID)) {
+    if (!anyStreamCapableModelAvailable(availability)) {
       return blocked('parakeet_not_installed')
     }
     if (!isStreamCapableModelId(selected)) {
@@ -712,7 +874,10 @@ export function buildDictationPlan(
       return blocked('speech_model_not_installed')
     }
     if (
-      !parakeetSupportsTranscriptionLanguageId(input.transcriptionLanguageId)
+      !transcriptionLanguageAllowedForModel(
+        selected,
+        input.transcriptionLanguageId
+      )
     ) {
       return blocked('language_not_supported_by_parakeet')
     }

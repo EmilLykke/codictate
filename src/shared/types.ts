@@ -258,8 +258,8 @@ export interface AppSettings {
    */
   recordingIndicatorPosition: { x: number; y: number } | null
   /**
-   * When true, use hands-free stream dictation (Parakeet / Core ML). Requires the Parakeet model
-   * download; normal shortcut toggles the stream instead of push-to-talk recording.
+   * When true, use hands-free stream dictation (Live Transcription). Requires a Parakeet Speech
+   * Model, selected; normal shortcut toggles the stream instead of push-to-talk recording.
    */
   streamMode: boolean
   /** Stream transcription behavior: VAD utterance commits or low-latency live chunks. */

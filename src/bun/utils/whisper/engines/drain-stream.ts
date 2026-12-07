@@ -2,7 +2,7 @@
  * Read a subprocess pipe to completion.
  *
  * Must run concurrently with `proc.exited` or the child can deadlock once the pipe buffer
- * fills - Core ML / FluidAudio is verbose on stderr, and crispasr is verbose on both.
+ * fills - the Parakeet helper is verbose on stderr, and crispasr is verbose on both.
  *
  * One copy. This was written twice, character-identical, in the app's transcribe path and
  * in the benchmark's, which is the duplication ADR-0006 is about: the benchmark

@@ -179,9 +179,9 @@ describe('AppConfig dependency seam', () => {
   })
 
   /**
-   * Whether Parakeet's weights are prepared is no longer kept: a Parakeet Preparation can be
-   * needed again at any launch. A config written while it was kept still loads, and the key
-   * goes away on the next save.
+   * Whether Parakeet's weights were prepared is no longer kept: the Parakeet Preparation it
+   * recorded is retired (ADR-0013). A config written while it was kept still loads, and the
+   * key goes away on the next save.
    */
   test('a config carrying the retired Parakeet prepared flag loads, and drops it on save', async () => {
     const dependencies = testDependencies()

@@ -103,10 +103,11 @@ function StatBar({
 }
 
 /**
- * The "Recommended for Danish" pill. Emerald so it never reads as the blue "Downloaded"
- * pill; it sits with the tags and never moves the row.
+ * The "Recommended for ..." pill: "for Danish" here, "for multilingual" on Fluid Speech Pro in
+ * the Settings Parakeet list (ModelPicker). Emerald so it never reads as the blue
+ * "Downloaded" pill; it sits with the tags and never moves the row.
  */
-function RecommendedBadge({ children }: { children: string }) {
+export function RecommendedBadge({ children }: { children: string }) {
   return (
     <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-accent-emerald/15 text-accent-emerald/80 border border-accent-emerald/25">
       {children}

@@ -465,14 +465,15 @@ The download script fetches only the test split (not full dataset).
 
 ## Models
 
-34 models supported (33 Whisper + 1 Parakeet). Curated defaults:
+Curated defaults (the full list, Whisper, Parakeet, hviske, Edda and ekko, is in `src/shared/speech-models.ts`):
 
 | ID                     | Engine     | Size    | Notes                                           |
 | ---------------------- | ---------- | ------- | ----------------------------------------------- |
 | `small-q5_1`           | Whisper    | 181 MB  | Good accuracy                                   |
 | `large-v3-turbo-q5_0`  | Whisper    | 574 MB  | Default, fast + accurate, bundled in `vendors/` |
 | `large-v3-q5_0`        | Whisper    | 1100 MB | Most accurate                                   |
-| `parakeet-tdt-0.6b-v3` | FluidAudio | 500 MB  | Fastest, macOS CoreML / Windows ONNX            |
+| `parakeet-tdt-0.6b-v3` | Parakeet   | 644 MB  | Parakeet V3: parakeet.cpp q4_k GGUF on macOS, ONNX on Windows |
+| `fluid-speech-pro-q4_k` | Parakeet  | 644 MB  | Fluid Speech Pro (FluidVoice fine-tune), macOS only |
 
 Extended models span tiny through large-v3 in full/q5/q8 quantizations, with multilingual and English-only (.en) variants. Full catalog defined in `src/shared/speech-models.ts`. Missing models are auto-downloaded when benchmarking.
 

@@ -20,7 +20,7 @@ import {
  */
 const locations: SpeechModelLocations = {
   getModelPath: (id) => `/models/${id}.bin`,
-  getParakeetInstallDir: (id) => `/models/${id}-coreml`,
+  getParakeetModelPath: (id) => `/models/${id}.gguf`,
 }
 
 /** A real plan rather than a hand-written literal, so a plan field change is caught here. */
@@ -114,7 +114,7 @@ describe('transcriptionRequestFromPlan', () => {
       speechModelId: 'parakeet-tdt-0.6b-v3',
       audioPath: '/tmp/capture.wav',
       timeoutMs: 180_000,
-      modelDir: '/models/parakeet-tdt-0.6b-v3-coreml',
+      modelPath: '/models/parakeet-tdt-0.6b-v3.gguf',
     })
   })
 

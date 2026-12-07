@@ -114,6 +114,31 @@ describe('createModelOperations', () => {
     expect(s.store.cancels).toEqual([])
   })
 
+  test('an update the app started keeps running when a command line releases it, and selects nothing', async () => {
+    const s = setup()
+    const update = s.operations.download('m', 'app')
+    const fromCommandLine = s.operations.download('m', 'command-line')
+    fromCommandLine.release()
+    update.release()
+    expect(s.store.cancels).toEqual([])
+    s.store.report('m', 0.5)
+    // Not the window's: the window shows its progress but does not select it when it lands.
+    expect(s.pushed[s.pushed.length - 1]).toMatchObject({
+      modelId: 'm',
+      requestedByWindow: false,
+    })
+    s.store.report('m', 1, true)
+    expect(await update.result).toEqual({ status: 'installed' })
+    expect(s.heals).toBe(1)
+  })
+
+  test("the window's Cancel stops an update the app started", async () => {
+    const s = setup()
+    const update = s.operations.download('m', 'app')
+    s.operations.cancelDownload('m')
+    expect(await update.result).toEqual({ status: 'cancelled' })
+  })
+
   test("the window's Cancel stops it for the command line too", async () => {
     const s = setup()
     const download = s.operations.download('m', 'command-line')
