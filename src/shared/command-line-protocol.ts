@@ -120,7 +120,7 @@ export type PublicEngineName = 'whisper' | 'parakeet' | 'hviske' | 'ekko'
 
 const PUBLIC_ENGINE_NAMES: Record<SpeechEngineId, PublicEngineName> = {
   whisper_cpp: 'whisper',
-  whisperkit: 'parakeet',
+  parakeet: 'parakeet',
   hviske: 'hviske',
   ekko: 'ekko',
 }

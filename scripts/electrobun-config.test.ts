@@ -92,6 +92,40 @@ describe("the app bundle carries ekko-v1-tiny's licence files", () => {
 });
 
 /**
+ * The two Parakeet Speech Models are CC BY 4.0 (ADR-0013): each bundles its NOTICE and the
+ * licence text, and the top-level NOTICE carries the attribution.
+ */
+describe("the app bundle carries the Parakeet Speech Models' licences", () => {
+  const cases = [
+    { folder: "parakeet-tdt-0.6b-v3", attribution: "NVIDIA's Parakeet TDT 0.6B v3" },
+    {
+      folder: "fluid-speech-pro",
+      attribution:
+        "Fluid Speech Pro by FluidVoice. Built on NVIDIA Parakeet TDT 0.6B v3 and Moondream Parakeet Ultra.",
+    },
+  ];
+
+  for (const { folder, attribution } of cases) {
+    test(`electrobun.config.ts copies ${folder} with its NOTICE and CC BY 4.0 text`, async () => {
+      const config = await loadConfig();
+      expect(config.build.copy[`docs/licenses/${folder}`]).toBe(`licenses/${folder}`);
+      const dir = join(import.meta.dir, "..", "docs", "licenses", folder);
+      expect(await Bun.file(join(dir, "LICENSE")).text()).toContain(
+        "Attribution 4.0 International",
+      );
+      expect(await Bun.file(join(dir, "NOTICE")).text()).toContain("CC BY 4.0");
+    });
+
+    test(`NOTICE attributes ${folder}`, async () => {
+      const notice = await Bun.file(join(import.meta.dir, "..", "NOTICE")).text();
+      const paragraph = notice.replace(/\s+/g, " ");
+      expect(paragraph).toContain(attribution);
+      expect(paragraph).toContain(`licenses/${folder}`);
+    });
+  }
+});
+
+/**
  * onnxruntime-node's `dist/binding.js` requires its binding at
  * `../bin/napi-v6/<platform>/<arch>/onnxruntime_binding.node`, relative to the module that
  * runs. In the app that module is the bundled main process, `Resources/app/bun/index.js`,

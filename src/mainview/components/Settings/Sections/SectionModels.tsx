@@ -5,6 +5,7 @@ import {
   BROWSABLE_SPEECH_MODELS,
   EKKO_ENGINE_ID,
   PARAKEET_ENGINE_ID,
+  speechModelOfferedOn,
 } from "../../../../shared/speech-models";
 import { ModelPicker } from "../ModelPicker";
 import { ModelBrowseModal } from "../ModelBrowseModal";
@@ -51,9 +52,16 @@ export function SectionModels({
       ),
     [modelAvailability],
   );
-  const nvidiaModels = useMemo(
-    () => SPEECH_MODELS.filter((m) => m.engine === PARAKEET_ENGINE_ID),
-    [],
+  // Parakeet V3 and Fluid Speech Pro, each where this platform offers it (Fluid Speech Pro is
+  // macOS only for now).
+  const platform = settings.capabilities.platform;
+  const parakeetModels = useMemo(
+    () =>
+      SPEECH_MODELS.filter(
+        (m) =>
+          m.engine === PARAKEET_ENGINE_ID && speechModelOfferedOn(m, platform),
+      ),
+    [platform],
   );
 
   return (
@@ -128,12 +136,13 @@ export function SectionModels({
 
       <div className="mb-8">
         <h2 className="text-[14px] text-overlay/48 font-medium uppercase tracking-wider mb-3">
-          NVIDIA
+          Parakeet Speech Models
         </h2>
         <ModelPicker
           value={settings.speechModelId}
-          models={nvidiaModels}
+          models={parakeetModels}
           modelAvailability={modelAvailability}
+          updatesPending={settings.speechModelUpdatesPending}
           downloadProgress={downloadProgress}
           onSelect={onModelSelect}
           onDownload={onModelDownload}

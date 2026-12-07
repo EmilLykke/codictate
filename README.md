@@ -80,8 +80,9 @@ See **[docs/FORMATTING.md](docs/FORMATTING.md)** for details.
 - [Bun](https://bun.sh) v1.3+
 - Xcode Command Line Tools - Swift compilation (macOS only)
 - Rust toolchain - macOS: NeMo ITN for `CodictateParakeetHelper`; Windows: `CodictateWindowsHelper`
+- cmake (macOS only, `brew install cmake`) - the parakeet.cpp source build
 
-No cmake and no Vulkan SDK. The vendor binaries (`crispasr` for speech, `llama-completion` for formatting) are downloaded as pinned, sha256-verified prebuilt archives on both macOS arm64 and Windows x64, the Windows ones in their Vulkan variants, so nothing is compiled from source. See [docs/adr/0001-vendor-binary-sourcing.md](docs/adr/0001-vendor-binary-sourcing.md).
+No Vulkan SDK, and no cmake on Windows. The vendor binaries (`crispasr` for speech, `llama-completion` for formatting) are downloaded as pinned, sha256-verified prebuilt archives on both macOS arm64 and Windows x64, the Windows ones in their Vulkan variants. The one exception is parakeet.cpp on macOS: `scripts/pre-build.ts` builds the pinned source with Codictate's mmap patch (`third-party/parakeet.cpp/`) once, a few minutes, and from it vendors both the static libraries the Parakeet helper links and ekko's `parakeet-cli`. Windows still downloads the prebuilt `parakeet-cli`. See [docs/adr/0001-vendor-binary-sourcing.md](docs/adr/0001-vendor-binary-sourcing.md) and [docs/adr/0013-parakeet-runs-on-parakeet-cpp.md](docs/adr/0013-parakeet-runs-on-parakeet-cpp.md).
 
 ### Setup
 
@@ -141,7 +142,7 @@ src/
   mainview/             # React frontend (Vite)
 native/
   CodictateWindowHelper/    # macOS: recording HUD (AppKit NSPanel)
-  CodictateParakeetHelper/  # macOS: Parakeet ASR helper
+  CodictateParakeetHelper/  # macOS: Parakeet ASR helper (parakeet.cpp)
   CodictateObserverHelper/  # macOS: correction observer
   CodictateWindowsHelper/   # Windows: keyboard hook + mic recording + indicator (Rust, single binary)
 scripts/

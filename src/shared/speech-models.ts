@@ -1,8 +1,7 @@
 /**
- * Speech model catalog: whisper.cpp GGML files (stock Whisper and the Danish Edda),
- * Parakeet TDT v3 (Core ML on macOS, ONNX on Windows) and hviske (Danish, crispasr cohere
- * backend).
- * `engine: 'whisperkit'` is the historical Parakeet engine label.
+ * Speech model catalog: whisper.cpp GGML files (stock Whisper and the Danish Edda), the
+ * Parakeet Speech Models (Parakeet V3 and Fluid Speech Pro: GGUF for parakeet.cpp on macOS,
+ * Parakeet V3 as ONNX on Windows), hviske (Danish, crispasr cohere backend) and ekko.
  */
 
 import type { PlatformRuntime } from './platform'
@@ -26,7 +25,7 @@ import { TRANSCRIPTION_LANGUAGE_OPTIONS } from './transcription-languages'
  *   silently. A separate id keeps it out of all of them by construction, and the surfaces
  *   that *should* offer hviske name it explicitly instead - see BROWSABLE_SPEECH_MODELS.
  *
- * Reusing `whisperkit` would be worse still: that id routes to the Parakeet native
+ * Reusing `parakeet` would be worse still: that id routes to the Parakeet native
  * helper. Note that Engine stays distinct from ASR Harness - that hviske has to run
  * under crispasr is a Harness fact, expressed in src/shared/asr-harness.ts and in the
  * transcription path, not in this id.
@@ -34,9 +33,13 @@ import { TRANSCRIPTION_LANGUAGE_OPTIONS } from './transcription-languages'
  * `ekko` is its own Engine for the same reasons as hviske: its GGUF weights load only in the
  * `parakeet-cli` Harness, they come from their own Mirror, and no `whisper_cpp` filter may
  * pick them up. It is RyeAI's Danish ekko-v1-tiny, and never "Parakeet": that name belongs to
- * the `whisperkit` engine.
+ * the `parakeet` engine.
+ *
+ * `parakeet` runs NVIDIA's Parakeet architecture in `CodictateParakeetHelper`: on parakeet.cpp
+ * on macOS (ADR-0013), on parakeet-rs on Windows. It used to be called `whisperkit`, a
+ * misnomer from before the helper ran FluidAudio; only stats rows written then still say so.
  */
-export type SpeechEngineId = 'whisper_cpp' | 'whisperkit' | 'hviske' | 'ekko'
+export type SpeechEngineId = 'whisper_cpp' | 'parakeet' | 'hviske' | 'ekko'
 
 export type SpeechModelModeSupport = 'normal' | 'stream' | 'both'
 
@@ -83,6 +86,29 @@ export const HVISKE_MIRROR_REPO_ID = 'emillykkegrann/hviske-v5-tiny-GGUF'
  * `sha256` is the LFS hash at this commit. Moving it means re-reading all five.
  */
 export const HVISKE_MIRROR_REVISION = '146389ba4a6b3731d7a4463d6a4c3e4353d77651'
+
+/**
+ * Mirror repo for Parakeet V3 on macOS: NVIDIA's `nvidia/parakeet-tdt-0.6b-v3` converted to a
+ * q4_k GGUF that parakeet.cpp loads (ADR-0013). Windows does not use it: it downloads the ONNX
+ * weights parakeet-rs reads (model-manager.ts).
+ */
+export const PARAKEET_V3_MIRROR_REPO_ID =
+  'emillykkegrann/parakeet-tdt-0.6b-v3-GGUF'
+
+/** The Parakeet V3 Mirror commit the GGUF downloads from; the entry's `sha256` is its LFS hash there. */
+export const PARAKEET_V3_MIRROR_REVISION =
+  'd1e2ec131332baa54db03d7ced1bf6c633210c39'
+
+/**
+ * Mirror repo for Fluid Speech Pro: FluidVoice's fine-tune of Parakeet TDT 0.6B v3 as a q4_k
+ * GGUF (CC BY 4.0). macOS only for now.
+ */
+export const FLUID_SPEECH_PRO_MIRROR_REPO_ID =
+  'emillykkegrann/fluid-speech-pro-GGUF'
+
+/** The Fluid Speech Pro Mirror commit the GGUF downloads from; the entry's `sha256` is its LFS hash there. */
+export const FLUID_SPEECH_PRO_MIRROR_REVISION =
+  'c59a820aaa793c7ef5d65b2d80f64d941c6f6f51'
 
 /** hviske is Danish-only, so a run pins `--language da` rather than auto-detecting. */
 export const HVISKE_TRANSCRIPTION_LANGUAGE_ID = 'da'
@@ -134,7 +160,10 @@ export interface SpeechModel {
   id: string
   engine: SpeechEngineId
   modeSupport: SpeechModelModeSupport
-  /** Display / disk artifact — Whisper ggml filename or Parakeet directory name under models root */
+  /**
+   * The file under the models root: a ggml or GGUF file name. Parakeet V3 on Windows is the
+   * exception: it installs the ONNX directory model-manager.ts names instead.
+   */
   artifactName: string
   downloadSizeMB: number
   peakRamMB: number
@@ -151,21 +180,27 @@ export interface SpeechModel {
    */
   huggingFaceRepoId?: string
   /**
-   * Hugging Face commit the download is fetched from, rather than `main`: the Parakeet Core
-   * ML tree on macOS, and the hviske Mirror file. The commit id names the whole file tree, so
-   * nothing pushed to the repo later can reach a download. A revision alone is not trusted:
-   * the hviske files carry `sha256` too, and every Parakeet Core ML file is checked against
-   * `MACOS_PARAKEET_COREML_SHA256` in model-manager.ts, which has to move with this.
+   * Hugging Face commit the download is fetched from, rather than `main`, for every Mirror
+   * file. The commit id names the whole file tree, so nothing pushed to the repo later can
+   * reach a download. A revision alone is not trusted: every Mirror file carries `sha256` too.
    */
   huggingFaceRevision?: string
   /**
    * Expected sha256 of the downloaded file, lowercase hex, so a download that differs from
    * the pinned bytes is refused rather than installed. Set on every single-file Speech
    * Model: Edda, which Codictate produced itself; hviske, read from the Mirror's LFS
-   * metadata at `HVISKE_MIRROR_REVISION`; and the stock Whisper weights, read from the LFS
-   * metadata of `WHISPER_CPP_MODELS_REVISION`.
+   * metadata at `HVISKE_MIRROR_REVISION`; the Parakeet GGUFs and ekko, read from their
+   * Mirrors' LFS metadata; and the stock Whisper weights, read from the LFS metadata of
+   * `WHISPER_CPP_MODELS_REVISION`. On Windows Parakeet V3's ONNX files are checked against
+   * their own table in model-manager.ts instead.
    */
   sha256?: string
+  /**
+   * The platforms this Speech Model is offered on; absent means every platform. A Speech
+   * Model left out on a platform reads as not installed there, cannot be downloaded, and is
+   * not listed (`speechModelOfferedOn`).
+   */
+  platforms?: readonly PlatformRuntime[]
   /** Transcription language ids (from transcription-languages) Parakeet v3 supports; empty = use Whisper rules */
   supportedTranscriptionLanguageIds?: readonly string[]
   /**
@@ -184,25 +219,55 @@ export interface SpeechModel {
 
 export const SPEECH_MODELS: SpeechModel[] = [
   // ── Curated models (always visible in picker) ──────────────────────
+  //
+  // ── Parakeet ────────────────────────────────────────────────────────
+  //
+  // Two Speech Models on the Parakeet Speech Engine (ADR-0013). On macOS both are q4_k GGUFs
+  // that parakeet.cpp loads in `CodictateParakeetHelper`; on Windows Parakeet V3 is still the
+  // ONNX weights parakeet-rs reads (model-manager.ts), and Fluid Speech Pro is not offered.
+  //
+  // `downloadSizeMB` is the GGUF in MiB (675200864 and 675201184 bytes). `peakRamMB` is the
+  // helper's load peak on macOS with Codictate's mmap patch to parakeet.cpp (ADR-0013).
+  // Accuracy, macOS, FLEURS da/es/hu plus LibriSpeech pooled WER: Parakeet V3 q4_k 8.74,
+  // Fluid Speech Pro q4_k 7.71 (FluidAudio's Core ML Parakeet v3 measured 9.46).
   {
     id: 'parakeet-tdt-0.6b-v3',
-    engine: 'whisperkit',
+    engine: 'parakeet',
     modeSupport: 'both',
-    artifactName: 'parakeet-tdt-0.6b-v3-coreml',
-    downloadSizeMB: 500,
-    peakRamMB: 80,
-    label: 'Parakeet TDT v3',
-    description: 'Nvidia model · fastest, 3-10x faster, 80 MB RAM',
+    artifactName: 'parakeet-tdt-0.6b-v3-q4_k.gguf',
+    downloadSizeMB: 644,
+    peakRamMB: 231,
+    label: 'Parakeet V3',
+    description: 'NVIDIA model · 25 European languages, fastest',
     bundled: false,
     curated: true,
     translationSupport: false,
-    huggingFaceRepoId: 'FluidInference/parakeet-tdt-0.6b-v3-coreml',
-    // 2026-08-19, the head for FluidAudio 0.17.7. It carries `JointDecisionv3.mlmodelc`, which
-    // FluidAudio's v3 path has required since 0.14.1; Preprocessor, Encoder, Decoder and
-    // the vocabulary are unchanged since 2025-11. macOS only: Windows downloads ONNX weights.
-    huggingFaceRevision: '7dd20fe6b1797d35f5e3307e8b1732d9a178edfe',
+    huggingFaceRepoId: PARAKEET_V3_MIRROR_REPO_ID,
+    huggingFaceRevision: PARAKEET_V3_MIRROR_REVISION,
+    sha256: '993d73feb4206dadda865ab25bd64b50c48dc4d013c3bf6126a721f28b1d5ee8',
     supportedTranscriptionLanguageIds: PARAKEET_V3_TRANSCRIPTION_LANGUAGE_IDS,
   },
+  {
+    id: 'fluid-speech-pro-q4_k',
+    engine: 'parakeet',
+    modeSupport: 'both',
+    artifactName: 'fluid-speech-pro-q4_k.gguf',
+    downloadSizeMB: 644,
+    peakRamMB: 231,
+    label: 'Fluid Speech Pro',
+    description:
+      "FluidVoice's Parakeet fine-tune · 25 European languages, most accurate",
+    bundled: false,
+    curated: true,
+    translationSupport: false,
+    huggingFaceRepoId: FLUID_SPEECH_PRO_MIRROR_REPO_ID,
+    huggingFaceRevision: FLUID_SPEECH_PRO_MIRROR_REVISION,
+    sha256: 'b903c2e271de38a7275561ec782bf653a846eb6f4b06c5f6aa437958c50d2fae',
+    supportedTranscriptionLanguageIds: PARAKEET_V3_TRANSCRIPTION_LANGUAGE_IDS,
+    platforms: ['macos'],
+  },
+
+  // ── Curated Whisper models ──────────────────────────────────────────
   {
     id: 'small.en-q5_1',
     engine: 'whisper_cpp',
@@ -919,25 +984,41 @@ export const DEFAULT_MODEL_ID = 'large-v3-turbo-q5_0'
 export const RECOMMENDED_DANISH_SPEECH_MODEL_ID = 'edda-v0.2-q5_0'
 
 /**
+ * The Speech Model Settings marks "Recommended for multilingual": Fluid Speech Pro, the most
+ * accurate Parakeet Speech Model measured (7.71 pooled WER against Parakeet V3's 8.74). A
+ * marker only, like `RECOMMENDED_DANISH_SPEECH_MODEL_ID`: nothing downloads or selects it.
+ */
+export const RECOMMENDED_MULTILINGUAL_SPEECH_MODEL_ID = 'fluid-speech-pro-q4_k'
+
+/**
  * The large non-turbo model. Named here rather than at its callers because it is a catalog
  * fact, and the one Speech Model a finished download never auto-selects: it is slow enough
  * that landing on it by accident reads as the app breaking.
  */
 export const LARGE_V3_Q5_MODEL_ID = 'large-v3-q5_0'
 
-/** Recommended stream engine model (must be installed; not bundled). */
+/**
+ * The Parakeet Speech Model Live Transcription offers for download when no Parakeet Speech
+ * Model is installed. Parakeet V3, because it is the one offered on every platform that runs
+ * Live Transcription. Either Parakeet Speech Model runs it once installed and selected.
+ */
 export const DEFAULT_STREAM_CAPABLE_MODEL_ID = 'parakeet-tdt-0.6b-v3'
 
 /**
- * The Parakeet engine id. A misnomer kept for config compatibility - the engine is
- * FluidAudio, not WhisperKit (see SpeechEngineId). Named once so the run path, the warmup
- * routine and the benchmark compare against one constant instead of re-typing the literal.
+ * The Parakeet Speech Engine id. Named once so the run path and the benchmark compare against
+ * one constant instead of re-typing the literal.
  *
  * `satisfies` rather than a type annotation, so the constant keeps its literal type: a
  * comparison against it narrows a `SpeechEngineId`, which is what lets the Transcription
- * Request discriminate its two arms on `engineId` without re-typing `'whisperkit'`.
+ * Request discriminate its two arms on `engineId` without re-typing `'parakeet'`.
  */
-export const PARAKEET_ENGINE_ID = 'whisperkit' satisfies SpeechEngineId
+export const PARAKEET_ENGINE_ID = 'parakeet' satisfies SpeechEngineId
+
+/**
+ * The engine id Parakeet had before it was renamed (`whisperkit`, a misnomer). Only stats rows
+ * written before the rename carry it; the stats store reads it back as `PARAKEET_ENGINE_ID`.
+ */
+export const LEGACY_PARAKEET_ENGINE_ID = 'whisperkit'
 
 /**
  * The ekko Speech Engine id (RyeAI's ekko-v1-tiny on the `parakeet-cli` Harness). Literal-typed
@@ -958,6 +1039,23 @@ export function isValidSpeechModelId(id: string): boolean {
 export function supportsStreamMode(model: SpeechModel): boolean {
   return model.modeSupport === 'stream' || model.modeSupport === 'both'
 }
+
+/** Whether `platform` offers this Speech Model at all (see `SpeechModel.platforms`). */
+export function speechModelOfferedOn(
+  model: SpeechModel,
+  platform: PlatformRuntime
+): boolean {
+  return model.platforms === undefined || model.platforms.includes(platform)
+}
+
+/** True for the Parakeet Speech Models: Parakeet V3 and Fluid Speech Pro. */
+export function isParakeetSpeechModelId(id: string): boolean {
+  return getSpeechModel(id)?.engine === PARAKEET_ENGINE_ID
+}
+
+/** Every Speech Model that can run Live Transcription, in catalog order. */
+export const STREAM_CAPABLE_SPEECH_MODEL_IDS: readonly string[] =
+  SPEECH_MODELS.filter(supportsStreamMode).map((m) => m.id)
 
 /** True for the Danish hviske Speech Models, which run under crispasr `--backend cohere`. */
 export function isHviskeSpeechModelId(id: string): boolean {
@@ -1001,7 +1099,7 @@ export function speechModelMakesTimedTranscript(
  * Whether this Speech Model's Timed Transcript times each word on `platform`, rather than
  * whole parts inside which word times are only estimated (by character), so short Captions
  * can drift from the speech. hviske (crispasr `cohere` tokens) and ekko time words;
- * Parakeet does on macOS (FluidAudio word timings) and times sentences on Windows; Whisper
+ * Parakeet does on macOS (parakeet.cpp word timings) and times sentences on Windows; Whisper
  * Speech Models time segments, or nothing.
  */
 export function speechModelTimesEachWord(
@@ -1012,7 +1110,7 @@ export function speechModelTimesEachWord(
     case 'hviske':
     case 'ekko':
       return true
-    case 'whisperkit':
+    case 'parakeet':
       return platform === 'macos'
     default:
       return false
@@ -1046,9 +1144,10 @@ export function whisperModelDownloadUrl(artifactName: string): string {
 }
 
 /**
- * Direct file URL for a single-file Speech Model (whisper.cpp GGML, hviske GGUF).
+ * Direct file URL for a single-file Speech Model (whisper.cpp GGML, a GGUF).
  *
- * A model naming a Mirror (`huggingFaceRepoId`: hviske, Edda, ekko) downloads from it, at its
+ * A model naming a Mirror (`huggingFaceRepoId`: hviske, Edda, ekko, the Parakeet GGUFs on
+ * macOS) downloads from it, at its
  * `huggingFaceRevision` where it has one; the stock Whisper weights come from
  * `ggerganov/whisper.cpp` at `WHISPER_CPP_MODELS_REVISION`.
  */
@@ -1060,7 +1159,7 @@ export function singleFileModelDownloadUrl(model: SpeechModel): string {
   return whisperModelDownloadUrl(model.artifactName)
 }
 
-/** Parakeet (Core ML) has no fixed-language setting; the UI locks transcription language to automatic. */
+/** Parakeet has no fixed-language setting; the UI locks transcription language to automatic. */
 export function speechModelLocksTranscriptionLanguage(
   speechModelId: string
 ): boolean {
@@ -1077,33 +1176,6 @@ export function transcriptionLanguageAllowedForModel(
   const list = model?.supportedTranscriptionLanguageIds
   if (!list?.length) return true
   return (list as readonly string[]).includes(transcriptionLanguageId)
-}
-
-/**
- * The directory name Parakeet's Core ML weights are installed under on macOS.
- *
- * It is the name FluidAudio 0.13.6 insisted on: `AsrModels.load(from:)` read the *parent* of
- * the directory it was handed and re-appended `Repo.folderName`, which for the v3 repo was the
- * slug with every `-coreml` stripped, and fetched its own 461 MB copy when the names disagreed.
- *
- * Since FluidAudio 0.17.7 the helper calls `AsrModels.loadLocal(from:)`, which reads exactly
- * the directory it is handed and never downloads, so this name is Codictate's own. It stays
- * as it was so existing installs do not move. Do not go back to `load(from:)` without
- * rechecking: 0.17.7's `folderName` for v3 keeps `-coreml`, so it would disagree with this.
- *
- * macOS only. The Windows helper is ONNX and reads the directory it is given.
- */
-export function fluidAudioModelFolderName(artifactName: string): string {
-  // split/join rather than replaceAll: it matches Swift's replacingOccurrences on every
-  // occurrence, and replaceAll is past this project's configured lib target.
-  return artifactName.split('-coreml').join('')
-}
-
-export function parakeetSupportsTranscriptionLanguageId(id: string): boolean {
-  return transcriptionLanguageAllowedForModel(
-    DEFAULT_STREAM_CAPABLE_MODEL_ID,
-    id
-  )
 }
 
 /** When switching model, normalize stored transcription language (Parakeet → always auto). */
@@ -1125,8 +1197,13 @@ export function coerceTranscriptionLanguageIdForModel(
   return 'auto'
 }
 
-/** Settings tooltip: Parakeet language names only (no ISO codes), sorted A–Z. */
-export function parakeetSupportedLanguagesTooltipText(): string {
+/**
+ * Settings tooltip for a Parakeet Speech Model: its language names only (no ISO codes),
+ * sorted A–Z. Both Parakeet Speech Models speak the same 25.
+ */
+export function parakeetSupportedLanguagesTooltipText(
+  speechModelLabel: string
+): string {
   const byId = new Map(
     TRANSCRIPTION_LANGUAGE_OPTIONS.map((o) => [o.id, o.label])
   )
@@ -1135,7 +1212,7 @@ export function parakeetSupportedLanguagesTooltipText(): string {
   ).filter((l): l is string => l != null)
   labels.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
   return (
-    `Parakeet supports ${labels.length} languages for live and batch dictation:\n` +
+    `${speechModelLabel} supports ${labels.length} languages for live and batch dictation:\n` +
     labels.join(', ') +
     '.'
   )
@@ -1220,7 +1297,7 @@ function browseSortKey(model: SpeechModel): [number, number, number] {
  * is a `whisper_cpp` model and neither is ever curated - a Danish-only model does not
  * belong in the list every user scans, but it does belong somewhere reachable.
  *
- * Parakeet is absent by design: it has its own section in Settings.
+ * The Parakeet Speech Models are absent by design: they have their own section in Settings.
  *
  * Listed best first, by `compareBrowseOrder`, not in catalog order.
  */

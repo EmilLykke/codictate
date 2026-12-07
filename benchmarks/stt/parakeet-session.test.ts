@@ -108,11 +108,11 @@ function request(
   timeoutMs = 100,
 ): ParakeetTranscriptionRequest {
   return {
-    engineId: "whisperkit",
+    engineId: "parakeet",
     speechModelId: "parakeet-tdt-0.6b-v3",
     audioPath,
     timeoutMs,
-    modelDir: "/models/parakeet-tdt-0.6b-v3",
+    modelPath: "/models/parakeet-tdt-0.6b-v3",
   };
 }
 
@@ -137,7 +137,7 @@ function sessionWith(
   return {
     session: new ParakeetBenchmarkSession({
       speechModelId: "parakeet-tdt-0.6b-v3",
-      modelDir: "/models/parakeet-tdt-0.6b-v3",
+      modelPath: "/models/parakeet-tdt-0.6b-v3",
       resolveHelperBinary: () => "/helpers/Parakeet",
       spawn,
       cleanupGraceMs,
@@ -269,6 +269,40 @@ describe("ParakeetBenchmarkSession", () => {
     expect(await harness.session.transcribe(request("/clips/two.wav"))).toEqual(
       { status: "ok", rawTranscript: "fresh" },
     );
+    await harness.session.close();
+  });
+
+  test("fails one request on its error line and keeps the loaded session", async () => {
+    const harness = sessionWith([
+      () =>
+        new FakeSessionProcess((received, process) => {
+          if (received.audioPath === "/clips/missing.wav") {
+            process.stdoutLine({
+              kind: "error",
+              id: received.id,
+              message: "could not open audio file",
+            });
+          } else {
+            process.stdoutLine({ kind: "final", id: received.id, text: "ok" });
+          }
+        }),
+    ]);
+
+    await harness.session.start();
+    const failed = await harness.session.transcribe(
+      request("/clips/missing.wav"),
+    );
+    expect(failed.status).toBe("failed");
+    if (failed.status === "failed") {
+      expect(failed.reason).toBe("parakeet_no_final_line");
+      expect(failed.diagnostic).toContain("could not open audio file");
+    }
+    expect(harness.processes[0].killSignals).toEqual([]);
+
+    expect(await harness.session.transcribe(request("/clips/two.wav"))).toEqual(
+      { status: "ok", rawTranscript: "ok" },
+    );
+    expect(harness.processes).toHaveLength(1);
     await harness.session.close();
   });
 

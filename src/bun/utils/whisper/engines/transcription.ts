@@ -94,8 +94,8 @@ export interface ParakeetTranscriptionRequest {
   audioPath: string
   /** Deadline derived by the caller from this recording's duration. */
   timeoutMs: number
-  /** Absolute path to the Parakeet install directory (Core ML on macOS, ONNX on Windows). */
-  modelDir: string
+  /** What the Parakeet helper loads: the GGUF file on macOS, the ONNX directory on Windows. */
+  modelPath: string
   /**
    * The helper a Batch Dictation spawned when its recording started, loaded (or loading) with
    * these weights. The adapter sends the audio to it instead of spawning the one-shot
@@ -279,10 +279,10 @@ export type SpeechEngineAdapter<Request extends TranscriptionRequest> = (
  * the app passes the manager, a test passes two functions returning fixed strings.
  */
 export interface SpeechModelLocations {
-  /** Absolute path to the weights file, or the install directory for a Parakeet model. */
+  /** Absolute path to the weights file (for Parakeet, what `getParakeetModelPath` answers). */
   getModelPath: (speechModelId: string) => string
-  /** Absolute path to the Parakeet install directory. */
-  getParakeetInstallDir: (speechModelId: string) => string
+  /** What the Parakeet helper loads: the GGUF file on macOS, the ONNX directory on Windows. */
+  getParakeetModelPath: (speechModelId: string) => string
 }
 
 /**
@@ -311,7 +311,7 @@ export function transcriptionRequestFromPlan(
       speechModelId: plan.speechModelId,
       audioPath,
       timeoutMs,
-      modelDir: locations.getParakeetInstallDir(plan.speechModelId),
+      modelPath: locations.getParakeetModelPath(plan.speechModelId),
     }
   }
 

@@ -4,14 +4,17 @@
 // - MicRecorder:       built from Swift via `bun run build:native` (Core Audio capture + device list)
 // - llama-completion:  downloaded prebuilt from the pinned upstream llama.cpp release
 // - crispasr:          downloaded prebuilt from the pinned CrispASR release (the default ASR Harness)
-// - parakeet-cli:      downloaded prebuilt from the pinned parakeet.cpp release (ekko's ASR Harness)
+// - parakeet.cpp:      macOS: built from the pinned source with our patch, giving the static
+//                      libraries CodictateParakeetHelper links and `parakeet-cli` (ekko's ASR
+//                      Harness); Windows: `parakeet-cli` downloaded from the pinned release
 // - ggml-silero-v6.2.0.bin: Silero VAD weights crispasr loads on the `-nt --vad` path (ADR-0010)
-// - CodictateParakeetHelper: Swift + FluidAudio + NeMo ITN (text-processing-rs static lib)
+// - CodictateParakeetHelper: Swift + parakeet.cpp (C API) + NeMo ITN (text-processing-rs static lib)
 // - ggml-large-v3-turbo-q5_0.bin: Whisper multilingual model from Hugging Face
 //
 // Prebuilt vs source build rationale: docs/adr/0001-vendor-binary-sourcing.md
 //
-// Dev setup: brew install cmake, Xcode + swift for the Parakeet helper.
+// Dev setup: brew install cmake, Xcode + swift for the Parakeet helper (macOS builds
+// parakeet.cpp from source for it and for parakeet-cli).
 
 import { availableParallelism } from "os";
 import { join } from "path";
@@ -30,8 +33,12 @@ import {
   CRISPASR_MACOS_DYLIBS,
   CRISPASR_WINDOWS_DLLS,
   PARAKEET_CPP_VERSION,
+  PARAKEET_CPP_COMMIT,
+  PARAKEET_CPP_REPO,
   PARAKEET_CPP_RELEASE_BASE,
-  PARAKEET_CLI_MACOS_ARCHIVE,
+  PARAKEET_CPP_PATCHES,
+  PARAKEET_CPP_MACOS_CMAKE_ARGS,
+  PARAKEET_CPP_STATIC_LIBS,
   PARAKEET_CLI_WINDOWS_ARCHIVE,
   PARAKEET_CPP_LICENSE_FILE,
   SILERO_VAD,
@@ -97,7 +104,9 @@ const CRISPASR_BUILD_SIGNATURE = [
 ].join("\n");
 
 // parakeet-cli, the ekko Speech Engine's ASR Harness (docs/adr/0002-asr-harness-abstraction.md).
-// Prebuilt only, and the binary ships alone: no dylibs or DLLs beside it.
+// The binary ships alone: no dylibs or DLLs beside it. Windows downloads the pinned prebuilt;
+// macOS builds it from source together with the Parakeet helper's static libraries
+// (`vendorParakeetCppFromSource`).
 const PARAKEET_CLI_DIR = join(VENDORS_DIR, "parakeet-cli");
 const PARAKEET_CLI_BINARY_NAME = process.platform === "win32" ? "parakeet-cli.exe" : "parakeet-cli";
 const PARAKEET_CLI_BINARY = join(PARAKEET_CLI_DIR, PARAKEET_CLI_BINARY_NAME);
@@ -106,10 +115,21 @@ const PARAKEET_CLI_BUILD_SIGNATURE = [
   `version=${PARAKEET_CPP_VERSION}`,
   `platform=${process.platform}`,
   `arch=${process.arch}`,
-  `variant=${process.platform === "win32" ? "win-cpu-x64" : "macos-metal-arm64"}`,
+  `variant=win-cpu-x64`,
 ].join("\n");
 
-const PARAKEET_PKG = join(import.meta.dir, "..", "native", "CodictateParakeetHelper");
+const REPO_ROOT = join(import.meta.dir, "..");
+const PARAKEET_PKG = join(REPO_ROOT, "native", "CodictateParakeetHelper");
+/** The pinned parakeet.cpp checkout (with ggml as its submodule) and its cmake build tree. */
+const PARAKEET_CPP_SRC_DIR = join(REPO_ROOT, "vendors", "parakeet.cpp");
+const PARAKEET_CPP_BUILD_DIR = join(REPO_ROOT, "vendors", "parakeet.cpp-build");
+const PARAKEET_HELPER_LIB_DIR = join(PARAKEET_PKG, "Vendor", "lib");
+/**
+ * The committed copy of the pinned C API header the helper compiles against
+ * (`Sources/CParakeet`). Committed so the package indexes without a pre-build run;
+ * pre-build fails when it no longer matches the pinned source.
+ */
+const PARAKEET_CAPI_HEADER = join(PARAKEET_PKG, "Sources", "CParakeet", "include", "parakeet_capi.h");
 const PARAKEET_DIR = join(VENDORS_DIR, "parakeet");
 /**
  * The Swift product is `CodictateParakeetHelper`; it is vendored under the dev name so a run from
@@ -534,8 +554,16 @@ async function vendorCrispasrBinaries() {
   console.log(`[pre-build] crispasr ${CRISPASR_VERSION} vendored from the prebuilt release`);
 }
 
-/** Fetch the pinned prebuilt parakeet-cli and parakeet.cpp's licence. */
+/**
+ * `parakeet-cli` and parakeet.cpp's licence: built from source on macOS (with the Parakeet
+ * helper's static libraries, one build), downloaded from the pinned release on Windows.
+ */
 async function vendorParakeetCliBinaries() {
+  if (process.platform === "darwin") {
+    await vendorParakeetCppFromSource();
+    return;
+  }
+
   if (
     existsSync(PARAKEET_CLI_BINARY) &&
     existsSync(PARAKEET_CLI_BUILD_STAMP) &&
@@ -545,7 +573,7 @@ async function vendorParakeetCliBinaries() {
     return;
   }
 
-  if (process.platform !== "darwin" && process.platform !== "win32") {
+  if (process.platform !== "win32") {
     console.log(
       `[pre-build] No parakeet-cli asset for ${process.platform}, skipping (that platform cannot run ekko)`,
     );
@@ -557,10 +585,9 @@ async function vendorParakeetCliBinaries() {
   rmSync(workDir, { recursive: true, force: true });
 
   try {
-    const isMac = process.platform === "darwin";
     const sourceDir = await fetchVendorArchive(
       PARAKEET_CPP_RELEASE_BASE,
-      isMac ? PARAKEET_CLI_MACOS_ARCHIVE : PARAKEET_CLI_WINDOWS_ARCHIVE,
+      PARAKEET_CLI_WINDOWS_ARCHIVE,
       workDir,
     );
     copyVendorFiles(
@@ -569,13 +596,199 @@ async function vendorParakeetCliBinaries() {
       [PARAKEET_CLI_BINARY_NAME, PARAKEET_CPP_LICENSE_FILE],
       "parakeet-cli",
     );
-    if (isMac) chmodSync(PARAKEET_CLI_BINARY, 0o755);
   } finally {
     rmSync(workDir, { recursive: true, force: true });
   }
 
   writeFileSync(PARAKEET_CLI_BUILD_STAMP, PARAKEET_CLI_BUILD_SIGNATURE);
   console.log(`[pre-build] parakeet-cli ${PARAKEET_CPP_VERSION} vendored from the prebuilt release`);
+}
+
+/** The commit a git checkout has at HEAD, or null when `dir` is not one. */
+function gitHeadCommit(dir: string): string | null {
+  const head = Bun.spawnSync(["git", "rev-parse", "HEAD"], {
+    cwd: dir,
+    stdout: "pipe",
+    stderr: "ignore",
+  });
+  return head.exitCode === 0 ? head.stdout.toString().trim() : null;
+}
+
+function runOrThrow(argv: string[], what: string, cwd?: string): void {
+  const result = Bun.spawnSync(argv, { cwd, stdio: ["ignore", "inherit", "inherit"] });
+  if (result.exitCode !== 0) throw new Error(`[pre-build] ${what} failed`);
+}
+
+/**
+ * What the macOS parakeet.cpp build depends on: the pin, the bytes of every patch, the cmake
+ * arguments and the C API header. Any change rebuilds; an unchanged signature skips the build.
+ */
+function parakeetCppSourceBuildSignature(): string {
+  return [
+    `version=${PARAKEET_CPP_VERSION}`,
+    `commit=${PARAKEET_CPP_COMMIT}`,
+    `platform=${process.platform}`,
+    `arch=${process.arch}`,
+    "variant=macos-metal-arm64-source",
+    ...PARAKEET_CPP_PATCHES.map(
+      (patch) => `patch=${patch}@${sha256OfFile(join(REPO_ROOT, patch))}`,
+    ),
+    `cmake=${PARAKEET_CPP_MACOS_CMAKE_ARGS.join(" ")}`,
+    `libs=${PARAKEET_CPP_STATIC_LIBS.join(",")}`,
+  ].join("\n");
+}
+
+function parakeetCppOutputsPresent(): boolean {
+  return (
+    existsSync(PARAKEET_CLI_BINARY) &&
+    existsSync(join(PARAKEET_CLI_DIR, PARAKEET_CPP_LICENSE_FILE)) &&
+    PARAKEET_CPP_STATIC_LIBS.every((lib) => existsSync(join(PARAKEET_HELPER_LIB_DIR, lib)))
+  );
+}
+
+/** Clone the pinned parakeet.cpp (replacing a checkout at any other commit) with its ggml submodule. */
+function ensureParakeetCppCheckout(): void {
+  if (
+    existsSync(PARAKEET_CPP_SRC_DIR) &&
+    gitHeadCommit(PARAKEET_CPP_SRC_DIR) !== PARAKEET_CPP_COMMIT
+  ) {
+    console.log(`[pre-build] parakeet.cpp checkout is not at ${PARAKEET_CPP_VERSION}, re-cloning`);
+    rmSync(PARAKEET_CPP_SRC_DIR, { recursive: true, force: true });
+    rmSync(PARAKEET_CPP_BUILD_DIR, { recursive: true, force: true });
+  }
+  if (!existsSync(join(PARAKEET_CPP_SRC_DIR, "CMakeLists.txt"))) {
+    console.log(`[pre-build] Cloning parakeet.cpp ${PARAKEET_CPP_VERSION}...`);
+    rmSync(PARAKEET_CPP_SRC_DIR, { recursive: true, force: true });
+    runOrThrow(
+      [
+        "git", "clone", "--quiet", "--depth", "1",
+        "--branch", PARAKEET_CPP_VERSION,
+        PARAKEET_CPP_REPO, PARAKEET_CPP_SRC_DIR,
+      ],
+      "git clone parakeet.cpp",
+    );
+    // A tag can be moved upstream; the commit is what is pinned.
+    if (gitHeadCommit(PARAKEET_CPP_SRC_DIR) !== PARAKEET_CPP_COMMIT) {
+      throw new Error(
+        `[pre-build] parakeet.cpp ${PARAKEET_CPP_VERSION} no longer points at ${PARAKEET_CPP_COMMIT}`,
+      );
+    }
+  }
+  // Only ggml: ced.cpp and voice-detect.cpp are switched off. The submodule is checked out at
+  // the commit the pinned tag records, never a branch tip.
+  runOrThrow(
+    ["git", "submodule", "update", "--init", "--depth", "1", "third_party/ggml"],
+    "git submodule update (parakeet.cpp ggml)",
+    PARAKEET_CPP_SRC_DIR,
+  );
+}
+
+/**
+ * Apply each Codictate patch to the pinned sources. A reused checkout is reset first: it may
+ * hold an older version of a patch at the same commit, which neither applies forward nor
+ * reverses cleanly. The reset stays in the parakeet.cpp tree, which is all the patches touch:
+ * the build directory is elsewhere, and the ggml submodule keeps upstream's own patches,
+ * which cmake configure applies idempotently (`scripts/apply_ggml_patches.sh`).
+ */
+function applyParakeetCppPatches(): void {
+  runOrThrow(
+    ["git", "reset", "--hard", "--quiet", "--no-recurse-submodules"],
+    "git reset (parakeet.cpp)",
+    PARAKEET_CPP_SRC_DIR,
+  );
+  runOrThrow(["git", "clean", "-fdq"], "git clean (parakeet.cpp)", PARAKEET_CPP_SRC_DIR);
+  for (const patch of PARAKEET_CPP_PATCHES) {
+    const patchPath = join(REPO_ROOT, patch);
+    runOrThrow(["git", "apply", patchPath], `git apply ${patch}`, PARAKEET_CPP_SRC_DIR);
+    console.log(`[pre-build] Applied ${patch}`);
+  }
+}
+
+/**
+ * macOS: build the pinned, patched parakeet.cpp once and vendor both things made from it:
+ * the static libraries CodictateParakeetHelper links (`Vendor/lib`, like text-processing-rs)
+ * and `parakeet-cli` for ekko (`vendors/parakeet-cli/`, with the licence). Skipped while the
+ * stamp matches and every output is in place. Needs git, cmake and Xcode.
+ */
+async function vendorParakeetCppFromSource() {
+  const signature = parakeetCppSourceBuildSignature();
+  if (
+    parakeetCppOutputsPresent() &&
+    existsSync(PARAKEET_CLI_BUILD_STAMP) &&
+    readFileSync(PARAKEET_CLI_BUILD_STAMP, "utf8") === signature
+  ) {
+    console.log("[pre-build] parakeet.cpp (helper libraries + parakeet-cli) already built, skipping");
+    return;
+  }
+
+  if (Bun.spawnSync(["cmake", "--version"], { stdout: "pipe" }).exitCode !== 0) {
+    throw new Error("[pre-build] cmake not found. Install it with: brew install cmake");
+  }
+
+  ensureParakeetCppCheckout();
+  applyParakeetCppPatches();
+
+  const pinnedHeader = join(PARAKEET_CPP_SRC_DIR, "include", "parakeet_capi.h");
+  if (!readFileSync(pinnedHeader).equals(readFileSync(PARAKEET_CAPI_HEADER))) {
+    throw new Error(
+      `[pre-build] ${PARAKEET_CAPI_HEADER} differs from parakeet.cpp ${PARAKEET_CPP_VERSION}'s include/parakeet_capi.h. ` +
+        "Copy the pinned header over it and review the helper against the API change.",
+    );
+  }
+
+  // The stamp goes last, so a failed build is retried in full next time.
+  rmSync(PARAKEET_CLI_BUILD_STAMP, { force: true });
+
+  console.log(`[pre-build] Configuring parakeet.cpp ${PARAKEET_CPP_VERSION} (Metal, static, patched)...`);
+  runOrThrow(
+    [
+      "cmake",
+      "-S", PARAKEET_CPP_SRC_DIR,
+      "-B", PARAKEET_CPP_BUILD_DIR,
+      "-G", "Unix Makefiles",
+      ...PARAKEET_CPP_MACOS_CMAKE_ARGS,
+    ],
+    "cmake configure (parakeet.cpp)",
+  );
+
+  const jobs = String(Math.max(1, availableParallelism?.() ?? 4));
+  console.log(`[pre-build] Building parakeet.cpp (${jobs} cores, a few minutes the first time)...`);
+  runOrThrow(
+    [
+      "cmake", "--build", PARAKEET_CPP_BUILD_DIR,
+      "--config", "Release",
+      "--target", "parakeet", "parakeet-cli",
+      "-j", jobs,
+    ],
+    "cmake build (parakeet.cpp)",
+  );
+
+  mkdirSync(PARAKEET_HELPER_LIB_DIR, { recursive: true });
+  for (const lib of PARAKEET_CPP_STATIC_LIBS) {
+    const built = findFileRecursively(PARAKEET_CPP_BUILD_DIR, lib);
+    if (!built) {
+      throw new Error(`[pre-build] ${lib} not found after the parakeet.cpp build`);
+    }
+    copyFileSync(built, join(PARAKEET_HELPER_LIB_DIR, lib));
+  }
+
+  const builtCli = join(PARAKEET_CPP_BUILD_DIR, "examples", "cli", "parakeet-cli");
+  if (!parakeetVendoredBinaryLooksExecutable(builtCli)) {
+    throw new Error(`[pre-build] parakeet-cli not built at ${builtCli}`);
+  }
+  rmSync(PARAKEET_CLI_DIR, { recursive: true, force: true });
+  mkdirSync(PARAKEET_CLI_DIR, { recursive: true });
+  copyFileSync(builtCli, PARAKEET_CLI_BINARY);
+  chmodSync(PARAKEET_CLI_BINARY, 0o755);
+  copyFileSync(
+    join(PARAKEET_CPP_SRC_DIR, PARAKEET_CPP_LICENSE_FILE),
+    join(PARAKEET_CLI_DIR, PARAKEET_CPP_LICENSE_FILE),
+  );
+
+  writeFileSync(PARAKEET_CLI_BUILD_STAMP, signature);
+  console.log(
+    `[pre-build] parakeet.cpp ${PARAKEET_CPP_VERSION} built from source: helper libraries in ${PARAKEET_HELPER_LIB_DIR}, parakeet-cli in ${PARAKEET_CLI_DIR}`,
+  );
 }
 
 async function buildLlamaFromSource() {
@@ -780,16 +993,6 @@ function parakeetVendoredBinaryLooksExecutable(path: string): boolean {
   );
 }
 
-/** The commit `vendors/text-processing-rs` has checked out, or null when it is not a git checkout. */
-function textProcessingRsCheckoutCommit(): string | null {
-  const head = Bun.spawnSync(["git", "rev-parse", "HEAD"], {
-    cwd: TEXT_PROCESSING_RS_DIR,
-    stdout: "pipe",
-    stderr: "ignore",
-  });
-  return head.exitCode === 0 ? head.stdout.toString().trim() : null;
-}
-
 /** Build FluidInference/text-processing-rs (NeMo ITN FFI) and place the static lib where Swift links it. */
 async function vendorNemoTextProcessingStaticLib() {
   const cargo = resolveCargoExecutable();
@@ -804,7 +1007,7 @@ async function vendorNemoTextProcessingStaticLib() {
   // so every machine links the same ITN code.
   if (
     existsSync(TEXT_PROCESSING_RS_DIR) &&
-    textProcessingRsCheckoutCommit() !== TEXT_PROCESSING_RS_COMMIT
+    gitHeadCommit(TEXT_PROCESSING_RS_DIR) !== TEXT_PROCESSING_RS_COMMIT
   ) {
     console.log(
       `[pre-build] text-processing-rs is not at ${TEXT_PROCESSING_RS_TAG}, re-cloning`,
@@ -833,7 +1036,7 @@ async function vendorNemoTextProcessingStaticLib() {
       throw new Error("[pre-build] git clone text-processing-rs failed");
     }
     // A tag can be moved upstream; the commit is what is pinned.
-    if (textProcessingRsCheckoutCommit() !== TEXT_PROCESSING_RS_COMMIT) {
+    if (gitHeadCommit(TEXT_PROCESSING_RS_DIR) !== TEXT_PROCESSING_RS_COMMIT) {
       throw new Error(
         `[pre-build] text-processing-rs ${TEXT_PROCESSING_RS_TAG} no longer points at ${TEXT_PROCESSING_RS_COMMIT}`,
       );
@@ -896,9 +1099,10 @@ async function vendorParakeetHelper() {
   }
 
   await vendorNemoTextProcessingStaticLib();
+  await vendorParakeetCppFromSource();
 
   console.log(
-    "[pre-build] Building CodictateParakeetHelper (Swift + FluidAudio + NeMo ITN; first run resolves SPM and Rust FFI)...",
+    "[pre-build] Building CodictateParakeetHelper (Swift + parakeet.cpp + NeMo ITN)...",
   );
   const build = Bun.spawnSync(["swift", "build", "-c", "release"], {
     cwd: PARAKEET_PKG,
@@ -1060,7 +1264,7 @@ if (process.argv.includes("--parakeet-only")) {
     process.exit(1);
   }
   await vendorParakeetHelper();
-  console.log("[pre-build] Parakeet helper (+ NeMo ITN) ready");
+  console.log("[pre-build] Parakeet helper (+ parakeet.cpp, parakeet-cli, NeMo ITN) ready");
   process.exit(0);
 }
 

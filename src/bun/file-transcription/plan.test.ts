@@ -23,7 +23,7 @@ const everythingInstalled = {
 }
 const locations = {
   getModelPath: (id: string) => `/models/${id}.bin`,
-  getParakeetInstallDir: (id: string) => `/models/${id}-coreml`,
+  getParakeetModelPath: (id: string) => `/models/${id}.gguf`,
 }
 
 const TURBO = 'large-v3-turbo-q5_0'
@@ -131,7 +131,7 @@ describe('selectFileTranscription and planFileTranscription', () => {
     expect(
       runnable(settings(PARAKEET, 'da'), { languageId: 'en' })
     ).toMatchObject({
-      engineId: 'whisperkit',
+      engineId: 'parakeet',
       transcriptionLanguageId: 'auto',
       languageCode: null,
     })
@@ -165,6 +165,33 @@ describe('selectFileTranscription and planFileTranscription', () => {
     if (planned.status === 'blocked') {
       expect(planned.failure.message).toContain(HVISKE)
     }
+  })
+
+  test('a Speech Model whose update is pending says whether its download is running', () => {
+    const selected = selectFileTranscription(settings(PARAKEET), {})
+    if (selected.status !== 'ok') throw new Error('unexpected')
+    const pending = {
+      ...everythingInstalled,
+      isModelAvailable: (id: string) => id !== PARAKEET,
+      isModelUpdatePending: (id: string) => id === PARAKEET,
+    }
+    const running = planFileTranscription(selected.selection, pending)
+    const failed = planFileTranscription(selected.selection, {
+      ...pending,
+      isModelUpdateNotDownloading: (id: string) => id === PARAKEET,
+    })
+    for (const planned of [running, failed]) {
+      expect(planned).toMatchObject({
+        status: 'blocked',
+        reason: 'speech_model_update_pending',
+        failure: { status: 'failed', code: 'model_not_installed' },
+      })
+    }
+    if (running.status !== 'blocked' || failed.status !== 'blocked') {
+      throw new Error('expected blocked plans')
+    }
+    expect(running.failure.message).toContain('still downloading')
+    expect(failed.failure.message).toContain('Press Update on Parakeet V3')
   })
 
   test('Add punctuation on without the Punctuation Model stops the file, and says the switch is off', () => {
@@ -326,11 +353,11 @@ describe('fileTranscriptionRequest', () => {
     expect(
       fileTranscriptionRequest(plan, '/tmp/a.wav', 180_000, locations)
     ).toEqual({
-      engineId: 'whisperkit',
+      engineId: 'parakeet',
       speechModelId: PARAKEET,
       audioPath: '/tmp/a.wav',
       timeoutMs: 180_000,
-      modelDir: `/models/${PARAKEET}-coreml`,
+      modelPath: `/models/${PARAKEET}.gguf`,
       signal: undefined,
       lowPriority: true,
     })

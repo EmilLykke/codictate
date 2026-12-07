@@ -34,15 +34,20 @@ _Avoid_: audio device, input device
 
 ## Speech
 
-**Speech Engine** - the recognition system a Dictation is transcribed by, as the user sees it: Whisper, Parakeet, hviske, or ekko. Note that the Parakeet engine is identified as `whisperkit` in code, which is a misnomer; the engine is FluidAudio.
+**Speech Engine** - the recognition system a Dictation is transcribed by, as the user sees it: Whisper, Parakeet, hviske, or ekko.
+
+**Parakeet** - the Speech Engine running NVIDIA's Parakeet TDT architecture: on parakeet.cpp on macOS, and on parakeet-rs on Windows for now. Its Speech Models are Parakeet V3, NVIDIA's original multilingual weights, and Fluid Speech Pro, FluidVoice's fine-tune of them (macOS only for now). Both speak the same 25 European languages and can do everything Parakeet can. In the UI, bare "Parakeet" means NVIDIA's original alone; Fluid Speech Pro is always called by its own name.
+_Avoid_: whisperkit, FluidAudio (the engine's old code id and its old runtime)
+
+**Parakeet Speech Model** - either of the Speech Models the Parakeet Speech Engine runs: Parakeet V3 or Fluid Speech Pro.
 
 **hviske** - the Danish-only Speech Engine, running the mirrored `syvai/hviske-v5-tiny` weights. A Speech Engine in its own right rather than a Whisper Speech Model, because its weights, its backend and its language support all differ. See `docs/adr/0004-hviske-danish-ungated.md`.
 
-**ekko** - the Danish-only Speech Engine running `RyeAI/ekko-v1-tiny`. Its own Speech Engine for the same reasons as hviske: its weights, its ASR Harness and its language support all differ from Whisper's. Though the model is a Parakeet architecture, it is never called Parakeet, which names the FluidAudio Speech Engine. Its Raw Transcript has no punctuation or capitals, so Punctuation Restoration always follows it.
+**ekko** - the Danish-only Speech Engine running `RyeAI/ekko-v1-tiny`. Its own Speech Engine for the same reasons as hviske: its weights, its ASR Harness and its language support all differ from Whisper's. Though the model is a Parakeet architecture, it is never called Parakeet, which names the Parakeet Speech Engine, and it is not a Parakeet Speech Model. Its Raw Transcript has no punctuation or capitals, so Punctuation Restoration always follows it.
 
 **Edda** - a Danish-only Whisper Speech Model: `danish-foundation-models/edda-v0.2`, a fine-tune of large-v3-turbo, converted to GGML by Codictate and served from a Mirror. Unlike hviske it is not its own Speech Engine, because its weights load on the default crispasr backend like any other Whisper Speech Model; only its language is pinned. See `docs/EDDA_MIRROR.md`.
 
-**ASR Harness** - the specific binary and CLI contract used to execute a Speech Engine. There are two: `crispasr` executes Whisper and hviske, and `parakeet-cli` (parakeet.cpp) executes ekko. Harness is an internal concept and is never exposed to end users. See `docs/adr/0002-asr-harness-abstraction.md`.
+**ASR Harness** - the specific binary and CLI contract used to execute a Speech Engine. There are two: `crispasr` executes Whisper and hviske, and `parakeet-cli` (parakeet.cpp) executes ekko. On macOS, parakeet.cpp also runs Parakeet, though inside the Parakeet Native Helper rather than as a Harness of its own. Harness is an internal concept and is never exposed to end users. See `docs/adr/0002-asr-harness-abstraction.md`.
 
 **Speech Engine Adapter** - the uniform way Codictate asks any Speech Engine for a transcription, so that a caller does not need to know whether the answer comes from an ASR Harness or from a Native Helper. Covers Batch Dictation only: Live Transcription is a session rather than a question, so it is not asked through an Adapter.
 
@@ -80,10 +85,10 @@ _Avoid_: audio device, input device
 
 **Processing Time** - how long a File Transcription took, from when Codictate began reading the file to when the transcript was ready. Time spent waiting behind other File Transcriptions does not count. Distinct from the audio's own length.
 
-**Live Transcription** - a mode where partial text appears while the user is still speaking, rather than only after the Dictation ends. Requires Parakeet, and a Transcription Language that Parakeet supports. Only a Dictation that places its text at the cursor can be a Live Transcription, since a Live Transcription produces no Dictation Outcome to hand back. Parakeet detects the spoken language itself, so the user does not choose one: the Transcription Language is automatic for the whole time Parakeet is the selected Speech Model. Previously labelled "Stream mode".
+**Live Transcription** - a mode where the words appear at the cursor while the user is still speaking, rather than only after the Dictation ends. A word appears once it is settled and is never taken back. Requires a Parakeet Speech Model (either one), and a Transcription Language that Parakeet supports. Only a Dictation that places its text at the cursor can be a Live Transcription, since a Live Transcription produces no Dictation Outcome to hand back. Parakeet detects the spoken language itself, so the user does not choose one: the Transcription Language is automatic for the whole time a Parakeet Speech Model is selected. Previously labelled "Stream mode".
 
-**Parakeet Preparation** - the work of fitting Parakeet's weights to this device and this installed copy of Codictate before they can transcribe anything; it takes seconds, where loading prepared weights is near instant. Usually paid once, but not a lasting fact about the weights: it is needed again when another installed copy of Codictate (another release channel, or a development build) has used the same weights in between, after a system update, or when the system frees disk space, and Codictate cannot tell ahead of a load whether it will be needed. Codictate never prepares Parakeet in the background: a Dictation's helper starts loading when its recording starts, so a Preparation runs while the user speaks. A Preparation can make a Dictation slower, and it must never make that Dictation lose speech.
-_Avoid_: Cold Start (an earlier name for a slow load of prepared weights; every slow load measured was a Preparation)
+**Parakeet Preparation** (retired) - the seconds-long work of fitting Parakeet's weights to the device before they could transcribe, which Parakeet needed while it ran on the Neural Engine. Parakeet now loads in under a second with nothing to prepare, so the term names nothing current. A Dictation's Parakeet still starts loading when its recording starts, so the load overlaps the speech. See `docs/adr/0013-parakeet-runs-on-parakeet-cpp.md`.
+_Avoid_: Cold Start
 
 ## Formatting
 
@@ -107,7 +112,7 @@ _Avoid_: Cold Start (an earlier name for a slow load of prepared weights; every 
 
 **Vendor Binary** - a third-party executable Codictate ships and invokes as a subprocess (`crispasr`, `parakeet-cli`, `llama-completion`). Distinct from a **Native Helper**, which is a binary Codictate itself authors (`KeyListener`, `CodictateWindowsHelper`, `CodictateParakeetHelper`, `CodictateWindowHelper`, `CodictateObserverHelper`).
 
-**Mirror** - a copy of a third-party Speech Model or Punctuation Model that Codictate hosts itself, so a download never depends on upstream: the repository is access-gated (hviske), it ships a format no ASR Harness reads, so the Mirror carries Codictate's conversion (Edda), or it could change or disappear under a shipped release (ekko-v1-tiny, ekko-pnc).
+**Mirror** - a copy of a third-party Speech Model or Punctuation Model that Codictate hosts itself, so a download never depends on upstream: the repository is access-gated (hviske), it ships a format no ASR Harness reads, so the Mirror carries Codictate's conversion (Edda), or it could change or disappear under a shipped release (ekko-v1-tiny, ekko-pnc, and the Parakeet V3 and Fluid Speech Pro GGUF files Parakeet loads on macOS).
 
 ## Benchmarking
 

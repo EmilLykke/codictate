@@ -1,0 +1,138 @@
+diff --git a/src/model_loader.cpp b/src/model_loader.cpp
+index f6037b2..899112a 100644
+--- a/src/model_loader.cpp
++++ b/src/model_loader.cpp
+@@ -8,9 +8,17 @@
+ #include "gguf.h"
+ #include <cmath>
+ #include <cstring>
++#include <cstdlib>
++#include <algorithm>
+ #include <vector>
+ #include <utility>
+ #include <stdexcept>
++#ifndef _WIN32
++#include <sys/mman.h>
++#include <sys/stat.h>
++#include <fcntl.h>
++#include <unistd.h>
++#endif
+ 
+ // fseeko/ftello are POSIX; MSVC spells the 64-bit versions _fseeki64/_ftelli64.
+ #ifdef _WIN32
+@@ -86,6 +94,12 @@ ModelLoader::~ModelLoader(){
+     if(ggml_backend_buffer_t wb = weights_buf_.load()) ggml_backend_buffer_free(wb);
+     if(device_ctx_) ggml_free(device_ctx_);
+     if(gguf_) gguf_free(gguf_); if(ctx_) ggml_free(ctx_);
++    unmap_file();
++}
++void ModelLoader::unmap_file(){
++#ifndef _WIN32
++    if(map_){ munmap(map_, map_size_); map_ = nullptr; map_size_ = 0; }
++#endif
+ }
+ bool ModelLoader::realize_weights(ggml_backend_t backend){
+     if(weights_buf_.load(std::memory_order_acquire)) return true;   // idempotent
+@@ -100,8 +114,8 @@ bool ModelLoader::realize_weights(ggml_backend_t backend){
+         // reference the loader tensors DIRECTLY as leaves (the gallocr treats
+         // data!=NULL tensors as already-allocated and never copies them;
+         // reshapes/views resolve at build time). Eliminates per-call recopy.
+-        void*  base = ggml_get_mem_buffer(ctx_);
+-        size_t size = ggml_get_mem_size(ctx_);
++        void*  base = map_ ? static_cast<char*>(map_) + data_off_ : ggml_get_mem_buffer(ctx_);
++        size_t size = map_ ? map_size_ - data_off_ : ggml_get_mem_size(ctx_);
+         ggml_backend_buffer_t wb = ggml_backend_cpu_buffer_from_ptr(base, size);
+         if(!wb){ PK_LOG("realize_weights: buffer_from_ptr failed"); return false; }
+         for(auto& kv : tensors_) kv.second->buffer = wb;
+@@ -110,6 +124,25 @@ bool ModelLoader::realize_weights(ggml_backend_t backend){
+         return true;
+     }
+ 
++    // Unified memory (Metal on Apple silicon): the device can use the mapped
++    // file in place. Wrap the whole mapping as one device buffer, no copy.
++    if (map_ && !getenv("PARAKEET_NO_HOSTPTR")) {
++        ggml_backend_dev_t dev = ggml_backend_get_device(backend);
++        ggml_backend_dev_props props{};
++        if (dev) ggml_backend_dev_get_props(dev, &props);
++        if (dev && props.caps.buffer_from_host_ptr) {
++            size_t max_t = 0;
++            for (auto& kv : tensors_) max_t = std::max(max_t, ggml_nbytes(kv.second));
++            ggml_backend_buffer_t wb = ggml_backend_dev_buffer_from_host_ptr(dev, map_, map_size_, max_t);
++            if (wb) {
++                for (auto& kv : tensors_) kv.second->buffer = wb;
++                weights_buf_.store(wb, std::memory_order_release);
++                return true;
++            }
++            PK_LOG("realize_weights: buffer_from_host_ptr failed; copying weights instead");
++        }
++    }
++
+     // Device path (CUDA/Metal/Vulkan/...): weights must live in a backend buffer.
+     // ctx_ was created no_alloc=false (host-resident data), which
+     // ggml_backend_alloc_ctx_tensors rejects (it asserts the ctx is no_alloc).
+@@ -147,6 +180,7 @@ bool ModelLoader::realize_weights(ggml_backend_t backend){
+     // model) for the lifetime of the process.
+     ggml_free(ctx_);
+     ctx_ = nullptr;
++    unmap_file();   // the device buffer owns the weights now
+     weights_buf_.store(wb, std::memory_order_release);
+     return true;
+ }
+@@ -158,6 +192,41 @@ bool ModelLoader::load(const std::string& path){
+                "(load_component, parakeet_capi_load_component, or --component)", path.c_str());
+         return false;
+     }
++#ifndef _WIN32
++    // Map the file instead of reading it into a heap copy. The weights stay
++    // clean, file-backed pages: the CPU backend uses them in place, and the
++    // device path uploads from them tensor by tensor, so a GPU load no longer
++    // holds two full copies of the model at its peak.
++    if(!getenv("PARAKEET_NO_MMAP")){
++        struct gguf_init_params mp{ /*no_alloc*/true, /*ctx*/&ctx_ };
++        gguf_ = gguf_init_from_file(path.c_str(), mp);
++        if(!gguf_){ PK_LOG("gguf open failed: %s", path.c_str()); return false; }
++        int fd = open(path.c_str(), O_RDONLY);
++        struct stat st{};
++        if(fd >= 0 && fstat(fd, &st) == 0 && st.st_size > 0){
++            void* m = mmap(nullptr, (size_t)st.st_size, PROT_READ|PROT_WRITE, MAP_PRIVATE, fd, 0);
++            if(m != MAP_FAILED){ map_ = m; map_size_ = (size_t)st.st_size; }
++        }
++        if(fd >= 0) close(fd);
++        if(map_){
++            data_off_ = gguf_get_data_offset(gguf_);
++            const int64_t nt = gguf_get_n_tensors(gguf_);
++            bool ok = true;
++            for(int64_t i=0;i<nt;++i){
++                ggml_tensor* t = ggml_get_tensor(ctx_, gguf_get_tensor_name(gguf_,i));
++                const size_t off = data_off_ + gguf_get_tensor_offset(gguf_,i);
++                if(!t || off + ggml_nbytes(t) > map_size_){ ok = false; break; }
++                t->data = static_cast<char*>(map_) + off;
++            }
++            if(ok) return parse_config(KvView{gguf_, ""});
++            PK_LOG("gguf map: tensor out of range in %s; reading it instead", path.c_str());
++        }
++        // Mapping failed: fall back to the heap load below.
++        unmap_file();
++        gguf_free(gguf_); gguf_ = nullptr;
++        if(ctx_){ ggml_free(ctx_); ctx_ = nullptr; }
++    }
++#endif
+     struct gguf_init_params p{ /*no_alloc*/false, /*ctx*/&ctx_ };
+     gguf_ = gguf_init_from_file(path.c_str(), p);
+     if(!gguf_){ PK_LOG("gguf open failed: %s", path.c_str()); return false; }
+diff --git a/src/model_loader.hpp b/src/model_loader.hpp
+index e7abc61..832dc72 100644
+--- a/src/model_loader.hpp
++++ b/src/model_loader.hpp
+@@ -172,6 +172,11 @@ private:
+     // device buffer holding the uploaded weights (mirrored into device_ctx_).
+     std::atomic<ggml_backend_buffer_t> weights_buf_{nullptr};
+     ggml_context* device_ctx_ = nullptr;  // no_alloc mirror ctx for device weights
++    // load(): the GGUF file mapped read-only (copy-on-write); tensor data points into it.
++    void*  map_ = nullptr;
++    size_t map_size_ = 0;
++    size_t data_off_ = 0;   // start of the tensor data section in the file
++    void unmap_file();
+     std::unordered_map<std::string, ggml_tensor*> tensors_;
+ };
+ }

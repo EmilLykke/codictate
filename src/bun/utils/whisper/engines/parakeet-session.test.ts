@@ -149,7 +149,7 @@ function harness(overrides: Partial<ParakeetSessionDeps> = {}) {
   const lowered: number[] = []
   const deps: Partial<ParakeetSessionDeps> = {
     resolveHelperBinary: () => HELPER,
-    modelDirExists: () => true,
+    modelPathExists: () => true,
     spawn: (argv) => {
       spawned.push(argv)
       const helper = new FakeHelper()
@@ -163,7 +163,10 @@ function harness(overrides: Partial<ParakeetSessionDeps> = {}) {
     ...overrides,
   }
   const start = () =>
-    startParakeetSession({ speechModelId: MODEL_ID, modelDir: MODEL_DIR }, deps)
+    startParakeetSession(
+      { speechModelId: MODEL_ID, modelPath: MODEL_DIR },
+      deps
+    )
   return { clock, spawned, helpers, lowered, start }
 }
 
@@ -171,11 +174,11 @@ function request(
   overrides: Partial<ParakeetTranscriptionRequest> = {}
 ): ParakeetTranscriptionRequest {
   return {
-    engineId: 'whisperkit',
+    engineId: 'parakeet',
     speechModelId: MODEL_ID,
     audioPath: '/tmp/recording.wav',
     timeoutMs: 1_000,
-    modelDir: MODEL_DIR,
+    modelPath: MODEL_DIR,
     ...overrides,
   }
 }
@@ -362,6 +365,45 @@ describe('startParakeetSession', () => {
       expect(run.reason).toBe('parakeet_no_final_line')
   })
 
+  test('an error line for the request fails it with no final line, then closes stdin', async () => {
+    const h = harness()
+    const session = h.start()
+    const helper = h.helpers[0]
+    helper.ready()
+    helper.onRequest = (r) =>
+      helper.line({
+        kind: 'error',
+        id: r.id,
+        message: 'could not open audio file',
+      })
+
+    const run = await session.transcribe(request())
+    expect(run.status).toBe('failed')
+    if (run.status === 'failed') {
+      expect(run.reason).toBe('parakeet_no_final_line')
+      expect(run.diagnostic).toContain('could not open audio file')
+    }
+    await settle()
+    expect(helper.endCalls).toBe(1)
+    expect(helper.signals).toEqual([])
+    expect(h.spawned).toHaveLength(1)
+  })
+
+  test('an error line for another request is unexpected output', async () => {
+    const h = harness()
+    const session = h.start()
+    const helper = h.helpers[0]
+    helper.ready()
+    helper.onRequest = (r) =>
+      helper.line({ kind: 'error', id: r.id + 1, message: 'boom' })
+
+    const run = await session.transcribe(request())
+    expect(run.status).toBe('failed')
+    if (run.status === 'failed')
+      expect(run.reason).toBe('engine_output_unreadable')
+    expect(helper.signals).toEqual(['SIGTERM'])
+  })
+
   test('noise lines are skipped, as the one-shot reader skips them', async () => {
     const h = harness()
     const session = h.start()
@@ -411,7 +453,7 @@ describe('startParakeetSession', () => {
         throw new Error('CodictateParakeetHelperDev not found')
       },
     })
-    const noWeights = harness({ modelDirExists: () => false })
+    const noWeights = harness({ modelPathExists: () => false })
     for (const h of [noHelper, noWeights]) {
       const run = await h.start().transcribe(request())
       expect(run.status).toBe('failed')
@@ -442,10 +484,10 @@ describe('spawnsParakeetSessionAtRecordStart', () => {
     ({ mode, engineId }) as RunnableDictationPlan
 
   test('only a Batch Dictation on Parakeet', () => {
-    expect(
-      spawnsParakeetSessionAtRecordStart(plan('batch', 'whisperkit'))
-    ).toBe(true)
-    expect(spawnsParakeetSessionAtRecordStart(plan('live', 'whisperkit'))).toBe(
+    expect(spawnsParakeetSessionAtRecordStart(plan('batch', 'parakeet'))).toBe(
+      true
+    )
+    expect(spawnsParakeetSessionAtRecordStart(plan('live', 'parakeet'))).toBe(
       false
     )
     expect(

@@ -10,18 +10,23 @@ After your first merged PR you'll be added to [CONTRIBUTORS.md](CONTRIBUTORS.md)
 
 ### macOS
 
-**Requirements:** Bun v1.3+, Xcode Command Line Tools, Rust toolchain
+**Requirements:** Bun v1.3+, Xcode Command Line Tools, Rust toolchain, cmake
+(`brew install cmake`)
 
 ```bash
 bun install
 bun run start          # or bun run dev:hmr for HMR
 ```
 
-No cmake. Both Vendor Binaries, `crispasr` (speech) and `llama-completion`
-(formatting), are downloaded prebuilt and sha256-verified, so they cost no build time.
-The last source build was `whisper-cli`, and it went away when that binary was retired.
-See [docs/adr/0001-vendor-binary-sourcing.md](docs/adr/0001-vendor-binary-sourcing.md)
-and [docs/adr/0002-asr-harness-abstraction.md](docs/adr/0002-asr-harness-abstraction.md).
+`crispasr` (speech) and `llama-completion` (formatting) are downloaded prebuilt and
+sha256-verified, so they cost no build time. parakeet.cpp is the one source build: the
+pinned commit plus Codictate's patch (`third-party/parakeet.cpp/`), built once with cmake
+(a few minutes) into the static libraries `CodictateParakeetHelper` links and ekko's
+`parakeet-cli`. It is cached under `vendors/` behind a build stamp, so it rebuilds only
+when the pin, a patch or the cmake flags change.
+See [docs/adr/0001-vendor-binary-sourcing.md](docs/adr/0001-vendor-binary-sourcing.md),
+[docs/adr/0002-asr-harness-abstraction.md](docs/adr/0002-asr-harness-abstraction.md)
+and [docs/adr/0013-parakeet-runs-on-parakeet-cpp.md](docs/adr/0013-parakeet-runs-on-parakeet-cpp.md).
 
 ### Windows (x64)
 
@@ -43,8 +48,8 @@ single Vendor Binary without redoing the rest:
 ```bash
 bun run scripts/pre-build.ts --llama-only
 bun run scripts/pre-build.ts --crispasr-only
-bun run scripts/pre-build.ts --parakeet-cli-only
-bun run scripts/pre-build.ts --parakeet-only   # macOS only
+bun run scripts/pre-build.ts --parakeet-cli-only   # macOS: builds parakeet.cpp from source
+bun run scripts/pre-build.ts --parakeet-only       # macOS only: parakeet.cpp + ITN + the helper
 ```
 
 ## Building

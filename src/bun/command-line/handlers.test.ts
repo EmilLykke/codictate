@@ -22,6 +22,7 @@ import type {
 import { selectFileTranscription } from '../file-transcription/plan'
 import {
   DOWNLOAD_EVENT_INTERVAL_MS,
+  blockedPlanError,
   createCommandHandlers,
   createDownloadEventThrottle,
   deferredCommandHandlers,
@@ -48,6 +49,7 @@ import type {
 } from '../dictation/command-line-dictation'
 import {
   blockedDictationPlan,
+  buildDictationPlan,
   type RunnableDictationPlan,
 } from '../../shared/dictation-plan'
 
@@ -375,6 +377,19 @@ describe('models.list', () => {
     expect(
       result.models.find((m) => m.id === 'ekko-v1-tiny-q5_0')
     ).toMatchObject({ engine: 'ekko', curated: false, downloadSizeMB: 152 })
+  })
+
+  test('leaves out a Speech Model this platform does not offer', async () => {
+    const result = await createCommandHandlers(
+      fakeDeps({
+        isModelOffered: (id) => id !== 'fluid-speech-pro-q4_k',
+      }).deps
+    )['models.list'](req('models.list', { all: true }), context().ctx)
+    if (result.type !== 'result') throw new Error('expected a result')
+    const ids = result.models.map((m) => m.id)
+    expect(ids).not.toContain('fluid-speech-pro-q4_k')
+    expect(ids).toContain('parakeet-tdt-0.6b-v3')
+    expect(ids).toHaveLength(SPEECH_MODELS.length - 1)
   })
 })
 
@@ -1213,7 +1228,7 @@ describe('dictate: running', () => {
         ...BATCH_PLAN,
         mode: 'live',
         speechModelId: 'parakeet-tdt-0.6b-v3',
-        engineId: 'whisperkit',
+        engineId: 'parakeet',
       },
       audioSeconds: 3,
     })
@@ -1585,6 +1600,20 @@ describe('models.remove', () => {
       )
     ).toMatchObject({ code: 'internal' })
   })
+
+  test('removes an old install waiting on its update, which is not installed', async () => {
+    const f = allowed({
+      isModelUpdatePending: (id) => id === NOT_INSTALLED_ID,
+    })
+    const h = createCommandHandlers(f.deps)
+    expect(
+      await h['models.remove'](
+        req('models.remove', { id: NOT_INSTALLED_ID }),
+        context().ctx
+      )
+    ).toEqual({ type: 'result', speechModelId: NOT_INSTALLED_ID })
+    expect(f.models.removes).toEqual([NOT_INSTALLED_ID])
+  })
 })
 
 describe('languages.use', () => {
@@ -1623,5 +1652,41 @@ describe('languages.use', () => {
       )
     ).toEqual({ type: 'result', transcriptionLanguageId: 'auto' })
     expect(f.writes).toHaveLength(1)
+  })
+})
+
+describe('blockedPlanError for a Speech Model whose update is pending', () => {
+  const plan = (notDownloading: boolean) => {
+    const built = buildDictationPlan(
+      {
+        speechModelId: PARAKEET_ID,
+        transcriptionLanguageId: 'auto',
+        translateDefaultLanguageId: 'auto',
+        translateToEnglish: false,
+        streamMode: false,
+        addPunctuation: false,
+      },
+      {
+        isModelAvailable: () => false,
+        isModelUpdatePending: (id) => id === PARAKEET_ID,
+        isModelUpdateNotDownloading: () => notDownloading,
+        streamSupported: true,
+        punctuationModelInstalled: false,
+      }
+    )
+    if (built.status !== 'blocked') throw new Error('expected a blocked plan')
+    return built
+  }
+
+  test('says the download is running, or points at Update when nothing downloads it', () => {
+    const running = blockedPlanError(plan(false), PARAKEET_ID)
+    expect(running).toMatchObject({ code: 'model_not_installed' })
+    expect(running.message).toContain('still downloading')
+
+    const idle = blockedPlanError(plan(true), PARAKEET_ID)
+    expect(idle).toMatchObject({ code: 'model_not_installed' })
+    expect(idle.message).toContain('Press Update on Parakeet V3')
+    expect(idle.message).toContain(`codictate models download ${PARAKEET_ID}`)
+    expect(idle.message).not.toContain('\u2014')
   })
 })

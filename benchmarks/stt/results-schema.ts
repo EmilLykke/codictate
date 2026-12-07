@@ -16,6 +16,7 @@ import {
 } from "../../src/shared/asr-harness";
 import {
   EKKO_ENGINE_ID,
+  PARAKEET_ENGINE_ID,
   getSpeechModel,
   isHviskeSpeechModelId,
 } from "../../src/shared/speech-models";
@@ -253,7 +254,7 @@ export function harnessBucketForModel(
   modelId: string,
   harness: BenchmarkHarnessLabel,
 ): BenchmarkHarnessLabel {
-  if (getSpeechModel(modelId)?.engine === "whisperkit") {
+  if (getSpeechModel(modelId)?.engine === PARAKEET_ENGINE_ID) {
     return DEFAULT_HARNESS_LABEL;
   }
   if (isHviskeSpeechModelId(modelId)) return HVISKE_ASR_HARNESS;

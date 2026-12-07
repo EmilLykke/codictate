@@ -30,6 +30,7 @@ import {
   EKKO_ENGINE_ID,
   EKKO_V1_TINY_MIRROR_REPO_ID,
   EKKO_V1_TINY_MIRROR_REVISION,
+  PARAKEET_ENGINE_ID,
   SPEECH_MODELS,
   singleFileModelDownloadUrl,
 } from '../../../shared/speech-models'
@@ -40,16 +41,23 @@ import {
 
 const DOWNLOADABLE_MODELS = SPEECH_MODELS.filter((m) => !m.bundled)
 
+/** The Parakeet GGUFs' exact sizes at their pinned Mirror commits (macOS downloads). */
+const PARAKEET_GGUF_BYTES: Record<string, number> = {
+  'parakeet-tdt-0.6b-v3': 675200864,
+  'fluid-speech-pro-q4_k': 675201184,
+}
+
 describe('model downloads', () => {
   for (const model of DOWNLOADABLE_MODELS) {
     // Every single-file Speech Model, checked at the exact URL the app builds: the
-    // whisper.cpp repo for stock Whisper, the Mirror for hviske, Edda and ekko. This also
-    // catches a Mirror that lost a Quantization: the repo-level checks below would still pass
-    // with four of five files present.
+    // whisper.cpp repo for stock Whisper, the Mirror for hviske, Edda, ekko and the Parakeet
+    // GGUFs. This also catches a Mirror that lost a Quantization: the repo-level checks below
+    // would still pass with four of five files present.
     if (
       model.engine === 'whisper_cpp' ||
       model.engine === 'hviske' ||
-      model.engine === 'ekko'
+      model.engine === 'ekko' ||
+      model.engine === PARAKEET_ENGINE_ID
     ) {
       test(
         `${model.id}: single-file download is accessible`,
@@ -59,6 +67,8 @@ describe('model downloads', () => {
           expect(res.status).toBe(200)
           const size = Number(res.headers.get('Content-Length') ?? '0')
           expect(size).toBeGreaterThan(0)
+          const pinnedBytes = PARAKEET_GGUF_BYTES[model.id]
+          if (pinnedBytes !== undefined) expect(size).toBe(pinnedBytes)
         },
         { timeout: 15_000 }
       )
@@ -66,7 +76,7 @@ describe('model downloads', () => {
 
     if (model.huggingFaceRepoId) {
       const repoId = model.huggingFaceRepoId
-      // The pinned commit where there is one (Parakeet Core ML, hviske), `main` otherwise.
+      // The pinned commit where there is one (every Mirror), `main` otherwise.
       const revision = model.huggingFaceRevision
 
       test(

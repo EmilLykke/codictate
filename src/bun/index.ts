@@ -22,6 +22,7 @@ import { HistoryManager } from './utils/history/history-manager'
 import { StatsManager } from './utils/stats/stats-manager'
 import { APP_DATA_DIR, RECORDING_PATH } from './platform/runtime'
 import { modelManager } from './utils/whisper/model-manager'
+import { speechModelUpdatesToDownloadAtLaunch } from './model-operations'
 import { SPEECH_MODELS } from '../shared/speech-models'
 import { killParakeetSessions } from './utils/whisper/engines/parakeet-session'
 import { appPunctuationRestorer } from './utils/punctuation/app-punctuation-restorer'
@@ -187,17 +188,12 @@ async function getMainViewUrl(): Promise<string> {
 
 const url = await getMainViewUrl()
 
-// Before the first availability read, because `AppConfig.load()`'s heal pass acts on
-// availability: a Parakeet install still sitting under the old folder name reads as missing,
-// and the heal would switch the user's Speech Model away from weights that are on disk.
-// `isModelAvailable` is a pure question now, so this is the boot half of the write work it
-// used to do on the way to its answer (the other half runs when a download finishes).
+// Before the first availability read: a Core ML install whose replacement GGUF is already
+// verified on disk (ADR-0013) goes now. `isModelAvailable` is a pure question, so this is the
+// boot half of the write work (the other half runs when a download finishes). A Core ML
+// install whose GGUF is not here yet stays, and makes its Speech Model "update pending": the
+// heal pass in `AppConfig.load()` keeps that selection, and its download starts below.
 modelManager.reconcileInstalls()
-// Same reason, for the one write that needs the network: a Parakeet install made before the
-// FluidAudio 0.17.7 upgrade lacks one Core ML model, and fetching just that (12.6 MB) has to
-// finish before the heal pass reads the install as missing. Bounded so a dead network delays
-// boot by at most this much; past it the top-up counts as a failed download.
-await modelManager.topUpInstalls(30_000)
 
 export const UserAppConfig = createProductionAppConfig()
 await UserAppConfig.load()
@@ -830,6 +826,8 @@ resolveCommandHandlers(
     getTranscriptionLanguageId: () =>
       UserAppConfig.getTranscriptionLanguageId(),
     isModelAvailable: (id) => modelManager.isModelAvailable(id),
+    isModelOffered: (id) => modelManager.isModelOffered(id),
+    isModelUpdatePending: (id) => modelManager.isModelUpdatePending(id),
     fileTranscriptions,
     fileSettings: UserAppConfig,
     showMainWindow: () => {
@@ -854,6 +852,29 @@ resolveCommandHandlers(
 
 // Push initial app state once the first window's RPC bridge is live.
 setTimeout(pushInitialState, 500)
+
+// A selected Speech Model whose old weights no longer load (Parakeet V3's Core ML install on
+// a Mac that ran FluidAudio, ADR-0013) gets its new weights now, through the same download
+// the Models page shows, so the user sees its progress and can cancel it there. Its selection
+// was kept by the heal pass; a press meanwhile says what it is waiting for. When it lands,
+// the download's own heal pass and `reconcileInstalls()` remove the old install. Once per
+// launch: when it fails or is cancelled, nothing is downloading it, and the press and
+// readiness tell the user to press Update on the Models page. An update nobody selected
+// waits for that Update: nothing is blocked by it, so it costs no 644 MB at every launch.
+for (const modelId of speechModelUpdatesToDownloadAtLaunch(
+  modelManager.modelsAwaitingUpdate(),
+  UserAppConfig.getSelectedSpeechModelIds()
+)) {
+  log('model-manager', 'downloading the update of an installed Speech Model', {
+    modelId,
+  })
+  void win.models.download(modelId, 'app').result.then((outcome) =>
+    log('model-manager', 'Speech Model update finished', {
+      modelId,
+      ...outcome,
+    })
+  )
+}
 
 startDeviceMonitor()
 

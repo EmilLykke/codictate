@@ -29,6 +29,24 @@ describe('Parakeet session protocol', () => {
     ).toEqual({ kind: 'final', id: 7, text: 'hello' })
   })
 
+  test('parses a correlated per-request error', () => {
+    expect(
+      parseParakeetSessionResponse(
+        '{"kind":"error","id":3,"message":"could not open audio file"}'
+      )
+    ).toEqual({ kind: 'error', id: 3, message: 'could not open audio file' })
+  })
+
+  test('rejects an error line it cannot correlate or read', () => {
+    expect(
+      parseParakeetSessionResponse('{"kind":"error","message":"boom"}')
+    ).toBeNull()
+    expect(
+      parseParakeetSessionResponse('{"kind":"error","id":-1,"message":"boom"}')
+    ).toBeNull()
+    expect(parseParakeetSessionResponse('{"kind":"error","id":3}')).toBeNull()
+  })
+
   test('rejects malformed and uncorrelatable output', () => {
     expect(parseParakeetSessionResponse('not json')).toBeNull()
     expect(

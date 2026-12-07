@@ -447,7 +447,7 @@ beforeAll(async () => {
     },
     locations: {
       getModelPath: (id) => `/nonexistent/${id}.bin`,
-      getParakeetInstallDir: (id) => `/nonexistent/${id}`,
+      getParakeetModelPath: (id) => `/nonexistent/${id}`,
     },
     inspectInput: (path) => {
       try {

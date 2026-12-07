@@ -7,6 +7,15 @@
  * waits on one the window started. Every download and every removal ends in the same heal
  * pass (ADR-0005): an availability change is what it corrects.
  *
+ * The app asks too (`'app'`): at boot, for the new weights of a selected Speech Model whose
+ * update is pending (`speechModelUpdatesToDownloadAtLaunch`). Its download runs like the
+ * window's (progress on the Models page, the window's Cancel stops it, nobody else's release
+ * does) but never selects anything when it lands. The window's Update of a pending update is
+ * the app's download too, so it selects nothing either.
+ *
+ * Removing weights stops their download first, and deletes only once the store has wound it
+ * down, so a partial download is gone with the rest and nothing lands after the delete.
+ *
  * A request right after a Cancel never joins the cancelled download. It starts a new one,
  * but only once the store has finished winding the old one down: `modelManager` keys its
  * abort controller and its temp file by Speech Model, so two downloads of the same weights
@@ -28,7 +37,7 @@ export interface SpeechModelStore {
   deleteModel(modelId: string): boolean
 }
 
-export type ModelDownloadRequester = 'window' | 'command-line'
+export type ModelDownloadRequester = 'window' | 'command-line' | 'app'
 
 export type ModelDownloadOutcome =
   | { status: 'installed' }
@@ -51,8 +60,23 @@ export interface ModelOperations {
   download(modelId: string, requester: ModelDownloadRequester): ModelDownload
   /** The window's Cancel: stops the download for everyone waiting on it. */
   cancelDownload(modelId: string): void
-  /** Deletes the weights and runs the heal pass. False when there was nothing to delete. */
+  /**
+   * Stops a running download of the weights, deletes them and runs the heal pass. False when
+   * there was nothing to delete.
+   */
   remove(modelId: string): Promise<boolean>
+}
+
+/**
+ * The pending updates boot downloads: those of a Speech Model the user selected, for
+ * Dictation or for File Transcription. Any other keeps its old install until the user
+ * presses Update on the Models page, since nothing waits on it.
+ */
+export function speechModelUpdatesToDownloadAtLaunch(
+  awaitingUpdate: readonly string[],
+  selectedSpeechModelIds: readonly string[]
+): string[] {
+  return awaitingUpdate.filter((id) => selectedSpeechModelIds.includes(id))
 }
 
 export interface ModelOperationsDeps {
@@ -62,11 +86,18 @@ export interface ModelOperationsDeps {
   pushAvailability(data: { modelId: string; available: boolean }): void
   /** The heal pass, the settings push and the tray sync that follow an availability change. */
   onAvailabilityChanged(): Promise<void>
+  /**
+   * Whether the Speech Model's update is pending (`modelManager.isModelUpdatePending`): the
+   * window's download of it is the app's, which selects nothing. Absent means none.
+   */
+  isUpdatePending?(modelId: string): boolean
   log(event: string, data?: Record<string, unknown>): void
 }
 
 interface RunningDownload {
   requestedByWindow: boolean
+  /** The app asked for it (a pending update): it keeps running when command lines release. */
+  requestedByApp: boolean
   commandLineHolders: number
   cancelled: boolean
   listeners: Set<(fraction: number) => void>
@@ -103,6 +134,7 @@ export function createModelOperations(
     let storeSettled!: () => void
     const entry: RunningDownload = {
       requestedByWindow: false,
+      requestedByApp: false,
       commandLineHolders: 0,
       cancelled: false,
       listeners: new Set(),
@@ -119,7 +151,7 @@ export function createModelOperations(
       if (running.get(modelId) === entry) running.delete(modelId)
       if (error === undefined) {
         // The heal pass also settles the runnable-settings observer, which is what starts
-        // Parakeet's preparation when the weights that just landed are the selected ones.
+        // ekko's warm-up when the weights that just landed are the selected ones.
         await healAfterAvailabilityChange()
         settle({ status: 'installed' })
       } else if (entry.cancelled) {
@@ -174,7 +206,12 @@ export function createModelOperations(
   }
 
   return {
-    download(modelId, requester) {
+    download(modelId, asked) {
+      // An update keeps the selection the user has, so the window's Update selects nothing.
+      const requester =
+        asked === 'window' && deps.isUpdatePending?.(modelId) === true
+          ? 'app'
+          : asked
       const current = running.get(modelId)
       const entry =
         current === undefined
@@ -183,9 +220,10 @@ export function createModelOperations(
             ? start(modelId, current.storeSettled)
             : current
       if (requester === 'window') entry.requestedByWindow = true
+      else if (requester === 'app') entry.requestedByApp = true
       else entry.commandLineHolders += 1
 
-      let released = requester === 'window'
+      let released = requester !== 'command-line'
       const ownListeners = new Set<(fraction: number) => void>()
       return {
         onProgress(listener) {
@@ -206,7 +244,8 @@ export function createModelOperations(
           if (
             running.get(modelId) === entry &&
             entry.commandLineHolders === 0 &&
-            !entry.requestedByWindow
+            !entry.requestedByWindow &&
+            !entry.requestedByApp
           ) {
             cancel(modelId)
           }
@@ -217,6 +256,13 @@ export function createModelOperations(
     cancelDownload: cancel,
 
     async remove(modelId) {
+      // A download of these weights stops first, and the store finishes winding it down
+      // (its temp file removed, nothing renamed into place) before anything is deleted.
+      const downloading = running.get(modelId)
+      if (downloading !== undefined) {
+        cancel(modelId)
+        await downloading.storeSettled
+      }
       // Deleting weights is never refused, so the configuration is what gets corrected: a
       // dangling selection, a Translate toggle with nothing to translate with, a Live
       // Transcription switched on without Parakeet.

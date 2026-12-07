@@ -23,9 +23,23 @@ CORAL-LICENSE and the FT Speech terms also apply. Its NOTICE, MODEL_LICENSE.md
 and LICENSES/ are distributed in licenses/ekko-v1-tiny (docs/licenses/ekko-v1-tiny
 in source).
 
+The optional Speech Model Parakeet V3 is NVIDIA's Parakeet TDT 0.6B v3, by
+NVIDIA Corporation, under CC BY 4.0. On macOS it is downloaded as a q4_k GGUF
+conversion from Codictate's Mirror. Its NOTICE and license are distributed in
+licenses/parakeet-tdt-0.6b-v3 (docs/licenses/parakeet-tdt-0.6b-v3 in source).
+
+The optional Speech Model Fluid Speech Pro (macOS) is under CC BY 4.0.
+Fluid Speech Pro by FluidVoice. Built on NVIDIA Parakeet TDT 0.6B v3 and
+Moondream Parakeet Ultra. It is downloaded as a q4_k GGUF from Codictate's
+Mirror. Its NOTICE and license are distributed in licenses/fluid-speech-pro
+(docs/licenses/fluid-speech-pro in source).
+
 The ekko Speech Engine runs on parakeet.cpp (parakeet-cli) v0.6.1, Copyright (c)
-2026 the parakeet.cpp authors, under the MIT License. Its LICENSE is distributed
-in licenses/parakeet-cpp (docs/licenses/parakeet-cpp in source).
+2026 the parakeet.cpp authors, under the MIT License. On macOS the Parakeet
+Speech Engine also runs on parakeet.cpp, built from source with a Codictate
+patch into the Parakeet helper. Both link ggml, Copyright (c) 2023-2026 The
+ggml authors, under the MIT License. Their licenses (LICENSE and LICENSE-ggml)
+are distributed in licenses/parakeet-cpp (docs/licenses/parakeet-cpp in source).
 
 Automatic language detection includes TinyLD, Copyright (c) 2021 Komodo.
 Its MIT license is distributed in licenses/tinyld (docs/licenses/tinyld in source).

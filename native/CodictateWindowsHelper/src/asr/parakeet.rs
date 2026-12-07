@@ -53,11 +53,22 @@ struct SessionReadyMessage {
     kind: &'static str,
 }
 
+/// Both fields optional, so a request with a readable `id` and a bad `audioPath` can still be
+/// answered with an `error` for that `id`.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct TranscribeSessionRequest {
+    id: Option<u64>,
+    audio_path: Option<String>,
+}
+
+/// A session `error`: the request with this id could not be transcribed. The session keeps
+/// reading stdin.
+#[derive(Serialize)]
+struct SessionErrorMessage {
+    kind: &'static str,
     id: u64,
-    audio_path: String,
+    message: String,
 }
 
 /// A session `final`: the one-shot `final` plus the request id it answers.
@@ -347,6 +358,35 @@ fn rms(samples: &[f32]) -> f32 {
     (energy / samples.len() as f32).sqrt()
 }
 
+/// Where to end a piece of at most `max_segment` samples that starts at `start`: the centre of
+/// the quietest 100 ms in the piece's back third, which in speech is a pause between words.
+/// `start + max_segment` when the piece is too short to search. The same search as the macOS
+/// helper's `pauseCut` (`ParakeetEngine.swift`).
+fn pause_cut(samples: &[f32], start: usize, max_segment: usize) -> usize {
+    const WINDOW: usize = 1_600; // 100 ms
+    const HOP: usize = 160; // 10 ms
+    let search_from = start + max_segment * 2 / 3;
+    let mut best = start + max_segment;
+    let Some(search_to) = (start + max_segment).checked_sub(WINDOW) else {
+        return best;
+    };
+    let mut best_energy = f32::INFINITY;
+    let mut position = search_from;
+    while position <= search_to {
+        let energy: f32 = samples[position..position + WINDOW]
+            .iter()
+            .map(|sample| sample * sample)
+            .sum();
+        // `<=`: of two equally quiet windows the later one, so pieces stay long.
+        if energy <= best_energy {
+            best_energy = energy;
+            best = position + WINDOW / 2;
+        }
+        position += HOP;
+    }
+    best
+}
+
 fn resolve_live_utterance_text(final_raw: &str, last_partial: &str) -> String {
     let final_text = clean_transcript(final_raw);
     if !final_text.is_empty() {
@@ -434,21 +474,43 @@ pub fn handle_transcribe_session(args: &[String]) -> ExitCode {
             if line.trim().is_empty() {
                 continue;
             }
-            let request: TranscribeSessionRequest = serde_json::from_str(&line)
-                .map_err(|err| format!("invalid transcribe-session request: {err}"))?;
-            if request.audio_path.is_empty() {
-                return Err("invalid transcribe-session request: audioPath is empty".to_string());
+            // A failed request is answered with an `error` for its id and the loop keeps
+            // reading, so one bad request never costs the loaded model. A line with no readable
+            // id cannot be answered, so it is logged and skipped.
+            let request = serde_json::from_str::<TranscribeSessionRequest>(&line).ok();
+            let Some(id) = request.as_ref().and_then(|request| request.id) else {
+                log_phase(format!(
+                    "transcribe session skipped a request with no readable id: {line}"
+                ));
+                continue;
+            };
+            let audio_path = request
+                .and_then(|request| request.audio_path)
+                .unwrap_or_default();
+            let response = if audio_path.is_empty() {
+                Err("request has no audioPath".to_string())
+            } else {
+                log_phase(format!("transcribe session request {id}..."));
+                transcribe_wav_timed(&mut model, &audio_path)
+            };
+            match response {
+                Ok(TimedTranscription { text, timing }) => {
+                    emit_json(&SessionFinalTranscriptMessage {
+                        kind: "final",
+                        id,
+                        text,
+                        timing,
+                    })
+                }
+                Err(message) => {
+                    log_phase(format!("transcribe session request {id} failed: {message}"));
+                    emit_json(&SessionErrorMessage {
+                        kind: "error",
+                        id,
+                        message,
+                    })
+                }
             }
-
-            log_phase(format!("transcribe session request {}...", request.id));
-            let TimedTranscription { text, timing } =
-                transcribe_wav_timed(&mut model, &request.audio_path)?;
-            emit_json(&SessionFinalTranscriptMessage {
-                kind: "final",
-                id: request.id,
-                text,
-                timing,
-            })
             .map_err(|err| format!("failed to write session response: {err}"))?;
         }
         Ok(())
@@ -625,14 +687,23 @@ fn run_live_stream(model_dir: &str, device_ref: Option<&str>) -> Result<(), Stri
                     }
 
                     if utterance.len() >= MAX_UTTERANCE {
+                        // Cut at a pause, not at this sample: a cut here is usually mid-word,
+                        // and a segment that starts mid-word loses its first words. The rest
+                        // is carried over as the start of the next segment.
+                        let cut = pause_cut(&utterance, 0, utterance.len());
+                        log_phase(format!(
+                            "stream [live]: 20 s cap, cut at the quietest 100 ms, {:.2} s of {:.2} s",
+                            cut as f32 / RECORDING_SAMPLE_RATE as f32,
+                            utterance.len() as f32 / RECORDING_SAMPLE_RATE as f32
+                        ));
                         commit_live_utterance(
                             &mut model,
                             &mut injector,
                             &mut typed_utterance,
-                            &utterance,
+                            &utterance[..cut],
                             &last_partial_text,
                         )?;
-                        utterance.clear();
+                        utterance.drain(..cut);
                         samples_since_last_update = 0;
                         last_partial_text.clear();
                     }
@@ -701,8 +772,8 @@ mod tests {
             serde_json::from_str(r#"{"id":7,"audioPath":"C:\\clips\\sample.wav"}"#)
                 .expect("request should decode");
 
-        assert_eq!(request.id, 7);
-        assert_eq!(request.audio_path, r"C:\clips\sample.wav");
+        assert_eq!(request.id, Some(7));
+        assert_eq!(request.audio_path.as_deref(), Some(r"C:\clips\sample.wav"));
         assert!(
             serde_json::from_str::<TranscribeSessionRequest>(
                 r#"{"id":-1,"audioPath":"sample.wav"}"#
@@ -751,6 +822,25 @@ mod tests {
             line,
             r#"{"kind":"final","id":1,"text":"Hej verden.","timing":{"unit":"sentence","items":[{"text":"Hej verden.","start":0.0,"end":1.25}]}}"#
         );
+    }
+
+    #[test]
+    fn pause_cut_ends_a_piece_at_its_quietest_100_ms_in_the_back_third() {
+        // 20 s of loud audio with a 200 ms pause at 15 s: the cut lands inside the pause.
+        let mut samples = vec![0.5_f32; 320_000];
+        samples[240_000..243_200].fill(0.0);
+        let cut = pause_cut(&samples, 0, samples.len());
+        assert!((240_000..=243_200).contains(&cut), "cut at {cut}");
+
+        // A pause before the back third is not searched.
+        let mut early = vec![0.5_f32; 320_000];
+        early[80_000..83_200].fill(0.0);
+        let cut = pause_cut(&early, 0, early.len());
+        assert!(cut >= 320_000 * 2 / 3, "cut at {cut}");
+        assert!(cut < 320_000);
+
+        // Too short to search: the end of the piece.
+        assert_eq!(pause_cut(&[0.1; 1_000], 0, 1_000), 1_000);
     }
 
     fn token(text: &str, start: f32, end: f32) -> TimedToken {

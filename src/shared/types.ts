@@ -258,8 +258,8 @@ export interface AppSettings {
    */
   recordingIndicatorPosition: { x: number; y: number } | null
   /**
-   * When true, use hands-free stream dictation (Parakeet / Core ML). Requires the Parakeet model
-   * download; normal shortcut toggles the stream instead of push-to-talk recording.
+   * When true, use hands-free stream dictation (Live Transcription). Requires a Parakeet Speech
+   * Model, selected; normal shortcut toggles the stream instead of push-to-talk recording.
    */
   streamMode: boolean
   /** Stream transcription behavior: VAD utterance commits or low-latency live chunks. */
@@ -273,6 +273,12 @@ export interface AppSettings {
   stats: StatsSettings
   themePreference: ThemePreference
   modelAvailability: Record<string, boolean>
+  /**
+   * Speech Models whose update is pending: an old install this version no longer loads, its
+   * new weights not downloaded yet (Parakeet V3's Core ML install, ADR-0013). Not installed,
+   * so `modelAvailability` says false; the Models page shows Update and Remove for them.
+   */
+  speechModelUpdatesPending: string[]
   /**
    * Add punctuation: global, off by default, read by an hviske selection alone. Whether it
    * can run is `dictationReadiness.addPunctuation`.

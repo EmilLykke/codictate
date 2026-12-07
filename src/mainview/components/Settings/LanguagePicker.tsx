@@ -35,7 +35,7 @@ export function LanguagePicker({
   excludeAuto?: boolean;
   /** Disabled first row (e.g. "pick a language") — value must match when nothing chosen yet. */
   leadingDisabledOption?: { value: string; label: string };
-  /** When set to Parakeet (whisperkit), transcription language is fixed to automatic — control is disabled. */
+  /** When set to a Parakeet Speech Model, transcription language is fixed to automatic — control is disabled. */
   speechModelId?: string | null;
   ariaLabel?: string;
 }) {
@@ -111,7 +111,7 @@ export function LanguagePicker({
       searchPlaceholder="Search languages…"
       ariaLabel={
         languageLocked
-          ? `${ariaLabel} — not available with Parakeet; language is detected automatically`
+          ? `${ariaLabel}: not available with ${getSpeechModel(speechModelId)?.label ?? "this Speech Model"}; language is detected automatically`
           : ariaLabel
       }
     />

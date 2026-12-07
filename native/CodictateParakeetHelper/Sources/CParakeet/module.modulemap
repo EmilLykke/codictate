@@ -1,0 +1,18 @@
+// parakeet.cpp's C API, linked statically. `scripts/pre-build.ts` builds the pinned, patched
+// source and puts these libraries in `Vendor/lib` (PARAKEET_CPP_STATIC_LIBS in
+// `scripts/vendor-manifest.ts` is the same list). The header is the pinned one, unmodified.
+module CParakeet {
+  header "include/parakeet_capi.h"
+  link "parakeet"
+  link "ggml"
+  link "ggml-base"
+  link "ggml-cpu"
+  link "ggml-blas"
+  link "ggml-metal"
+  link "c++"
+  link framework "Accelerate"
+  link framework "Foundation"
+  link framework "Metal"
+  link framework "MetalKit"
+  export *
+}

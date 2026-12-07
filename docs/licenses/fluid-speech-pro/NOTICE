@@ -1,0 +1,10 @@
+Fluid Speech Pro (GGUF)
+
+Fluid Speech Pro by FluidVoice. Built on NVIDIA Parakeet TDT 0.6B v3 and
+Moondream Parakeet Ultra.
+Licensed under the Creative Commons Attribution 4.0 International License
+(CC BY 4.0, see LICENSE).
+
+Codictate downloads the q4_k GGUF on macOS from its Mirror,
+https://huggingface.co/emillykkegrann/fluid-speech-pro-GGUF, at revision
+c59a820aaa793c7ef5d65b2d80f64d941c6f6f51.

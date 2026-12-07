@@ -216,13 +216,34 @@ export function setupWindow(deps: WindowDeps): WindowHandle {
     deps.onStreamModeChanged?.()
   }
 
+  /**
+   * A pending update's download starting or ending without installing changes readiness and
+   * the blocked sentence (`isModelUpdateNotDownloading`) with no availability change, so no
+   * heal pass pushes the settings; its first progress and its end do.
+   */
+  const updateDownloadsRunning = new Set<string>()
+  const pushSettingsForUpdateDownload = (progress: ModelDownloadProgress) => {
+    const { modelId, done } = progress
+    const started = !done && !updateDownloadsRunning.has(modelId)
+    if (done) updateDownloadsRunning.delete(modelId)
+    else updateDownloadsRunning.add(modelId)
+    if ((started || done) && modelManager.isModelUpdatePending(modelId)) {
+      sendIfWindowAlive(() =>
+        rpc.send.updateSettings(deps.appConfig.getSettings())
+      )
+    }
+  }
+
   const models = createModelOperations({
     store: modelManager,
-    pushProgress: (progress) =>
-      sendIfWindowAlive(() => rpc.send.updateModelDownloadProgress(progress)),
+    pushProgress: (progress) => {
+      sendIfWindowAlive(() => rpc.send.updateModelDownloadProgress(progress))
+      pushSettingsForUpdateDownload(progress)
+    },
     pushAvailability: (data) =>
       sendIfWindowAlive(() => rpc.send.updateModelAvailability(data)),
     onAvailabilityChanged: healAfterAvailabilityChange,
+    isUpdatePending: (modelId) => modelManager.isModelUpdatePending(modelId),
     log: (event, data) => log('model-operations', event, data),
   })
 

@@ -29,3 +29,7 @@ Reintroducing a ternary-quantized formatter model would mean revisiting this dec
 - A source-build fallback stays in `pre-build.ts` for `llama-completion` only, and only for platforms with no published upstream asset (Linux, planned). Neither supported platform reaches it.
 - Every downloaded binary is pinned to an exact release tag and verified by sha256. Prebuilt binaries arrive adhoc-signed and are re-signed locally.
 - Binaries are fetched for both macOS and Windows in the same change, per the project's platform parity rule in `AGENTS.md`.
+
+## Amendment: parakeet.cpp is built from source on macOS (2026-12)
+
+`docs/adr/0013-parakeet-runs-on-parakeet-cpp.md` adds one source build on a supported platform: the Parakeet Native Helper links parakeet.cpp with Codictate's mmap patch on macOS, and no upstream release asset carries that patch. ekko's `parakeet-cli` is unaffected and stays a pinned prebuilt Vendor Binary.

@@ -45,6 +45,8 @@ const buildCopy: Record<string, string> = {
   "docs/licenses/onnxruntime": "licenses/onnxruntime",
   "docs/licenses/huggingface-tokenizers": "licenses/huggingface-tokenizers",
   "docs/licenses/parakeet-cpp": "licenses/parakeet-cpp",
+  "docs/licenses/parakeet-tdt-0.6b-v3": "licenses/parakeet-tdt-0.6b-v3",
+  "docs/licenses/fluid-speech-pro": "licenses/fluid-speech-pro",
   ...binaryBuildCopy(
     isWindowsHost ? "windows" : "macos",
     buildChannelFrom(buildChannel),

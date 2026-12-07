@@ -40,7 +40,8 @@
     "postbuild": "chmod +x build/dev-macos-arm64/react-tailwind-vite-dev.app/Contents/Resources/native-helpers/KeyListener build/dev-macos-arm64/react-tailwind-vite-dev.app/Contents/Resources/native-helpers/MicRecorder",
     "bench:stt": "bun run benchmarks/run-stt.ts",
     "bench:charts:check": "python3 benchmarks/stt/charts.py --self-check",
-    "benchmark": "bun run benchmarks/run-stt.ts"
+    "benchmark": "bun run benchmarks/run-stt.ts",
+    "postinstall": "bun scripts/resign-electrobun-cli.ts"
   },
   "dependencies": {
     "@fontsource/iceberg": "^5.2.8",

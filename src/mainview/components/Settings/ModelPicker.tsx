@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { motion } from "motion/react";
 import {
+  PARAKEET_ENGINE_ID,
+  RECOMMENDED_MULTILINGUAL_SPEECH_MODEL_ID,
   SPEECH_MODELS,
   type SpeechModel,
   formatModelSize,
@@ -8,10 +10,18 @@ import {
 } from "../../../shared/speech-models";
 import { MODEL_RATINGS } from "../../../shared/model-ratings";
 import { InstantTooltip } from "../Common/InstantTooltip";
-import { accuracyStatLabel, parseModelTags } from "./ModelBrowseModal";
+import {
+  RecommendedBadge,
+  accuracyStatLabel,
+  parseModelTags,
+} from "./ModelBrowseModal";
 
 const SHORT_DESC: Record<string, string> = {
-  "parakeet-tdt-0.6b-v3": "Fastest. 3-10x faster, 80 MB RAM.",
+  // The two Parakeet Speech Models (ADR-0013). Bare "Parakeet" in the UI means NVIDIA's
+  // original alone, so Fluid Speech Pro says whose fine-tune it is.
+  "parakeet-tdt-0.6b-v3": "NVIDIA's original. Fastest, 25 European languages.",
+  "fluid-speech-pro-q4_k":
+    "FluidVoice's Parakeet fine-tune. Most accurate, 25 European languages.",
   "small.en-q5_1": "Best lightweight English. 475 MB RAM.",
   "medium.en-q5_0": "Best English accuracy. 1.1 GB RAM.",
   "small-q5_1": "Lightweight multilingual. 475 MB RAM.",
@@ -73,6 +83,7 @@ export function ModelPicker({
   value,
   models,
   modelAvailability,
+  updatesPending = [],
   downloadProgress,
   onSelect,
   onDownload,
@@ -82,6 +93,12 @@ export function ModelPicker({
   value: string;
   models?: SpeechModel[];
   modelAvailability: Record<string, boolean>;
+  /**
+   * Speech Models whose update is pending (`AppSettings.speechModelUpdatesPending`): not
+   * installed and not selectable, but their old install is on disk, so the row offers Update
+   * and Remove. Update is the download, which selects nothing.
+   */
+  updatesPending?: readonly string[];
   downloadProgress: Record<string, number>;
   onSelect: (modelId: string) => void;
   onDownload: (modelId: string) => void;
@@ -89,7 +106,6 @@ export function ModelPicker({
   onDelete: (modelId: string) => void;
 }) {
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
-  const parakeetLangsTooltip = parakeetSupportedLanguagesTooltipText();
 
   return (
     <div className="flex flex-col gap-2">
@@ -99,7 +115,11 @@ export function ModelPicker({
           modelAvailability[model.id] ?? model.bundled ?? false;
         const progress = downloadProgress[model.id];
         const isDownloading = progress !== undefined;
-        const isDeletable = isAvailable && !model.bundled;
+        const isUpdatePending =
+          !isAvailable && updatesPending.includes(model.id);
+        // An update pending is removable too, while its download runs included: Remove stops
+        // the download and deletes the old install.
+        const isDeletable = (isAvailable || isUpdatePending) && !model.bundled;
         const isPendingDelete = confirmDelete === model.id;
         const stats = MODEL_RATINGS[model.id];
         // SHORT_DESC covers the curated models, large-v3-q5_0, the hviske and Edda Quantizations and ekko. Anything else
@@ -108,7 +128,10 @@ export function ModelPicker({
         // are written in different registers (catalog descriptions carry an engine prefix),
         // so the fallback reads as slightly out of place by design, not by accident.
         const desc = SHORT_DESC[model.id] ?? model.description;
-        const quantTag = parseModelTags(model)[0];
+        // None for Parakeet: each platform ships one Quantization of it, and Parakeet V3's id
+        // carries none, so the tag would read "full" for a q4_k GGUF on macOS.
+        const quantTag =
+          model.engine === PARAKEET_ENGINE_ID ? null : parseModelTags(model)[0];
         const isStream =
           model.modeSupport === "both" || model.modeSupport === "stream";
         const isMultilang =
@@ -148,6 +171,11 @@ export function ModelPicker({
                         {quantTag}
                       </span>
                     )}
+                    {model.id === RECOMMENDED_MULTILINGUAL_SPEECH_MODEL_ID && (
+                      <RecommendedBadge>
+                        Recommended for multilingual
+                      </RecommendedBadge>
+                    )}
                     {isSelected && isAvailable && (
                       <span className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-accent-blue/15 text-accent-blue/80 border border-accent-blue/20">
                         <svg
@@ -169,6 +197,11 @@ export function ModelPicker({
                   <p className="mt-1 text-[14px] text-overlay/48 leading-snug">
                     {desc}
                   </p>
+                  {isUpdatePending && (
+                    <p className="mt-1 text-[13px] text-overlay/40 leading-snug">
+                      Installed for an older version. Update to use it.
+                    </p>
+                  )}
                 </div>
 
                 {stats && (
@@ -203,9 +236,11 @@ export function ModelPicker({
                         <path d="M2 12h20" />
                       </svg>
                       Multi-language
-                      {model.engine === "whisperkit" && (
+                      {model.engine === PARAKEET_ENGINE_ID && (
                         <InstantTooltip
-                          text={parakeetLangsTooltip}
+                          text={parakeetSupportedLanguagesTooltipText(
+                            model.label,
+                          )}
                           side="bottom"
                           tooltipClassName="pointer-events-auto w-[min(100vw-2rem,26rem)] max-h-[min(55vh,22rem)] overflow-y-auto whitespace-pre-line"
                         >
@@ -293,8 +328,13 @@ export function ModelPicker({
                         onDownload(model.id);
                       }}
                       className="shrink-0 px-2.5 py-1 rounded-lg text-[12px] font-medium border border-overlay/12 hover:border-overlay/22 bg-surface-1 hover:bg-surface-3 text-overlay/48 hover:text-overlay/68 transition-colors duration-200 cursor-pointer"
+                      aria-label={
+                        isUpdatePending
+                          ? `Update ${model.label} model`
+                          : `Download ${model.label} model`
+                      }
                     >
-                      Download
+                      {isUpdatePending ? "Update" : "Download"}
                     </button>
                   )}
 

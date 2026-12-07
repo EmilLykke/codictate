@@ -72,16 +72,11 @@ function resolveModelPath(modelId: string): string | null {
   if (!speech) return null;
 
   if (speech.engine === PARAKEET_ENGINE_ID) {
-    // `isModelAvailable`, not `existsSync`: the directory existing is not the same as the
-    // weights being loadable. A half-populated directory used to pass this check and then
-    // spend the whole Benchmark Run re-downloading, once per utterance.
-    //
-    // `reconcileInstalls` first, because the predicate is pure and the benchmark has no boot
-    // sequence to have called it: without this, an install still under the old Parakeet
-    // folder name reads as missing here.
-    modelManager.reconcileInstalls();
+    // `isModelAvailable`, not `existsSync`: on Windows the ONNX directory existing is not the
+    // same as the weights being loadable, and on macOS it answers for the GGUF the helper
+    // loads (ADR-0013), never a Core ML install left from before it.
     if (!modelManager.isModelAvailable(modelId)) return null;
-    return modelManager.getParakeetInstallDir(modelId);
+    return modelManager.getParakeetModelPath(modelId);
   }
 
   // Check standard model manager path first
@@ -434,7 +429,7 @@ function transcriptionRequestFor(
       speechModelId: modelId,
       audioPath,
       timeoutMs,
-      modelDir: modelPath,
+      modelPath,
     };
   }
 
@@ -553,7 +548,7 @@ export function adapterFor(
   if (speech.engine === PARAKEET_ENGINE_ID) {
     const session = new ParakeetBenchmarkSession({
       speechModelId: modelId,
-      modelDir: modelPath,
+      modelPath,
       resolveHelperBinary: () => requireRuntimeBinary("parakeet"),
     });
     return {

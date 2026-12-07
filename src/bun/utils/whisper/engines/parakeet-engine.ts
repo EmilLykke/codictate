@@ -42,9 +42,9 @@ import {
 export function parakeetTranscribeArgv(
   helperBinary: string,
   audioPath: string,
-  modelDir: string
+  modelPath: string
 ): string[] {
-  return [helperBinary, 'transcribe', audioPath, modelDir]
+  return [helperBinary, 'transcribe', audioPath, modelPath]
 }
 
 export const transcribeWithParakeet: SpeechEngineAdapter<
@@ -83,7 +83,7 @@ export const transcribeWithParakeet: SpeechEngineAdapter<
 async function transcribeOnce(
   request: ParakeetTranscriptionRequest
 ): Promise<ParakeetSessionRun> {
-  const checked = checkParakeetRuntime(request.speechModelId, request.modelDir)
+  const checked = checkParakeetRuntime(request.speechModelId, request.modelPath)
   if ('status' in checked) return checked
   const { helper } = checked
 
@@ -93,12 +93,12 @@ async function transcribeOnce(
 
   log('parakeet', 'spawning CodictateParakeetHelper transcribe', {
     helper,
-    modelDir: request.modelDir,
+    modelPath: request.modelPath,
     lowPriority: request.lowPriority === true,
   })
 
   const proc = Bun.spawn(
-    parakeetTranscribeArgv(helper, request.audioPath, request.modelDir),
+    parakeetTranscribeArgv(helper, request.audioPath, request.modelPath),
     {
       stdout: 'pipe',
       stderr: 'pipe',

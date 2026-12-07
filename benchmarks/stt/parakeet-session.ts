@@ -33,7 +33,7 @@ export type SpawnParakeetSession = (
 
 export interface ParakeetBenchmarkSessionOptions {
   speechModelId: string;
-  modelDir: string;
+  modelPath: string;
   resolveHelperBinary: () => string;
   spawn?: SpawnParakeetSession;
   cleanupGraceMs?: number;
@@ -97,13 +97,14 @@ const defaultSpawn: SpawnParakeetSession = (argv, options) =>
  * One persistent Native Helper for a Parakeet Benchmark Combination.
  *
  * Requests remain sequential. A deadline, process exit or malformed response invalidates
- * the process before returning the typed failure. The runner calls `start()` outside every
+ * the process before returning the typed failure. An `error` line for the request fails only
+ * that Sample: the helper is still loaded, so the session is kept. The runner calls `start()` outside every
  * response window, so the next Sample starts a clean process without charging model loading
  * to its response time.
  */
 export class ParakeetBenchmarkSession {
   private readonly speechModelId: string;
-  private readonly modelDir: string;
+  private readonly modelPath: string;
   private readonly resolveHelperBinary: () => string;
   private readonly spawn: SpawnParakeetSession;
   private readonly cleanupGraceMs: number;
@@ -114,7 +115,7 @@ export class ParakeetBenchmarkSession {
 
   constructor(options: ParakeetBenchmarkSessionOptions) {
     this.speechModelId = options.speechModelId;
-    this.modelDir = options.modelDir;
+    this.modelPath = options.modelPath;
     this.resolveHelperBinary = options.resolveHelperBinary;
     this.spawn = options.spawn ?? defaultSpawn;
     this.cleanupGraceMs =
@@ -228,6 +229,18 @@ export class ParakeetBenchmarkSession {
       }
 
       const response = parseParakeetSessionResponse(waited.line);
+      if (response?.kind === "error" && response.id === requestId) {
+        // The helper could not answer this Sample but is still loaded and reading stdin,
+        // so the session stays up for the next one.
+        return failedTranscription(
+          "parakeet_no_final_line",
+          request.speechModelId,
+          processDiagnostic(
+            state,
+            `Parakeet session request ${requestId} failed: ${response.message}`,
+          ),
+        );
+      }
       if (
         response === null ||
         response.kind !== "final" ||
@@ -287,7 +300,7 @@ export class ParakeetBenchmarkSession {
     let process: ParakeetSessionProcess;
     try {
       process = this.spawn(
-        [helper, PARAKEET_TRANSCRIBE_SESSION_COMMAND, this.modelDir],
+        [helper, PARAKEET_TRANSCRIBE_SESSION_COMMAND, this.modelPath],
         {
           stdin: "pipe",
           stdout: "pipe",
