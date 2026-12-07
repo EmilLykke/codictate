@@ -6,10 +6,12 @@
 // runs, which is why the lists are hardcoded here instead of discovered by
 // scanning `vendors/` at build time.
 //
-// Every Vendor Binary here is a prebuilt archive verified by sha256; nothing is
-// built from source. See docs/adr/0001-vendor-binary-sourcing.md for why, and
-// docs/adr/0002-asr-harness-abstraction.md for the two ASR Harnesses, crispasr and
-// parakeet-cli.
+// Every Vendor Binary here is a prebuilt archive verified by sha256, with one
+// exception: on macOS, parakeet.cpp is built from source at a pinned commit with
+// Codictate's patch, because the Parakeet helper links it as static libraries and
+// no release publishes those. See docs/adr/0001-vendor-binary-sourcing.md for why,
+// and docs/adr/0002-asr-harness-abstraction.md for the two ASR Harnesses, crispasr
+// and parakeet-cli.
 
 /**
  * Upstream llama.cpp. Publishes `llama-completion` for both target platforms, and
@@ -137,26 +139,82 @@ export const CRISPASR_WINDOWS_DLLS = [
   "ggml-vulkan.dll",
 ];
 
-// -- parakeet-cli --------------------------------------------------------------
+// -- parakeet.cpp ----------------------------------------------------------------
 
 /**
- * parakeet.cpp, whose `parakeet-cli` is the ASR Harness of the ekko Speech Engine and of
- * nothing else (#76). MIT.
+ * parakeet.cpp (MIT). On macOS it is the Parakeet Speech Engine, linked into
+ * CodictateParakeetHelper as static libraries through its C API, and its `parakeet-cli` is
+ * the ASR Harness of the ekko Speech Engine (#76). Both come from one source build of this
+ * pin with our patch applied (`scripts/pre-build.ts`). Windows downloads the prebuilt
+ * `parakeet-cli` and runs Parakeet in its Rust helper instead.
  */
 export const PARAKEET_CPP_VERSION = "v0.6.1";
+/** The commit the tag pointed at when it was pinned: a moved tag fails the build. */
+export const PARAKEET_CPP_COMMIT = "5c9b0fbbd8e611d88e47d7e1ebae9bca9b447e8f";
+export const PARAKEET_CPP_REPO = "https://github.com/mudler/parakeet.cpp.git";
 export const PARAKEET_CPP_RELEASE_BASE =
   `https://github.com/mudler/parakeet.cpp/releases/download/${PARAKEET_CPP_VERSION}`;
 
 /**
- * The Metal build. The binary links only system frameworks (`otool -L`: Accelerate,
- * Foundation, Metal, MetalKit, libc++, libSystem), so it ships alone and post-build signs it
- * with hardened runtime and no entitlements file.
+ * Patches applied to the pinned source, in order, idempotently. The same files as
+ * codictate-app's `third-party/parakeet.cpp/`, so the Mac and iOS builds run the same code.
+ *
+ * `0001-mmap-weights-zero-copy-metal.patch` maps the GGUF instead of reading it into the
+ * heap, and on Metal wraps the mapping as the weight buffer with no copy: a 0.6B Parakeet
+ * load peaks at about 230 MB instead of about 1.3 GB, with identical transcripts.
  */
-export const PARAKEET_CLI_MACOS_ARCHIVE: VendorArchive = {
-  asset: `parakeet-${PARAKEET_CPP_VERSION}-bin-macos-metal-arm64.tar.gz`,
-  sha256: "bc97b5e6253e928d1127f48f08242324317495ef8708e31db1e09b9537d1bb74",
-  stripPrefix: `parakeet-${PARAKEET_CPP_VERSION}-bin-macos-metal-arm64`,
-};
+export const PARAKEET_CPP_PATCHES = [
+  "third-party/parakeet.cpp/0001-mmap-weights-zero-copy-metal.patch",
+];
+
+/**
+ * The macOS cmake configuration, mirroring the upstream release's macOS Metal build
+ * (`.github/workflows/release.yml`: Release, `GGML_NATIVE=OFF`, static, Metal with the
+ * embedded library) minus what Codictate never runs (server, tests, ced.cpp sound
+ * tagging, voice-detect.cpp speaker identification).
+ *
+ * `GGML_NATIVE=OFF` is required, not a tuning choice: native would compile for the build
+ * Mac's CPU and crash on an older one. The deployment target is the helper's
+ * (`native/CodictateParakeetHelper/Package.swift`), so the libraries link without
+ * "built for newer macOS" warnings and `parakeet-cli` runs on the same Macs.
+ *
+ * The embedded Metal library is shader source compiled at runtime: the first load of a
+ * binary with a new executable name takes about 7 s, then macOS caches it.
+ */
+export const PARAKEET_CPP_MACOS_CMAKE_ARGS = [
+  "-DCMAKE_BUILD_TYPE=Release",
+  "-DCMAKE_OSX_ARCHITECTURES=arm64",
+  "-DCMAKE_OSX_DEPLOYMENT_TARGET=14.0",
+  "-DBUILD_SHARED_LIBS=OFF",
+  `-DPARAKEET_VERSION=${PARAKEET_CPP_VERSION.replace(/^v/, "")}`,
+  "-DPARAKEET_SHARED=OFF",
+  "-DPARAKEET_BUILD_CLI=ON",
+  "-DPARAKEET_BUILD_SERVER=OFF",
+  "-DPARAKEET_BUILD_TESTS=OFF",
+  "-DPARAKEET_WITH_CED=OFF",
+  "-DPARAKEET_WITH_VOICEDETECT=OFF",
+  "-DPARAKEET_GGML_METAL=ON",
+  "-DGGML_METAL_EMBED_LIBRARY=ON",
+  "-DGGML_NATIVE=OFF",
+  "-DGGML_OPENMP=OFF",
+  "-DGGML_BACKEND_DL=OFF",
+  "-DGGML_BUILD_TESTS=OFF",
+  "-DGGML_BUILD_EXAMPLES=OFF",
+];
+
+/**
+ * The static libraries the Parakeet helper links, in
+ * `native/CodictateParakeetHelper/Vendor/lib/`. `Sources/CParakeet/module.modulemap` names
+ * the same list; a library missing here fails pre-build instead of the link.
+ */
+export const PARAKEET_CPP_STATIC_LIBS = [
+  "libparakeet.a",
+  "libggml.a",
+  "libggml-base.a",
+  "libggml-cpu.a",
+  "libggml-blas.a",
+  "libggml-metal.a",
+];
 
 /**
  * The CPU build, not Vulkan: proven on the Windows CI runner, 34 MB smaller, and no
@@ -173,8 +231,9 @@ export const PARAKEET_CLI_WINDOWS_ARCHIVE: VendorArchive = {
 };
 
 /**
- * The archive's MIT licence, vendored beside the binary. The app bundles the committed copy
- * of it, `docs/licenses/parakeet-cpp/LICENSE`.
+ * parakeet.cpp's MIT licence, vendored beside `parakeet-cli` (from the Windows archive, or
+ * the macOS source checkout). The app bundles the committed copy of it,
+ * `docs/licenses/parakeet-cpp/LICENSE`, beside ggml's, `LICENSE-ggml`.
  */
 export const PARAKEET_CPP_LICENSE_FILE = "LICENSE";
 

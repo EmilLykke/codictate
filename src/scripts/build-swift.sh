@@ -34,19 +34,25 @@ chmod +x "$OBSERVER_VENDOR_BIN"
 # Keep the vendored Parakeet helper fresh during normal dev/start flows.
 # `electrobun` copies from `vendors/parakeet/CodictateParakeetHelperDev`, so relying
 # only on `scripts/pre-build.ts` leaves a stale helper in the app bundle.
-# Vendored under the dev name, and renamed per channel when bundled, because the Neural
-# Engine keeps one compiled encoder per process name (MACOS_PARAKEET_HELPER_NAMES in
-# src/shared/binary-manifest.ts). macOS only; Windows keeps one name.
+# Vendored under the dev name and renamed per channel when bundled
+# (MACOS_PARAKEET_HELPER_NAMES in src/shared/binary-manifest.ts). macOS only; Windows
+# keeps one name.
 PARAKEET_PKG="native/CodictateParakeetHelper"
 PARAKEET_VENDOR_DIR="vendors/parakeet"
 PARAKEET_VENDOR_BIN="$PARAKEET_VENDOR_DIR/CodictateParakeetHelperDev"
 
 mkdir -p "$PARAKEET_VENDOR_DIR"
-NEMO_LIB="$PARAKEET_PKG/Vendor/lib/libtext_processing_rs.a"
-if [[ ! -f "$NEMO_LIB" ]]; then
-  echo "NeMo ITN static library missing; running pre-build (Parakeet + text-processing-rs only)…"
-  bun scripts/pre-build.ts --parakeet-only
-fi
+# The helper links parakeet.cpp (built from the pinned, patched source) and NeMo ITN
+# (text-processing-rs) as static libraries that pre-build puts in Vendor/lib
+# (PARAKEET_CPP_STATIC_LIBS in scripts/vendor-manifest.ts). Any missing: build them.
+PARAKEET_LIB_DIR="$PARAKEET_PKG/Vendor/lib"
+for lib in libtext_processing_rs.a libparakeet.a libggml.a libggml-base.a libggml-cpu.a libggml-blas.a libggml-metal.a; do
+  if [[ ! -f "$PARAKEET_LIB_DIR/$lib" ]]; then
+    echo "$lib missing; running pre-build (parakeet.cpp + text-processing-rs + Parakeet helper)…"
+    bun scripts/pre-build.ts --parakeet-only
+    break
+  fi
+done
 swift build -c release --package-path "$PARAKEET_PKG"
 PARAKEET_BIN_DIR="$(swift build -c release --show-bin-path --package-path "$PARAKEET_PKG")"
 cp "$PARAKEET_BIN_DIR/CodictateParakeetHelper" "$PARAKEET_VENDOR_BIN"
