@@ -1,3 +1,6 @@
+# At the repo root because rustup reads this file from the directory cargo runs in,
+# and every script runs cargo from here with --manifest-path.
+#
 # Pinned because ort-sys 2.0.0-rc.13 (via parakeet-rs) breaks on newer Cargo's
 # build-dir layout (target/debug/build/<pkg>/<hash>/out): its copy-dylibs step
 # walks three levels up from OUT_DIR, lands in target/debug/build and fails to
