@@ -53,11 +53,22 @@ struct SessionReadyMessage {
     kind: &'static str,
 }
 
+/// Both fields optional, so a request with a readable `id` and a bad `audioPath` can still be
+/// answered with an `error` for that `id`.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct TranscribeSessionRequest {
+    id: Option<u64>,
+    audio_path: Option<String>,
+}
+
+/// A session `error`: the request with this id could not be transcribed. The session keeps
+/// reading stdin.
+#[derive(Serialize)]
+struct SessionErrorMessage {
+    kind: &'static str,
     id: u64,
-    audio_path: String,
+    message: String,
 }
 
 /// A session `final`: the one-shot `final` plus the request id it answers.
@@ -434,21 +445,43 @@ pub fn handle_transcribe_session(args: &[String]) -> ExitCode {
             if line.trim().is_empty() {
                 continue;
             }
-            let request: TranscribeSessionRequest = serde_json::from_str(&line)
-                .map_err(|err| format!("invalid transcribe-session request: {err}"))?;
-            if request.audio_path.is_empty() {
-                return Err("invalid transcribe-session request: audioPath is empty".to_string());
+            // A failed request is answered with an `error` for its id and the loop keeps
+            // reading, so one bad request never costs the loaded model. A line with no readable
+            // id cannot be answered, so it is logged and skipped.
+            let request = serde_json::from_str::<TranscribeSessionRequest>(&line).ok();
+            let Some(id) = request.as_ref().and_then(|request| request.id) else {
+                log_phase(format!(
+                    "transcribe session skipped a request with no readable id: {line}"
+                ));
+                continue;
+            };
+            let audio_path = request
+                .and_then(|request| request.audio_path)
+                .unwrap_or_default();
+            let response = if audio_path.is_empty() {
+                Err("request has no audioPath".to_string())
+            } else {
+                log_phase(format!("transcribe session request {id}..."));
+                transcribe_wav_timed(&mut model, &audio_path)
+            };
+            match response {
+                Ok(TimedTranscription { text, timing }) => {
+                    emit_json(&SessionFinalTranscriptMessage {
+                        kind: "final",
+                        id,
+                        text,
+                        timing,
+                    })
+                }
+                Err(message) => {
+                    log_phase(format!("transcribe session request {id} failed: {message}"));
+                    emit_json(&SessionErrorMessage {
+                        kind: "error",
+                        id,
+                        message,
+                    })
+                }
             }
-
-            log_phase(format!("transcribe session request {}...", request.id));
-            let TimedTranscription { text, timing } =
-                transcribe_wav_timed(&mut model, &request.audio_path)?;
-            emit_json(&SessionFinalTranscriptMessage {
-                kind: "final",
-                id: request.id,
-                text,
-                timing,
-            })
             .map_err(|err| format!("failed to write session response: {err}"))?;
         }
         Ok(())

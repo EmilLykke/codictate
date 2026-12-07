@@ -1,7 +1,6 @@
 @preconcurrency import AVFoundation
 import CoreAudio
 import Darwin
-import FluidAudio
 import Foundation
 
 // MARK: - Helpers
@@ -50,37 +49,26 @@ private func emitJSON(_ obj: [String: Any]) {
 private func usage() -> Never {
   let msg = """
     Usage:
-      CodictateParakeetHelper transcribe <wavPath> <parakeetModelDir>
-      CodictateParakeetHelper transcribe-session <parakeetModelDir>
-      CodictateParakeetHelper stream <vad|live> <parakeetModelDir> [deviceIndex]
+      CodictateParakeetHelper transcribe <wavPath> <model.gguf>
+      CodictateParakeetHelper transcribe-session <model.gguf>
+      CodictateParakeetHelper stream <vad|live> <model.gguf> [deviceIndex]
     """
   FileHandle.standardError.write(Data(msg.utf8))
   FileHandle.standardError.write(Data([0x0a]))
-  exit(2)
+  exitNow(2)
 }
 
-/// Loads the Core ML weights from exactly `parakeetDir`, never from the network.
-///
-/// `AsrModels.load(from:)` would read `parakeetDir`'s parent plus FluidAudio's own folder
-/// name for the repo, and fetch whatever it finds missing from Hugging Face `main`. Codictate
-/// downloads a pinned revision itself (`model-manager.ts`), so a missing file must fail here.
-/// The default `.int8` precision is the original `Encoder.mlmodelc`, the one Codictate ships.
-private func loadAsrModels(parakeetDir: URL) throws -> AsrModels {
-  let cfg = AsrModels.defaultConfiguration()
-  return try AsrModels.loadLocal(from: parakeetDir, version: .v3, configuration: cfg)
+/// Ends the process without running static destructors. ggml's Metal device, torn down from
+/// one at exit, waits for its residency keep-alive thread, which sleeps in 500 ms steps:
+/// a plain `exit` adds up to half a second after the answer is already written.
+private func exitNow(_ code: Int32) -> Never {
+  fflush(__stdoutp)
+  fflush(__stderrp)
+  _exit(code)
 }
 
-/// One independent transcription. Since FluidAudio 0.13.7 the caller owns the TDT decoder
-/// state; a fresh one per call matches the old `transcribe(_:source:)`, which reset its
-/// per-source state after every call.
-private func transcribeOnce(_ asr: AsrManager, _ url: URL) async throws -> ASRResult {
-  var state = TdtDecoderState.make(decoderLayers: await asr.decoderLayerCount)
-  return try await asr.transcribe(url, decoderState: &state)
-}
-
-private func transcribeOnce(_ asr: AsrManager, _ samples: [Float]) async throws -> ASRResult {
-  var state = TdtDecoderState.make(decoderLayers: await asr.decoderLayerCount)
-  return try await asr.transcribe(samples, decoderState: &state)
+private func transcribeFile(_ engine: ParakeetEngine, _ path: String) throws -> ParakeetTranscript {
+  try engine.transcribe(samples: readAudioFile16kMono(URL(fileURLWithPath: path)))
 }
 
 private func joinTranscript(_ prefix: String, _ suffix: String) -> String {
@@ -106,7 +94,8 @@ private func resolveLiveUtteranceText(finalRaw: String, lastPartial: String) -> 
 }
 
 /// Spoken-form ASR → written-form (numbers, money, dates, etc.) via NeMo ITN
-/// ([FluidInference/text-processing-rs](https://github.com/FluidInference/text-processing-rs)).
+/// ([FluidInference/text-processing-rs](https://github.com/FluidInference/text-processing-rs),
+/// built by pre-build and linked through CNemoTextProcessing).
 /// Used for one-shot `transcribe` and stream **VAD** only — live stream stays raw for stable partials.
 private func applyInverseTextNormalization(_ raw: String) -> String {
   let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -415,7 +404,7 @@ private func installStreamSignalHandlersForCleanup() {
   signal(SIGPIPE, SIG_IGN)
 
   let cleanupAndExit: @convention(block) () -> Void = {
-    exit(0)
+    exitNow(0)
   }
 
   let sigint = DispatchSource.makeSignalSource(signal: SIGINT, queue: .global(qos: .userInitiated))
@@ -442,8 +431,9 @@ struct CodictateParakeetHelperMain {
     } catch {
       let line = "codictate-parakeet-helper: \(error)\n"
       FileHandle.standardError.write(Data(line.utf8))
-      exit(1)
+      exitNow(1)
     }
+    exitNow(0)
   }
 
   static func run() async throws {
@@ -465,19 +455,17 @@ struct CodictateParakeetHelperMain {
   static func transcribeCommand(_ args: [String]) async throws {
     guard args.count >= 2 else { usage() }
     let wavPath = args[0]
-    let modelDir = URL(fileURLWithPath: args[1], isDirectory: true)
+    let modelPath = args[1]
 
-    logPhase("loading models (first run may prepare model assets for this Mac — can take a few minutes)…")
-    let models = try loadAsrModels(parakeetDir: modelDir)
-    let asr = AsrManager(config: .default)
-    try await asr.loadModels(models)
+    logPhase("loading model…")
+    let engine = try ParakeetEngine(modelPath: modelPath)
 
     logPhase("transcribing…")
-    let result = try await transcribeOnce(asr, URL(fileURLWithPath: wavPath))
+    let result = try transcribeFile(engine, wavPath)
     let text = applyInverseTextNormalization(result.text)
     logPhase("done")
     var final: [String: Any] = ["kind": "final", "text": text]
-    if let timing = spokenWordTiming(transcript: text, tokenTimings: result.tokenTimings) {
+    if let timing = spokenWordTiming(transcript: text, words: result.words) {
       final["timing"] = timing
     }
     emitJSON(final)
@@ -489,19 +477,19 @@ struct CodictateParakeetHelperMain {
   /// (`parakeet-timings.ts`). `nil` when there is no transcript or no timings, so the field is
   /// omitted and the line reads exactly as it did before.
   private static func spokenWordTiming(
-    transcript: String, tokenTimings: [TokenTiming]?
+    transcript: String, words: [ParakeetTranscript.Word]
   ) -> [String: Any]? {
-    guard !transcript.isEmpty, let tokenTimings, !tokenTimings.isEmpty else { return nil }
+    guard !transcript.isEmpty, !words.isEmpty else { return nil }
     // Decimal, not Double: JSONSerialization writes a Double's 17 digits (0.23999999999999999).
     func ms(_ seconds: TimeInterval) -> Decimal {
       Decimal(Int64((seconds * 1000).rounded())) / 1000
     }
-    let items: [[String: Any]] = buildWordTimings(from: tokenTimings).compactMap { word in
-      guard word.startTime.isFinite, word.endTime.isFinite, word.startTime >= 0 else { return nil }
+    let items: [[String: Any]] = words.compactMap { word in
+      guard word.start.isFinite, word.end.isFinite, word.start >= 0 else { return nil }
       return [
-        "text": word.word,
-        "start": ms(word.startTime),
-        "end": ms(max(word.startTime, word.endTime)),
+        "text": word.text,
+        "start": ms(word.start),
+        "end": ms(max(word.start, word.end)),
       ]
     }
     guard !items.isEmpty else { return nil }
@@ -510,48 +498,58 @@ struct CodictateParakeetHelperMain {
 
   // MARK: - transcribe-session (one model load, sequential WAV requests over NDJSON)
 
+  /// Both fields optional, so a request with a readable `id` and a bad `audioPath` can still be
+  /// answered with an `error` for that `id`.
   private struct TranscribeSessionRequest: Decodable {
-    let id: Int
-    let audioPath: String
+    let id: Int?
+    let audioPath: String?
   }
 
   /// Loads the model once, writes `ready`, then answers each request line with a `final` that
   /// carries the same text and `timing` as `transcribe`. A Batch Dictation spawns it when its
   /// recording starts, so the load happens while the user speaks; the benchmark uses it to
   /// load once for many Samples. Exits when stdin closes.
+  ///
+  /// A request that fails (unreadable WAV, a transcription throw, an empty `audioPath`) is
+  /// answered with `{"kind":"error","id":…,"message":…}` and the loop keeps reading, so one bad
+  /// request never takes the loaded model down with it. A line with no readable `id` cannot be
+  /// answered; it is logged to stderr and skipped.
   static func transcribeSessionCommand(_ args: [String]) async throws {
     guard let modelPath = args.first else { usage() }
-    let modelDir = URL(fileURLWithPath: modelPath, isDirectory: true)
 
-    logPhase("transcribe session: loading models…")
-    let models = try loadAsrModels(parakeetDir: modelDir)
-    let asr = AsrManager(config: .default)
-    try await asr.loadModels(models)
+    logPhase("transcribe session: loading model…")
+    let engine = try ParakeetEngine(modelPath: modelPath)
+    engine.warmUp()
     emitJSON(["kind": "ready"])
 
     let decoder = JSONDecoder()
     while let line = readLine() {
       if line.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { continue }
-      let request = try decoder.decode(
-        TranscribeSessionRequest.self,
-        from: Data(line.utf8)
-      )
-      guard request.id >= 0, !request.audioPath.isEmpty else {
-        throw NSError(
-          domain: "CodictateParakeet",
-          code: 4,
-          userInfo: [NSLocalizedDescriptionKey: "invalid transcribe-session request"]
-        )
+      guard
+        let request = try? decoder.decode(TranscribeSessionRequest.self, from: Data(line.utf8)),
+        let id = request.id, id >= 0
+      else {
+        logPhase("transcribe session: skipped a request with no readable id: \(debugSnippet(line))")
+        continue
+      }
+      guard let audioPath = request.audioPath, !audioPath.isEmpty else {
+        emitJSON(["kind": "error", "id": id, "message": "request has no audioPath"])
+        continue
       }
 
-      logPhase("transcribe session: request \(request.id)…")
-      let result = try await transcribeOnce(asr, URL(fileURLWithPath: request.audioPath))
-      let text = applyInverseTextNormalization(result.text)
-      var final: [String: Any] = ["kind": "final", "id": request.id, "text": text]
-      if let timing = spokenWordTiming(transcript: text, tokenTimings: result.tokenTimings) {
-        final["timing"] = timing
+      logPhase("transcribe session: request \(id)…")
+      do {
+        let result = try transcribeFile(engine, audioPath)
+        let text = applyInverseTextNormalization(result.text)
+        var final: [String: Any] = ["kind": "final", "id": id, "text": text]
+        if let timing = spokenWordTiming(transcript: text, words: result.words) {
+          final["timing"] = timing
+        }
+        emitJSON(final)
+      } catch {
+        logPhase("transcribe session: request \(id) failed: \(error.localizedDescription)")
+        emitJSON(["kind": "error", "id": id, "message": error.localizedDescription])
       }
-      emitJSON(final)
     }
 
     logPhase("transcribe session: stdin closed")
@@ -570,7 +568,7 @@ struct CodictateParakeetHelperMain {
   static func streamCommand(_ args: [String]) async throws {
     guard args.count >= 2 else { usage() }
     let mode = args[0]
-    let modelDir = URL(fileURLWithPath: args[1], isDirectory: true)
+    let modelPath = args[1]
     let deviceRef = args.count >= 3 ? args[2] : nil
 
     if let sid = ProcessInfo.processInfo.environment["CODICTATE_STREAM_DEBUG_ID"]?
@@ -585,10 +583,10 @@ struct CodictateParakeetHelperMain {
     // Audio Ducking is not this helper's job: Codictate runs `MicRecorder duck` beside it.
     installStreamSignalHandlersForCleanup()
 
-    // Capture starts before the models load. A load that needs a Parakeet Preparation first
-    // takes seconds, and a mic opened only after that loses everything said in the meantime.
-    // The stream is unbounded, so every chunk waits there until the loop reads it: a
-    // Preparation costs latency, never speech.
+    // Capture starts before the model loads. A load takes up to a second, and about 7 s the
+    // first time a helper binary compiles its Metal shaders, and a mic opened only after that
+    // loses everything said in the meantime. The stream is unbounded, so every chunk waits
+    // there until the loop reads it: a slow load costs latency, never speech.
     let device = try resolveStreamInputDevice(deviceRef: deviceRef, mode: mode)
     let (audioStream, audioContinuation) = AsyncStream<[Float]>.makeStream()
     let capture = try StreamInputCapture(device: device) { samples in
@@ -598,22 +596,21 @@ struct CodictateParakeetHelperMain {
     defer { capture.stop() }
     logPhase("stream [\(mode)]: capturing")
 
-    logPhase("stream [\(mode)]: loading models…")
-    let models = try loadAsrModels(parakeetDir: modelDir)
-    let asr = AsrManager(config: .default)
-    try await asr.loadModels(models)
-    logPhase("stream [\(mode)]: models ready")
+    logPhase("stream [\(mode)]: loading model…")
+    let engine = try ParakeetEngine(modelPath: modelPath)
+    engine.warmUp()
+    logPhase("stream [\(mode)]: model ready")
 
     if mode == "vad" {
-      await runVadMode(asr: asr, audioStream: audioStream)
+      await runVadMode(engine: engine, audioStream: audioStream)
     } else {
-      try await runLiveMode(asr: asr, audioStream: audioStream)
+      try await runLiveMode(engine: engine, audioStream: audioStream)
     }
   }
 
   // MARK: VAD mode
 
-  static func runVadMode(asr: AsrManager, audioStream: AsyncStream<[Float]>) async {
+  static func runVadMode(engine: ParakeetEngine, audioStream: AsyncStream<[Float]>) async {
     // VAD parameters (16 kHz sample counts)
     let rmsThreshold: Float = 0.012   // energy gate
     let silenceCommit = 8_000         // 500 ms silence → commit utterance
@@ -638,7 +635,7 @@ struct CodictateParakeetHelperMain {
 
         // Hard cap — force a transcription and keep going
         if utterance.count >= maxUtterance {
-          await transcribeVadAndInject(asr: asr, samples: utterance)
+          await transcribeVadAndInject(engine: engine, samples: utterance)
           utterance = []
         }
       } else if inSpeech {
@@ -650,7 +647,7 @@ struct CodictateParakeetHelperMain {
           silenceAccum = 0
           logPhase("stream [vad]: speech end — transcribing \(utterance.count) samples")
           if utterance.count >= minUtterance {
-            await transcribeVadAndInject(asr: asr, samples: utterance)
+            await transcribeVadAndInject(engine: engine, samples: utterance)
           }
           utterance = []
         }
@@ -658,9 +655,9 @@ struct CodictateParakeetHelperMain {
     }
   }
 
-  private static func transcribeVadAndInject(asr: AsrManager, samples: [Float]) async {
+  private static func transcribeVadAndInject(engine: ParakeetEngine, samples: [Float]) async {
     do {
-      let result = try await transcribeOnce(asr, samples)
+      let result = try engine.transcribe(samples: samples)
       let text = applyInverseTextNormalization(result.text)
       guard !text.isEmpty else { return }
       logPhase("stream [vad]: pasting \(text.count) chars")
@@ -672,15 +669,15 @@ struct CodictateParakeetHelperMain {
 
   // MARK: Live mode
 
-  static func runLiveMode(asr: AsrManager, audioStream: AsyncStream<[Float]>) async throws {
+  static func runLiveMode(engine: ParakeetEngine, audioStream: AsyncStream<[Float]>) async throws {
     if liveStreamDebugEnabled() {
       logPhase(
         "stream [live][debug] CODICTATE_LIVE_DEBUG on — logging partials, commits, discards")
     }
 
-    // The 1s floor below dates from FluidAudio < 0.13.7, which rejected < 1s of audio
-    // (`invalidAudioData`); it now rejects < 300ms. The 1s floor and padding are kept as
-    // tuned, not re-tuned for the lower limit. Do not zero-pad partial snapshots — padding
+    // The 1s floor below dates from the old FluidAudio engine, which rejected < 1s of audio.
+    // The 1s floor and padding are kept as tuned, not re-tuned for parakeet.cpp, which
+    // takes any length. Do not zero-pad partial snapshots — padding
     // makes TDT hallucinate long junk, then finals are shorter and the UI deletes huge
     // spans. Partials only run on real ≥1s buffers; short tails are padded only once at
     // utterance end.
@@ -691,7 +688,7 @@ struct CodictateParakeetHelperMain {
     // First partial waits for 1s of real audio (see above).
     let minSamplesForInfer = 16_000
     // How much new 16kHz audio between re-transcribe passes (~300ms). Smaller =
-    // snappier UI but more ANE work; wall time is still dominated by TDT on long buffers.
+    // snappier UI but more GPU work; wall time is still dominated by TDT on long buffers.
     let minSamplesBetweenUpdates = 4_800
     let maxUtterance = 16_000 * 20
 
@@ -728,7 +725,7 @@ struct CodictateParakeetHelperMain {
           samplesSinceLastUpdate >= minSamplesBetweenUpdates
         if shouldEmitUpdate {
           samplesSinceLastUpdate = 0
-          let partialText = try await transcribeOnce(asr, utterance).text
+          let partialText = try engine.transcribe(samples: utterance).text
           guard !partialText.isEmpty, partialText != lastLiveText else { continue }
           lastLiveText = partialText
           let fullText = joinTranscript(committedText, partialText)
@@ -746,7 +743,7 @@ struct CodictateParakeetHelperMain {
             ? utterance
             : padToMinimumTranscribeLength(utterance)
           let lastPartialSnapshot = lastLiveText
-          let rawFinal = try await transcribeOnce(asr, finalInput).text
+          let rawFinal = try engine.transcribe(samples: finalInput).text
           let finalText = resolveLiveUtteranceText(
             finalRaw: rawFinal, lastPartial: lastPartialSnapshot)
           let fallback =
@@ -781,7 +778,7 @@ struct CodictateParakeetHelperMain {
               ? utterance
               : padToMinimumTranscribeLength(utterance)
             let lastPartialSnapshot = lastLiveText
-            let rawFinal = try await transcribeOnce(asr, finalInput).text
+            let rawFinal = try engine.transcribe(samples: finalInput).text
             let finalText = resolveLiveUtteranceText(
               finalRaw: rawFinal, lastPartial: lastPartialSnapshot)
             let fallback =
