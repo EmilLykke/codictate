@@ -39,7 +39,22 @@ struct LiveAgreement {
   /// last committed word, starting within 0.6 s of it, and of those at the one that repeats the
   /// most committed words before it. Time decides only when no such word repeats.
   func uncommitted(_ hypothesis: [LiveWord]) -> [LiveWord] {
-    guard let last = committed.last else { return hypothesis }
+    Array(hypothesis[contextEnd(hypothesis, through: committed[...])...])
+  }
+
+  /// How `hypothesis` writes the committed `word`: its last word of left context when `word`
+  /// is taken as the last committed word. Nil when the hypothesis has nothing in front of it.
+  func rendering(of word: LiveWord, in hypothesis: [LiveWord]) -> LiveWord? {
+    guard let index = committed.lastIndex(of: word) else { return nil }
+    let end = contextEnd(hypothesis, through: committed[...index])
+    return end > 0 ? hypothesis[end - 1] : nil
+  }
+
+  /// The number of words at the start of `hypothesis` that repeat `committed` (see
+  /// `uncommitted`).
+  private func contextEnd(_ hypothesis: [LiveWord], through committed: ArraySlice<LiveWord>) -> Int
+  {
+    guard let last = committed.last else { return 0 }
     let byTime = hypothesis.prefix { ($0.start + $0.end) / 2 < last.end }.count
     let tail = committed.suffix(8).map { Self.normalized($0.text) }
     let heard = hypothesis.map { Self.normalized($0.text) }
@@ -62,7 +77,7 @@ struct LiveAgreement {
         bestOverlap = overlap
       }
     }
-    return Array(hypothesis[best...])
+    return best
   }
 
   /// Commits the longest run of words at the start of `hypothesis`'s uncommitted words that the
@@ -90,6 +105,29 @@ struct LiveAgreement {
       pending = Array(current[n...])
     }
     return newly
+  }
+
+  /// At a pause: commits the uncommitted words of `hypothesis`, the last one included, where the
+  /// previous pass heard the same words; words it heard after the previous pass's are taken too.
+  /// From the first word the two passes disagree on, nothing is committed and those words wait as
+  /// pending. With no previous pass to compare, or one the pause pass skipped, it is `flush`.
+  /// Returns the newly committed words and whether that was every uncommitted word.
+  mutating func settle(_ hypothesis: [LiveWord]) -> (words: [LiveWord], all: Bool) {
+    let current = uncommitted(hypothesis)
+    var n = 0
+    while n < min(current.count, pending.count),
+      Self.normalized(current[n].text) == Self.normalized(pending[n].text)
+    {
+      n += 1
+    }
+    if pending.isEmpty || skipsPending(current) || n == min(current.count, pending.count) {
+      return (flush(hypothesis), true)
+    }
+    let newly = Array(current[..<n])
+    commit(newly)
+    pending = Array(current[n...])
+    holds = 0
+    return (newly, false)
   }
 
   /// Commits every uncommitted word of a last pass. Pending words the last pass skipped come
@@ -172,11 +210,20 @@ struct LiveTyping {
 /// talks.
 /// A segment's end, the 20 s window cap and the stop each run one last pass that commits
 /// everything after the committed words.
+///
+/// A pause (0.6 s of quiet) runs one pass that commits the words after the committed ones too,
+/// the last one included, where the pass before it heard the same words (`pausePass`), so the
+/// last word before a pause is typed without waiting for the next one. Its trailing punctuation
+/// is held back: the pass that commits the next words types it in front of them only if it still
+/// writes it after that word, and the segment's end or the stop types it. A pause is often
+/// mid-sentence, and a pass that hears quiet after a word tends to end the sentence there.
 struct LiveTranscriber {
   struct Settings {
     var rmsThreshold: Float = 0.010
     /// ~1.5 s of quiet ends a segment.
     var silenceCommit = 24_000
+    /// ~0.6 s of quiet types the words heard so far (`pausePass`).
+    var pauseFlush = 9_600
     /// A segment shorter than this (150 ms) is dropped.
     var minUtterance = 2_400
     /// No pass until a segment holds 1 s of audio.
@@ -208,6 +255,12 @@ struct LiveTranscriber {
   private var segmentSamples = 0
   private var silence = 0
   private var sinceLastPass = 0
+  /// A pause pass ran and no speech has come since: nothing new to hear until the user speaks.
+  private var pauseFlushed = false
+  /// A pause pass ran for this pause, whether or not it committed.
+  private var pausePassed = false
+  /// The trailing punctuation of the last word a pause pass committed, not typed yet.
+  private var held: (word: LiveWord, marks: String)?
 
   init(
     settings: Settings = Settings(),
@@ -227,6 +280,8 @@ struct LiveTranscriber {
     let rms = sqrt(chunk.reduce(0) { $0 + $1 * $1 } / Float(chunk.count))
     if rms >= settings.rmsThreshold {
       silence = 0
+      pauseFlushed = false
+      pausePassed = false
       if !inSpeech {
         inSpeech = true
         segment += 1
@@ -251,19 +306,30 @@ struct LiveTranscriber {
       inSpeech = false
       silence = 0
       var out = LiveCommit()
-      if segmentSamples >= settings.minUtterance {
+      if pauseFlushed {
+        // The pause pass already committed what was said; only its held punctuation is left.
+        out = typed([], heard: [], at: .end)
+      } else if segmentSamples >= settings.minUtterance {
         out = try lastPass(through: window.count, reason: "silence")
       } else {
         log("segment #\(segment) dropped: \(seconds(segmentSamples))s")
         agreement.dropPending()
+        out = typed([], heard: [], at: .end)
       }
+      pauseFlushed = false
+      pausePassed = false
       window = []
       windowStart = clock
       return out
     }
 
     var out = LiveCommit()
-    if passes, segmentSamples >= settings.minSamplesForPass,
+    if passes, !pausePassed, silence >= settings.pauseFlush,
+      segmentSamples >= settings.minUtterance
+    {
+      return try pausePass()
+    }
+    if passes, !pauseFlushed, segmentSamples >= settings.minSamplesForPass,
       sinceLastPass >= settings.samplesBetweenPasses
     {
       sinceLastPass = 0
@@ -281,10 +347,11 @@ struct LiveTranscriber {
 
   /// The stop: commits everything said in the open segment.
   mutating func finish() throws -> LiveCommit {
-    guard inSpeech, segmentSamples >= settings.minUtterance, !window.isEmpty else {
-      return LiveCommit()
-    }
+    guard inSpeech else { return LiveCommit() }
     inSpeech = false
+    guard !pauseFlushed, segmentSamples >= settings.minUtterance, !window.isEmpty else {
+      return typed([], heard: [], at: .end)
+    }
     let out = try lastPass(through: window.count, reason: "stop")
     window = []
     return out
@@ -298,15 +365,51 @@ struct LiveTranscriber {
         + "committed=\(newly.map(\.text).joined(separator: " ")) "
         + "pending=\(agreement.pending.map(\.text).joined(separator: " "))")
     moveWindow()
-    return LiveCommit(words: newly, text: typing.text(for: newly))
+    return typed(newly, heard: words, at: .pass)
+  }
+
+  /// At a pause: commits the words heard after the committed ones without waiting for the word
+  /// after the last one (`LiveAgreement.settle`), and keeps the audio as the next pass's left
+  /// context. When it commits them all, regular passes stop until the user speaks again: they
+  /// would only re-hear the pause. When it disagrees with the pass before it, the rest waits for
+  /// the regular passes and the segment's end, as without a pause pass.
+  ///
+  /// A pass that hears only a hum (Mm-hmm, Mm-mm) commits nothing and leaves the pause to the
+  /// regular passes and the segment's end. Parakeet writes one for a breath or a click that opens
+  /// a segment, and the words said after it drop it.
+  private mutating func pausePass() throws -> LiveCommit {
+    pausePassed = true
+    let words = try finalWords(through: window.count, reason: "pause")
+    let heard = agreement.uncommitted(words)
+    if !heard.isEmpty, heard.allSatisfy({ Self.isHum($0.text) }) {
+      log("pause: only a hum, \(heard.map(\.text).joined(separator: " "))")
+      return LiveCommit()
+    }
+    let (newly, all) = agreement.settle(words)
+    log("commit[pause\(all ? "" : ", partly")] \(newly.map(\.text).joined(separator: " "))")
+    pauseFlushed = all
+    sinceLastPass = 0
+    moveWindow()
+    return typed(newly, heard: words, at: all ? .pause : .pass)
   }
 
   /// One last pass over `window[..<end]` that commits all its words after the committed ones,
-  /// then drops that audio from the window. When it hears nothing after the committed words and
-  /// no earlier pass left pending words to fall back on, it runs once more on only the audio
-  /// after the committed words: Parakeet can go blank for a whole window from one start, and hear
-  /// the words from another.
+  /// then drops that audio from the window.
   private mutating func lastPass(through end: Int, reason: String) throws -> LiveCommit {
+    let words = try finalWords(through: end, reason: reason)
+    let newly = agreement.flush(words)
+    log("commit[\(reason)] \(newly.map(\.text).joined(separator: " "))")
+    window.removeFirst(end)
+    windowStart += end
+    sinceLastPass = 0
+    return typed(newly, heard: words, at: reason == "maxWindow" ? .pass : .end)
+  }
+
+  /// The words of a pass over `window[..<end]` whose words are all committed. When it hears
+  /// nothing after the committed words and no earlier pass left pending words to fall back on, it
+  /// runs once more on only the audio after the committed words: Parakeet can go blank for a whole
+  /// window from one start, and hear the words from another.
+  private func finalWords(through end: Int, reason: String) throws -> [LiveWord] {
     var words = try timedWords(from: 0, to: end, pad: true)
     if agreement.uncommitted(words).isEmpty, agreement.pending.isEmpty,
       let last = agreement.committed.last
@@ -318,12 +421,58 @@ struct LiveTranscriber {
         log("retry[\(reason)] from \(seconds(windowStart + from))s: \(words.map(\.text).joined(separator: " "))")
       }
     }
-    let newly = agreement.flush(words)
-    log("commit[\(reason)] \(newly.map(\.text).joined(separator: " "))")
-    window.removeFirst(end)
-    windowStart += end
-    sinceLastPass = 0
-    return LiveCommit(words: newly, text: typing.text(for: newly))
+    return words
+  }
+
+  /// What a commit came from: a regular pass (or the window cap), a pause pass, or the segment's
+  /// end or the stop.
+  private enum CommitSource { case pass, pause, end }
+
+  /// The text to type for `newly`. Punctuation held from a pause goes first when words follow it
+  /// and `heard`, the pass that committed them, still writes it after the held word (its own
+  /// marks, which heard what came next), and is dropped when that pass writes none. With no new
+  /// words it waits, except at the segment's end or the stop, which type it. At a pause the last
+  /// word's own trailing marks are held in turn.
+  private mutating func typed(_ newly: [LiveWord], heard: [LiveWord], at kind: CommitSource)
+    -> LiveCommit
+  {
+    var text = ""
+    if let held, !newly.isEmpty || kind == .end {
+      var marks = held.marks
+      if !newly.isEmpty, let seen = agreement.rendering(of: held.word, in: heard) {
+        marks = Self.trailingMarks(seen.text)
+      }
+      log(
+        "held '\(held.marks)' after \(held.word.text): "
+          + (marks.isEmpty ? "dropped" : "typed '\(marks)'"))
+      self.held = nil
+      if !marks.isEmpty {
+        text += typing.text(for: [LiveWord(text: marks, start: held.word.end, end: held.word.end)])
+      }
+    }
+    var words = newly
+    if kind == .pause, let last = words.last {
+      let text = last.text.trimmingCharacters(in: .whitespacesAndNewlines)
+      let marks = Self.trailingMarks(text)
+      if !marks.isEmpty, marks.count < text.count {
+        held = (last, marks)
+        words[words.count - 1] = LiveWord(
+          text: String(text.dropLast(marks.count)), start: last.start, end: last.end)
+      }
+    }
+    text += typing.text(for: words)
+    return LiveCommit(words: newly, text: text)
+  }
+
+  /// Mm, Mm-hmm, Mm-mm, Hmm: letters m and h only.
+  private static func isHum(_ word: String) -> Bool {
+    let letters = word.lowercased().filter(\.isLetter)
+    return letters.contains("m") && letters.allSatisfy { $0 == "m" || $0 == "h" }
+  }
+
+  private static func trailingMarks(_ word: String) -> String {
+    let trimmed = word.trimmingCharacters(in: .whitespacesAndNewlines)
+    return String(trimmed.reversed().prefix { ".,?!;:".contains($0) }.reversed())
   }
 
   /// Starts the window at least `leftContext` before the end of the committed words, at the
