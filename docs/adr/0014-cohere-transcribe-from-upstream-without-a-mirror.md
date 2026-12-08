@@ -14,4 +14,4 @@ Cohere Labs released Transcribe 2 and Transcribe 2 Nano on 2026-12-04 (codictate
 - crispasr moves to v0.8.57 on desktop and iOS together, and Whisper, Edda and hviske run on that build too. v0.8.57 turned `-dl` into a standalone language-ID command that ignores the VAD and loads its own `ggml-tiny.bin`, so Whisper's automatic language detection now runs as two steps (VAD export, then `-dl --lid-model` on the speech only); see `engines/language-detection.ts` and AGENTS.md.
 - Cohere Transcribe always asks for the clean transcript (`--transcript-mode clean`), which drops fillers, false starts and repetitions. There is no setting for the verbatim one.
 - The model does not report the language it detected, so a Cohere Transcribe run in automatic mode has no Detected Language.
-- It is not benchmarked yet. The WER and speed comparison stays on codictate#118.
+- The curated Quantizations were benchmarked on 2026-12-08 (results `2026-12-08_15-00-50_2026-12-cohere-transcribe-2`): Transcribe 2 q4_k is the most accurate Codictate Speech Model on English and Spanish, at about six times Parakeet's time per second of audio and 1.5 GB of RAM.
