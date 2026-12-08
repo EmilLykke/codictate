@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { AppSettings } from "../../../../shared/types";
-import { BROWSABLE_SPEECH_MODELS } from "../../../../shared/speech-models";
+import { browsableSpeechModelsOn } from "../../../../shared/speech-models";
 import { modelsPageGroups } from "../../../../shared/models-page-groups";
 import { ModelPicker } from "../ModelPicker";
 import { ModelBrowseModal } from "../ModelBrowseModal";
@@ -41,13 +41,19 @@ export function SectionModels({
     [platform, modelAvailability, downloadProgress],
   );
 
+  // The browse modal's list on this platform: the extra Parakeet Quantizations are macOS only.
+  const browsableModels = useMemo(
+    () => browsableSpeechModelsOn(platform),
+    [platform],
+  );
+
   // What the browse row promises: the browsable models not already in a list above.
   const hiddenBrowsableCount = useMemo(() => {
     const shown = new Set(
       [...whisperModels, ...cohereModels, ...parakeetModels].map((m) => m.id),
     );
-    return BROWSABLE_SPEECH_MODELS.filter((m) => !shown.has(m.id)).length;
-  }, [whisperModels, cohereModels, parakeetModels]);
+    return browsableModels.filter((m) => !shown.has(m.id)).length;
+  }, [browsableModels, whisperModels, cohereModels, parakeetModels]);
 
   return (
     <div className="min-w-0">
@@ -144,7 +150,7 @@ export function SectionModels({
       <ModelBrowseModal
         isOpen={isBrowseOpen}
         onClose={() => setIsBrowseOpen(false)}
-        models={BROWSABLE_SPEECH_MODELS}
+        models={browsableModels}
         modelAvailability={modelAvailability}
         downloadProgress={downloadProgress}
         onDownload={onModelDownload}

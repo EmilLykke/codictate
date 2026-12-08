@@ -74,9 +74,13 @@ const TRANSLATE_DEFAULT_PLACEHOLDER = "__translate_pick__";
 
 function modelOptionLabel(model: SpeechModel): string {
   const quantization = quantizationTag(model);
+  // None for the curated Parakeet Speech Models (Parakeet V3's id carries no Quantization);
+  // the browse-only ones name theirs, as their label does before it is stripped below.
   const precision =
     model.engine === PARAKEET_ENGINE_ID
-      ? null
+      ? model.curated
+        ? null
+        : (quantization?.toUpperCase() ?? null)
       : (quantization?.toUpperCase() ?? "Full precision");
   const soleLanguageId = model.id.includes(".en")
     ? "en"

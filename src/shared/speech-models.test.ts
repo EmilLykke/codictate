@@ -11,6 +11,7 @@ import {
   RECOMMENDED_MULTILINGUAL_SPEECH_MODEL_ID,
   SPEECH_MODELS,
   STREAM_CAPABLE_SPEECH_MODEL_IDS,
+  browsableSpeechModelsOn,
   coerceTranscriptionLanguageIdForModel,
   compareBrowseOrder,
   crispasrBackendForSpeechModel,
@@ -36,11 +37,11 @@ describe('the Parakeet Speech Models', () => {
   const parakeet = getSpeechModel('parakeet-tdt-0.6b-v3')!
   const fluid = getSpeechModel('fluid-speech-pro-q4_k')!
 
-  it('are the only two on the Parakeet Speech Engine', () => {
+  it('are the only two curated on the Parakeet Speech Engine', () => {
     expect(
-      SPEECH_MODELS.filter((m) => m.engine === PARAKEET_ENGINE_ID).map(
-        (m) => m.id
-      )
+      SPEECH_MODELS.filter(
+        (m) => m.engine === PARAKEET_ENGINE_ID && m.curated
+      ).map((m) => m.id)
     ).toEqual(['parakeet-tdt-0.6b-v3', 'fluid-speech-pro-q4_k'])
     expect(PARAKEET_ENGINE_ID).toBe('parakeet')
   })
@@ -78,10 +79,11 @@ describe('the Parakeet Speech Models', () => {
       expect(model.translationSupport).toBe(false)
       expect(model.supportedTranscriptionLanguageIds).toHaveLength(25)
     }
-    expect(STREAM_CAPABLE_SPEECH_MODEL_IDS).toEqual([
-      'parakeet-tdt-0.6b-v3',
-      'fluid-speech-pro-q4_k',
-    ])
+    expect(STREAM_CAPABLE_SPEECH_MODEL_IDS).toEqual(
+      SPEECH_MODELS.filter((m) => m.engine === PARAKEET_ENGINE_ID).map(
+        (m) => m.id
+      )
+    )
   })
 
   it('offer Fluid Speech Pro on macOS only, and Parakeet V3 everywhere', () => {
@@ -102,8 +104,92 @@ describe('the Parakeet Speech Models', () => {
 })
 
 /**
+ * The browse-only Parakeet Quantizations (macOS): the rest of parakeet.cpp's Parakeet V3 GGUFs
+ * and FluidVoice's Fluid Speech Pro GGUFs, downloaded from upstream at a pinned commit with a
+ * sha256, no Mirror (ADR-0014's reasoning). Each installs under its Model ID.
+ */
+describe('the browse-only Parakeet Quantizations', () => {
+  const extra = SPEECH_MODELS.filter(
+    (m) => m.engine === PARAKEET_ENGINE_ID && !m.curated
+  )
+
+  it('are every other Quantization of the two models', () => {
+    expect(extra.map((m) => m.id)).toEqual([
+      'parakeet-tdt-0.6b-v3-f16',
+      'parakeet-tdt-0.6b-v3-q8_0',
+      'parakeet-tdt-0.6b-v3-q6_k',
+      'parakeet-tdt-0.6b-v3-q5_k',
+      'fluid-speech-pro-f32',
+      'fluid-speech-pro-q8_0',
+    ])
+  })
+
+  it('are macOS only, browse-only, and can do what the curated ones can', () => {
+    const browsable = BROWSABLE_SPEECH_MODELS.map((m) => m.id)
+    for (const model of extra) {
+      expect(model.platforms).toEqual(['macos'])
+      expect(browsable).toContain(model.id)
+      expect(model.modeSupport).toBe('both')
+      expect(model.translationSupport).toBe(false)
+      expect(model.supportedTranscriptionLanguageIds).toHaveLength(25)
+      expect(model.artifactName).toBe(`${model.id}.gguf`)
+      expect(model.sha256).toMatch(/^[0-9a-f]{64}$/)
+      expect(model.description).not.toContain('\u2014')
+    }
+    const windows = browsableSpeechModelsOn('windows').map((m) => m.id)
+    const macos = browsableSpeechModelsOn('macos').map((m) => m.id)
+    for (const model of extra) {
+      expect(windows).not.toContain(model.id)
+      expect(macos).toContain(model.id)
+    }
+    expect(windows).toContain('large-v3')
+    // The curated pair stays out of the modal: it has its own Settings section.
+    expect(browsable).not.toContain('parakeet-tdt-0.6b-v3')
+    expect(browsable).not.toContain('fluid-speech-pro-q4_k')
+  })
+
+  it('label Fluid Speech Pro by its own name and credit FluidVoice', () => {
+    for (const model of extra) {
+      if (model.id.startsWith('fluid-speech-pro')) {
+        expect(model.label.startsWith('Fluid Speech Pro ')).toBe(true)
+        expect(model.description).toContain("FluidVoice's Parakeet fine-tune")
+      } else {
+        expect(model.label.startsWith('Parakeet V3 ')).toBe(true)
+        expect(model.description).toContain('NVIDIA')
+      }
+    }
+    const labels = SPEECH_MODELS.filter(
+      (m) => m.engine === PARAKEET_ENGINE_ID
+    ).map((m) => m.label)
+    expect(new Set(labels).size).toBe(labels.length)
+  })
+
+  it("download Parakeet V3's from parakeet.cpp's repo under its own file name", () => {
+    const q8 = getSpeechModel('parakeet-tdt-0.6b-v3-q8_0')!
+    expect(singleFileModelDownloadUrl(q8)).toBe(
+      'https://huggingface.co/mudler/parakeet-cpp-gguf/resolve/07a08a3a405d20c5434b9a1442f6e6cf571f57ad/tdt-0.6b-v3-q8_0.gguf'
+    )
+    expect(q8.artifactName).toBe('parakeet-tdt-0.6b-v3-q8_0.gguf')
+    expect(q8.sha256).toBe(
+      '4d69a4a6683f4f2d952bad794c1357ca6eb628027695b4699c5a9ad4cd07d757'
+    )
+  })
+
+  it("download Fluid Speech Pro's from FluidVoice's repo", () => {
+    const q8 = getSpeechModel('fluid-speech-pro-q8_0')!
+    expect(singleFileModelDownloadUrl(q8)).toBe(
+      'https://huggingface.co/FluidVoice-Labs/fluid-speech-pro-gguf/resolve/fee970d9ac83f6d236632d39b67cbec12f5a9020/fluid-speech-pro-q8_0.gguf'
+    )
+    expect(q8.sha256).toBe(
+      '1b9c613fe3b058895885105e696c203a1a0b47c37eace80d18b51e20dcdc5ffd'
+    )
+  })
+})
+
+/**
  * The browse modal lists best first: Whisper by family (large-v3 down to tiny), a size's
- * multilingual entries before its `.en` ones, full precision before q8 before q5; then Cohere
+ * multilingual entries before its `.en` ones, full precision before q8 before q5; then the
+ * non-curated Parakeet Quantizations, Fluid Speech Pro before Parakeet V3; then Cohere
  * Transcribe's non-curated Quantizations, Transcribe 2 before Nano; then the Danish-only models
  * by accuracy: Edda, ekko, hviske.
  */
@@ -139,6 +225,12 @@ describe('BROWSABLE_SPEECH_MODELS', () => {
       'tiny.en',
       'tiny.en-q8_0',
       'tiny.en-q5_1',
+      'fluid-speech-pro-f32',
+      'fluid-speech-pro-q8_0',
+      'parakeet-tdt-0.6b-v3-f16',
+      'parakeet-tdt-0.6b-v3-q8_0',
+      'parakeet-tdt-0.6b-v3-q6_k',
+      'parakeet-tdt-0.6b-v3-q5_k',
       'cohere-transcribe-2-f16',
       'cohere-transcribe-2-q8_0',
       'cohere-transcribe-2-q6_k',

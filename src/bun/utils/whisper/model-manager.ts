@@ -222,7 +222,11 @@ export class ModelManager {
     )
   }
 
-  /** Parakeet V3 on Windows is the ONNX directory parakeet-rs reads, not the Mirror's GGUF. */
+  /**
+   * Parakeet V3 on Windows is the ONNX directory parakeet-rs reads, not the Mirror's GGUF. The
+   * other Parakeet Speech Models are macOS only, so on Windows nothing reaches here for them
+   * past the `speechModelOfferedOn` checks.
+   */
   private parakeetUsesOnnx(model: SpeechModel): boolean {
     return model.engine === PARAKEET_ENGINE_ID && this.platform === 'windows'
   }
@@ -722,6 +726,10 @@ export class ModelManager {
   deleteModel(modelId: string): boolean {
     const model = this.modelInfo(modelId)
     if (!model || model.bundled) return false
+    // A Speech Model this platform does not offer has nothing installed here. Without this, a
+    // macOS-only Parakeet Quantization named on Windows would resolve to Parakeet V3's ONNX
+    // directory below and delete it.
+    if (!speechModelOfferedOn(model, this.platform)) return false
     if (this.parakeetUsesOnnx(model)) {
       const dir = this.getParakeetModelPath(modelId)
       if (!existsSync(dir)) return false

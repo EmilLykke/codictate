@@ -149,8 +149,9 @@ export function ModelPicker({
         // are written in different registers (catalog descriptions carry an engine prefix),
         // so the fallback reads as slightly out of place by design, not by accident.
         const desc = SHORT_DESC[model.id] ?? model.description;
-        // None for Parakeet: each platform ships one Quantization of it, and Parakeet V3's id
-        // carries none, so the tag would read "full" for a q4_k GGUF on macOS.
+        // None for Parakeet: Parakeet V3's curated id carries no Quantization, so the tag would
+        // read "full" for a q4_k GGUF on macOS, and the browse-only Quantizations name theirs
+        // in the label ("Parakeet V3 Q8").
         const quantTag =
           model.engine === PARAKEET_ENGINE_ID ? null : parseModelTags(model)[0];
         const isStream =

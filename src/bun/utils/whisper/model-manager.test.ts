@@ -419,7 +419,60 @@ describe('Parakeet on macOS: one GGUF per Speech Model', () => {
   })
 })
 
+describe('the browse-only Parakeet Quantizations on macOS', () => {
+  const PARAKEET_Q8 = 'parakeet-tdt-0.6b-v3-q8_0'
+  const parakeetQ8Url = singleFileModelDownloadUrl(getSpeechModel(PARAKEET_Q8)!)
+
+  test("download from parakeet.cpp's repo and install under the Model ID", async () => {
+    const { manager, requested } = parakeetStore({ [parakeetQ8Url]: GGUF_BODY })
+    const events = await download(manager, PARAKEET_Q8)
+    expect(last(events)).toEqual({ fraction: 1, done: true })
+    expect(requested).toEqual([
+      'https://huggingface.co/mudler/parakeet-cpp-gguf/resolve/07a08a3a405d20c5434b9a1442f6e6cf571f57ad/tdt-0.6b-v3-q8_0.gguf',
+    ])
+    expect(manager.isModelAvailable(PARAKEET_Q8)).toBe(true)
+    expect(manager.getParakeetModelPath(PARAKEET_Q8)).toBe(
+      join(modelsDir, 'parakeet-tdt-0.6b-v3-q8_0.gguf')
+    )
+    expect(existsSync(join(modelsDir, 'tdt-0.6b-v3-q8_0.gguf'))).toBe(false)
+    // Its own file: Parakeet V3 q4_k is still not installed.
+    expect(manager.isModelAvailable(PARAKEET)).toBe(false)
+  })
+
+  test('are never an update pending, and installing one leaves a Core ML install alone', async () => {
+    const { manager } = parakeetStore({ [parakeetQ8Url]: GGUF_BODY })
+    const coreMl = putCoreMlInstall()
+    expect(manager.isModelUpdatePending(PARAKEET_Q8)).toBe(false)
+    await download(manager, PARAKEET_Q8)
+    expect(existsSync(coreMl)).toBe(true)
+    expect(manager.isModelUpdatePending(PARAKEET)).toBe(true)
+    expect(manager.modelsAwaitingUpdate()).toEqual([PARAKEET])
+  })
+
+  test('delete removes only their own GGUF', async () => {
+    const { manager } = parakeetStore({ [parakeetQ8Url]: GGUF_BODY })
+    writeFileSync(join(modelsDir, parakeet.artifactName), GGUF_BODY)
+    await download(manager, PARAKEET_Q8)
+    expect(manager.deleteModel(PARAKEET_Q8)).toBe(true)
+    expect(manager.isModelAvailable(PARAKEET_Q8)).toBe(false)
+    expect(manager.isModelAvailable(PARAKEET)).toBe(true)
+  })
+})
+
 describe('Parakeet on Windows', () => {
+  test('a macOS-only Quantization is not offered, and deleting it keeps the ONNX install', () => {
+    const { manager } = parakeetStore({}, 'windows')
+    const onnxDir = manager.getParakeetModelPath(PARAKEET)
+    mkdirSync(onnxDir, { recursive: true })
+    writeFileSync(join(onnxDir, 'vocab.txt'), 'v')
+    for (const id of ['parakeet-tdt-0.6b-v3-q8_0', 'fluid-speech-pro-f32']) {
+      expect(manager.isModelOffered(id)).toBe(false)
+      expect(manager.isModelAvailable(id)).toBe(false)
+      expect(manager.deleteModel(id)).toBe(false)
+    }
+    expect(existsSync(join(onnxDir, 'vocab.txt'))).toBe(true)
+  })
+
   test('Parakeet V3 is the ONNX directory, and Fluid Speech Pro is not offered', async () => {
     const { manager, requested } = parakeetStore({}, 'windows')
     expect(manager.getParakeetModelPath(PARAKEET)).toBe(

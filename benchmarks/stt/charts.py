@@ -400,6 +400,9 @@ MODEL_SIZES_MB = {
     "large-v3": 2900, "large-v3-q5_0": 1100,
     "large-v3-turbo": 1500, "large-v3-turbo-q5_0": 574, "large-v3-turbo-q8_0": 834,
     "parakeet-tdt-0.6b-v3": 644, "fluid-speech-pro-q4_k": 644,
+    "parakeet-tdt-0.6b-v3-f16": 1374, "parakeet-tdt-0.6b-v3-q8_0": 897,
+    "parakeet-tdt-0.6b-v3-q6_k": 775, "parakeet-tdt-0.6b-v3-q5_k": 707,
+    "fluid-speech-pro-f32": 2392, "fluid-speech-pro-q8_0": 897,
 }
 
 
@@ -440,7 +443,12 @@ PRE_HARNESS_ARCHIVE_LABEL = "whisper-cli"
 
 # Speech Models that never ran under any Harness, so they stay in the default bucket
 # when a pre-harness file is migrated. Mirrors harnessBucketForModel's Parakeet case.
-HARNESS_FREE_MODEL_IDS = ("parakeet-tdt-0.6b-v3", "fluid-speech-pro-q4_k")
+HARNESS_FREE_MODEL_IDS = (
+    "parakeet-tdt-0.6b-v3", "fluid-speech-pro-q4_k",
+    "parakeet-tdt-0.6b-v3-f16", "parakeet-tdt-0.6b-v3-q8_0",
+    "parakeet-tdt-0.6b-v3-q6_k", "parakeet-tdt-0.6b-v3-q5_k",
+    "fluid-speech-pro-f32", "fluid-speech-pro-q8_0",
+)
 
 
 def _flatten_dataset(datasets: dict) -> dict:

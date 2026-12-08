@@ -25,14 +25,20 @@ in source).
 
 The optional Speech Model Parakeet V3 is NVIDIA's Parakeet TDT 0.6B v3, by
 NVIDIA Corporation, under CC BY 4.0. On macOS it is downloaded as a q4_k GGUF
-conversion from Codictate's Mirror. Its NOTICE and license are distributed in
-licenses/parakeet-tdt-0.6b-v3 (docs/licenses/parakeet-tdt-0.6b-v3 in source).
+conversion from Codictate's Mirror. Its other Quantizations on macOS (f16, q8_0,
+q6_k, q5_k) are mudler's parakeet.cpp GGUF conversions of NVIDIA's weights,
+downloaded unchanged from https://huggingface.co/mudler/parakeet-cpp-gguf at
+revision 07a08a3a405d20c5434b9a1442f6e6cf571f57ad. Its NOTICE and license are
+distributed in licenses/parakeet-tdt-0.6b-v3 (docs/licenses/parakeet-tdt-0.6b-v3
+in source).
 
 The optional Speech Model Fluid Speech Pro (macOS) is under CC BY 4.0.
 Fluid Speech Pro by FluidVoice. Built on NVIDIA Parakeet TDT 0.6B v3 and
 Moondream Parakeet Ultra. It is downloaded as a q4_k GGUF from Codictate's
-Mirror. Its NOTICE and license are distributed in licenses/fluid-speech-pro
-(docs/licenses/fluid-speech-pro in source).
+Mirror, and its q8_0 and f32 GGUFs unchanged from FluidVoice's
+https://huggingface.co/FluidVoice-Labs/fluid-speech-pro-gguf at revision
+fee970d9ac83f6d236632d39b67cbec12f5a9020. Its NOTICE and license are distributed
+in licenses/fluid-speech-pro (docs/licenses/fluid-speech-pro in source).
 
 The optional Speech Models Cohere Transcribe 2 and Cohere Transcribe 2 Nano are
 by Cohere Labs (CohereLabs/cohere-transcribe-2.0 and

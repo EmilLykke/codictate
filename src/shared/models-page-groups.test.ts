@@ -23,6 +23,8 @@ const BROWSE_ONLY: { id: string; group: keyof ModelsPageGroups }[] = [
   { id: 'hviske-v5-tiny-q5_0', group: 'whisper' },
   { id: 'ekko-v1-tiny-q5_0', group: 'whisper' },
   { id: 'cohere-transcribe-2-q8_0', group: 'cohere' },
+  { id: 'parakeet-tdt-0.6b-v3-q8_0', group: 'parakeet' },
+  { id: 'fluid-speech-pro-f32', group: 'parakeet' },
 ]
 
 describe('modelsPageGroups', () => {
@@ -43,6 +45,10 @@ describe('modelsPageGroups', () => {
     expect(groups.cohere).toEqual([
       'cohere-transcribe-2-nano-q8_0',
       'cohere-transcribe-2-q4_k',
+    ])
+    expect(groups.parakeet).toEqual([
+      'parakeet-tdt-0.6b-v3',
+      'fluid-speech-pro-q4_k',
     ])
   })
 
@@ -86,7 +92,11 @@ describe('modelsPageGroups', () => {
 
   it('never lists a Speech Model this platform does not offer, downloading or not', () => {
     const groups = ids(
-      modelsPageGroups('windows', {}, { 'fluid-speech-pro-q4_k': 0.5 })
+      modelsPageGroups(
+        'windows',
+        { 'parakeet-tdt-0.6b-v3-f16': true },
+        { 'fluid-speech-pro-q4_k': 0.5, 'parakeet-tdt-0.6b-v3-q8_0': 0.5 }
+      )
     )
     expect(groups.parakeet).toEqual(['parakeet-tdt-0.6b-v3'])
   })

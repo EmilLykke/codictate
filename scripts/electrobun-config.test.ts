@@ -126,6 +126,39 @@ describe("the app bundle carries the Parakeet Speech Models' licences", () => {
 });
 
 /**
+ * The browse-only Parakeet Quantizations come from upstream with no Mirror (ADR-0014's
+ * reasoning): NOTICE and each licence folder's NOTICE name the repo and the pinned commit.
+ */
+describe("NOTICE credits the upstream Parakeet GGUFs", () => {
+  const cases = [
+    {
+      folder: "parakeet-tdt-0.6b-v3",
+      repo: "https://huggingface.co/mudler/parakeet-cpp-gguf",
+      revision: "07a08a3a405d20c5434b9a1442f6e6cf571f57ad",
+    },
+    {
+      folder: "fluid-speech-pro",
+      repo: "https://huggingface.co/FluidVoice-Labs/fluid-speech-pro-gguf",
+      revision: "fee970d9ac83f6d236632d39b67cbec12f5a9020",
+    },
+  ];
+
+  for (const { folder, repo, revision } of cases) {
+    test(`${folder}: the repo and commit its extra Quantizations download from`, async () => {
+      const notice = await Bun.file(join(import.meta.dir, "..", "NOTICE")).text();
+      const own = await Bun.file(
+        join(import.meta.dir, "..", "docs", "licenses", folder, "NOTICE"),
+      ).text();
+      for (const text of [notice, own]) {
+        const paragraph = text.replace(/\s+/g, " ");
+        expect(paragraph).toContain(repo);
+        expect(paragraph).toContain(revision);
+      }
+    });
+  }
+});
+
+/**
  * Cohere Transcribe's weights are Apache-2.0 and downloaded from upstream with no Mirror
  * (ADR-0014): no licence folder is bundled, and NOTICE carries the attribution.
  */

@@ -475,7 +475,7 @@ Curated defaults (the full list, Whisper, Parakeet, hviske, Edda and ekko, is in
 | `parakeet-tdt-0.6b-v3` | Parakeet   | 644 MB  | Parakeet V3: parakeet.cpp q4_k GGUF on macOS, ONNX on Windows |
 | `fluid-speech-pro-q4_k` | Parakeet  | 644 MB  | Fluid Speech Pro (FluidVoice fine-tune), macOS only |
 
-Extended models span tiny through large-v3 in full/q5/q8 quantizations, with multilingual and English-only (.en) variants. Full catalog defined in `src/shared/speech-models.ts`. Missing models are auto-downloaded when benchmarking.
+Extended models span tiny through large-v3 in full/q5/q8 quantizations, with multilingual and English-only (.en) variants, and on macOS the other Parakeet Quantizations (`parakeet-tdt-0.6b-v3-f16`, `-q8_0`, `-q6_k`, `-q5_k`, `fluid-speech-pro-f32`, `fluid-speech-pro-q8_0`), which run through the Parakeet helper like the curated two. Full catalog defined in `src/shared/speech-models.ts`. Missing models are auto-downloaded when benchmarking.
 
 ## Keeping the UI in sync
 

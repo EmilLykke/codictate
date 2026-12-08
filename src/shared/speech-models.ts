@@ -1,7 +1,7 @@
 /**
  * Speech model catalog: whisper.cpp GGML files (stock Whisper and the Danish Edda), the
- * Parakeet Speech Models (Parakeet V3 and Fluid Speech Pro: GGUF for parakeet.cpp on macOS,
- * Parakeet V3 as ONNX on Windows), Cohere Transcribe (crispasr cohere_v2 backend), hviske
+ * Parakeet Speech Models (Quantizations of Parakeet V3 and Fluid Speech Pro: GGUF for
+ * parakeet.cpp on macOS, Parakeet V3 as ONNX on Windows), Cohere Transcribe (crispasr cohere_v2 backend), hviske
  * (Danish, crispasr cohere backend) and ekko.
  */
 
@@ -122,6 +122,31 @@ export const FLUID_SPEECH_PRO_MIRROR_REPO_ID =
 export const FLUID_SPEECH_PRO_MIRROR_REVISION =
   'c59a820aaa793c7ef5d65b2d80f64d941c6f6f51'
 
+/**
+ * parakeet.cpp's own GGUF repo, where mudler publishes NVIDIA's Parakeet TDT 0.6B v3 converted
+ * for parakeet.cpp in every Quantization (the Parakeet V3 Mirror is a byte copy of its q4_k).
+ * The browse-only Parakeet V3 Quantizations download from it directly, with no Mirror, on
+ * ADR-0014's terms: not gated, no conversion, and the commit and each file's sha256 pin the
+ * bytes. Its files are named `tdt-0.6b-v3-<quant>.gguf`, so each entry sets
+ * `huggingFaceFileName` and installs under its Model ID.
+ */
+export const PARAKEET_CPP_GGUF_REPO_ID = 'mudler/parakeet-cpp-gguf'
+
+/** The commit the Parakeet V3 Quantizations download from; each entry's `sha256` is its LFS hash there. */
+export const PARAKEET_CPP_GGUF_REVISION =
+  '07a08a3a405d20c5434b9a1442f6e6cf571f57ad'
+
+/**
+ * FluidVoice's own GGUF repo for Fluid Speech Pro (CC BY 4.0). The browse-only q8_0 and f32
+ * download from it directly, with no Mirror, on ADR-0014's terms.
+ */
+export const FLUID_SPEECH_PRO_UPSTREAM_REPO_ID =
+  'FluidVoice-Labs/fluid-speech-pro-gguf'
+
+/** The commit Fluid Speech Pro's q8_0 and f32 download from; each entry's `sha256` is its LFS hash there. */
+export const FLUID_SPEECH_PRO_UPSTREAM_REVISION =
+  'fee970d9ac83f6d236632d39b67cbec12f5a9020'
+
 /** hviske is Danish-only, so a run pins `--language da` rather than auto-detecting. */
 export const HVISKE_TRANSCRIPTION_LANGUAGE_ID = 'da'
 
@@ -216,7 +241,8 @@ export interface SpeechModel {
   engine: SpeechEngineId
   modeSupport: SpeechModelModeSupport
   /**
-   * The file under the models root: a ggml or GGUF file name. Parakeet V3 on Windows is the
+   * The file under the models root: a ggml or GGUF file name, and its name in the download
+   * repo unless `huggingFaceFileName` says otherwise. Parakeet V3 on Windows is the
    * exception: it installs the ONNX directory model-manager.ts names instead.
    */
   artifactName: string
@@ -231,9 +257,15 @@ export interface SpeechModel {
   /**
    * Hugging Face repo for downloadable models. Unset for the stock whisper.cpp weights,
    * which come from `ggerganov/whisper.cpp`; set on a single-file Speech Model it names the
-   * Mirror the file downloads from instead.
+   * Mirror, or the upstream repo (ADR-0014), the file downloads from instead.
    */
   huggingFaceRepoId?: string
+  /**
+   * The file's name in `huggingFaceRepoId`, where it differs from `artifactName`: the file is
+   * downloaded under this name and installed under `artifactName`. The Parakeet V3
+   * Quantizations from parakeet.cpp's repo, which names them `tdt-0.6b-v3-<quant>.gguf`.
+   */
+  huggingFaceFileName?: string
   /**
    * Hugging Face commit the download is fetched from, rather than `main`, for every Mirror
    * file. The commit id names the whole file tree, so nothing pushed to the repo later can
@@ -245,7 +277,7 @@ export interface SpeechModel {
    * the pinned bytes is refused rather than installed. Set on every single-file Speech
    * Model: Edda, which Codictate produced itself; hviske, read from the Mirror's LFS
    * metadata at `HVISKE_MIRROR_REVISION`; the Parakeet GGUFs and ekko, read from their
-   * Mirrors' LFS metadata; and the stock Whisper weights, read from the LFS metadata of
+   * Mirrors' or upstream repos' LFS metadata; and the stock Whisper weights, read from the LFS metadata of
    * `WHISPER_CPP_MODELS_REVISION`. On Windows Parakeet V3's ONNX files are checked against
    * their own table in model-manager.ts instead.
    */
@@ -277,7 +309,8 @@ export const SPEECH_MODELS: SpeechModel[] = [
   //
   // ── Parakeet ────────────────────────────────────────────────────────
   //
-  // Two Speech Models on the Parakeet Speech Engine (ADR-0013). On macOS both are q4_k GGUFs
+  // The two curated Speech Models on the Parakeet Speech Engine (ADR-0013); more Quantizations
+  // of both follow, browse-only. On macOS both curated ones are q4_k GGUFs
   // that parakeet.cpp loads in `CodictateParakeetHelper`; on Windows Parakeet V3 is still the
   // ONNX weights parakeet-rs reads (model-manager.ts), and Fluid Speech Pro is not offered.
   //
@@ -318,6 +351,125 @@ export const SPEECH_MODELS: SpeechModel[] = [
     huggingFaceRepoId: FLUID_SPEECH_PRO_MIRROR_REPO_ID,
     huggingFaceRevision: FLUID_SPEECH_PRO_MIRROR_REVISION,
     sha256: 'b903c2e271de38a7275561ec782bf653a846eb6f4b06c5f6aa437958c50d2fae',
+    supportedTranscriptionLanguageIds: PARAKEET_V3_TRANSCRIPTION_LANGUAGE_IDS,
+    platforms: ['macos'],
+  },
+
+  // ── Parakeet, browse-only Quantizations (macOS) ─────────────────────
+  //
+  // The other Quantizations of the same two models, for parakeet.cpp on macOS only (Windows
+  // runs Parakeet V3 as ONNX and has no GGUF path). Not curated: they live in the browse
+  // modal, and the Settings "Parakeet Speech Models" section lists them once installed or
+  // downloading. Downloaded from upstream at a pinned commit with a sha256 per file, no Mirror
+  // (ADR-0014's reasoning): Parakeet V3's from parakeet.cpp's repo, renamed to the Model ID on
+  // install, Fluid Speech Pro's from FluidVoice's. Never an update pending: no Core ML install
+  // ever stood for them.
+  //
+  // `downloadSizeMB` is the file in MiB. `peakRamMB` is an estimate until a Benchmark Run
+  // measures them: q4_k's measured 231 MB scaled by file size. Not benchmarked for accuracy.
+  {
+    id: 'parakeet-tdt-0.6b-v3-f16',
+    engine: 'parakeet',
+    modeSupport: 'both',
+    artifactName: 'parakeet-tdt-0.6b-v3-f16.gguf',
+    downloadSizeMB: 1374,
+    peakRamMB: 493,
+    label: 'Parakeet V3 F16',
+    description:
+      'NVIDIA model · 25 European languages, full precision, largest',
+    translationSupport: false,
+    huggingFaceRepoId: PARAKEET_CPP_GGUF_REPO_ID,
+    huggingFaceRevision: PARAKEET_CPP_GGUF_REVISION,
+    huggingFaceFileName: 'tdt-0.6b-v3-f16.gguf',
+    sha256: '8ba47343e1e919895aca90e099150a01ed203ee0942d8ed31e27295efc5abb22',
+    supportedTranscriptionLanguageIds: PARAKEET_V3_TRANSCRIPTION_LANGUAGE_IDS,
+    platforms: ['macos'],
+  },
+  {
+    id: 'parakeet-tdt-0.6b-v3-q8_0',
+    engine: 'parakeet',
+    modeSupport: 'both',
+    artifactName: 'parakeet-tdt-0.6b-v3-q8_0.gguf',
+    downloadSizeMB: 897,
+    peakRamMB: 322,
+    label: 'Parakeet V3 Q8',
+    description:
+      'NVIDIA model · 25 European languages, Q8_0 quantized, near full precision',
+    translationSupport: false,
+    huggingFaceRepoId: PARAKEET_CPP_GGUF_REPO_ID,
+    huggingFaceRevision: PARAKEET_CPP_GGUF_REVISION,
+    huggingFaceFileName: 'tdt-0.6b-v3-q8_0.gguf',
+    sha256: '4d69a4a6683f4f2d952bad794c1357ca6eb628027695b4699c5a9ad4cd07d757',
+    supportedTranscriptionLanguageIds: PARAKEET_V3_TRANSCRIPTION_LANGUAGE_IDS,
+    platforms: ['macos'],
+  },
+  {
+    id: 'parakeet-tdt-0.6b-v3-q6_k',
+    engine: 'parakeet',
+    modeSupport: 'both',
+    artifactName: 'parakeet-tdt-0.6b-v3-q6_k.gguf',
+    downloadSizeMB: 775,
+    peakRamMB: 278,
+    label: 'Parakeet V3 Q6',
+    description:
+      'NVIDIA model · 25 European languages, Q6_K quantized, smaller than Q8',
+    translationSupport: false,
+    huggingFaceRepoId: PARAKEET_CPP_GGUF_REPO_ID,
+    huggingFaceRevision: PARAKEET_CPP_GGUF_REVISION,
+    huggingFaceFileName: 'tdt-0.6b-v3-q6_k.gguf',
+    sha256: '5fe7e4631e645463c1f33a597391814bbb9d518b703191e936fb7ccfd2d717aa',
+    supportedTranscriptionLanguageIds: PARAKEET_V3_TRANSCRIPTION_LANGUAGE_IDS,
+    platforms: ['macos'],
+  },
+  {
+    id: 'parakeet-tdt-0.6b-v3-q5_k',
+    engine: 'parakeet',
+    modeSupport: 'both',
+    artifactName: 'parakeet-tdt-0.6b-v3-q5_k.gguf',
+    downloadSizeMB: 707,
+    peakRamMB: 254,
+    label: 'Parakeet V3 Q5',
+    description:
+      'NVIDIA model · 25 European languages, Q5_K quantized, one step above Q4',
+    translationSupport: false,
+    huggingFaceRepoId: PARAKEET_CPP_GGUF_REPO_ID,
+    huggingFaceRevision: PARAKEET_CPP_GGUF_REVISION,
+    huggingFaceFileName: 'tdt-0.6b-v3-q5_k.gguf',
+    sha256: '5ebd1d55609b5ad9dac1c457eeb87a9904f199d6fbbb738453182d010646c2e4',
+    supportedTranscriptionLanguageIds: PARAKEET_V3_TRANSCRIPTION_LANGUAGE_IDS,
+    platforms: ['macos'],
+  },
+  {
+    id: 'fluid-speech-pro-f32',
+    engine: 'parakeet',
+    modeSupport: 'both',
+    artifactName: 'fluid-speech-pro-f32.gguf',
+    downloadSizeMB: 2392,
+    peakRamMB: 858,
+    label: 'Fluid Speech Pro F32',
+    description:
+      "FluidVoice's Parakeet fine-tune · 25 European languages, full 32-bit precision, largest",
+    translationSupport: false,
+    huggingFaceRepoId: FLUID_SPEECH_PRO_UPSTREAM_REPO_ID,
+    huggingFaceRevision: FLUID_SPEECH_PRO_UPSTREAM_REVISION,
+    sha256: 'ae4602d018c358c67a8e00839c7928357e72a548ac85282d3ed23e2945fcc450',
+    supportedTranscriptionLanguageIds: PARAKEET_V3_TRANSCRIPTION_LANGUAGE_IDS,
+    platforms: ['macos'],
+  },
+  {
+    id: 'fluid-speech-pro-q8_0',
+    engine: 'parakeet',
+    modeSupport: 'both',
+    artifactName: 'fluid-speech-pro-q8_0.gguf',
+    downloadSizeMB: 897,
+    peakRamMB: 322,
+    label: 'Fluid Speech Pro Q8',
+    description:
+      "FluidVoice's Parakeet fine-tune · 25 European languages, Q8_0 quantized, near full precision",
+    translationSupport: false,
+    huggingFaceRepoId: FLUID_SPEECH_PRO_UPSTREAM_REPO_ID,
+    huggingFaceRevision: FLUID_SPEECH_PRO_UPSTREAM_REVISION,
+    sha256: '1b9c613fe3b058895885105e696c203a1a0b47c37eace80d18b51e20dcdc5ffd',
     supportedTranscriptionLanguageIds: PARAKEET_V3_TRANSCRIPTION_LANGUAGE_IDS,
     platforms: ['macos'],
   },
@@ -1350,7 +1502,7 @@ export function speechModelOfferedOn(
   return model.platforms === undefined || model.platforms.includes(platform)
 }
 
-/** True for the Parakeet Speech Models: Parakeet V3 and Fluid Speech Pro. */
+/** True for the Parakeet Speech Models: any Quantization of Parakeet V3 or Fluid Speech Pro. */
 export function isParakeetSpeechModelId(id: string): boolean {
   return getSpeechModel(id)?.engine === PARAKEET_ENGINE_ID
 }
@@ -1474,15 +1626,17 @@ export function whisperModelDownloadUrl(artifactName: string): string {
 /**
  * Direct file URL for a single-file Speech Model (whisper.cpp GGML, a GGUF).
  *
- * A model naming a Mirror (`huggingFaceRepoId`: hviske, Edda, ekko, the Parakeet GGUFs on
- * macOS), or Cohere Transcribe's upstream repo, downloads from it, at its
- * `huggingFaceRevision` where it has one; the stock Whisper weights come from
- * `ggerganov/whisper.cpp` at `WHISPER_CPP_MODELS_REVISION`.
+ * A model naming a Mirror (`huggingFaceRepoId`: hviske, Edda, ekko, the curated Parakeet GGUFs
+ * on macOS), or an upstream repo (Cohere Transcribe, the browse-only Parakeet Quantizations),
+ * downloads from it, at its `huggingFaceRevision` where it has one, and under its
+ * `huggingFaceFileName` where the repo names the file differently; the stock Whisper weights
+ * come from `ggerganov/whisper.cpp` at `WHISPER_CPP_MODELS_REVISION`.
  */
 export function singleFileModelDownloadUrl(model: SpeechModel): string {
   if (model.huggingFaceRepoId) {
     const revision = model.huggingFaceRevision ?? 'main'
-    return `https://huggingface.co/${model.huggingFaceRepoId}/resolve/${revision}/${model.artifactName}`
+    const fileName = model.huggingFaceFileName ?? model.artifactName
+    return `https://huggingface.co/${model.huggingFaceRepoId}/resolve/${revision}/${fileName}`
   }
   return whisperModelDownloadUrl(model.artifactName)
 }
@@ -1595,10 +1749,11 @@ export const CURATED_SPEECH_MODELS = SPEECH_MODELS.filter((m) => m.curated)
 
 /**
  * Model families in the order the browse modal lists them, best first: the Whisper sizes,
- * then Cohere Transcribe (larger first; not benchmarked yet, so after Whisper rather than
- * ranked against it), then the Danish-only models by accuracy (Edda, ekko, hviske). A family
- * is the Model ID with its Quantization suffix and `.en` removed. A new family is one entry
- * here.
+ * then the Parakeet Speech Models' extra Quantizations (macOS; Fluid Speech Pro first, the more
+ * accurate of the two), then Cohere Transcribe (larger first; not benchmarked yet, so after
+ * the measured engines rather than ranked against them), then the Danish-only models by
+ * accuracy (Edda, ekko, hviske). A family is the Model ID with its Quantization suffix and
+ * `.en` removed. A new family is one entry here.
  */
 const BROWSE_FAMILY_ORDER: readonly string[] = [
   'large-v3',
@@ -1609,6 +1764,8 @@ const BROWSE_FAMILY_ORDER: readonly string[] = [
   'small',
   'base',
   'tiny',
+  'fluid-speech-pro',
+  'parakeet-tdt-0.6b-v3',
   'cohere-transcribe-2',
   'cohere-transcribe-2-nano',
   'edda-v0.2',
@@ -1664,19 +1821,31 @@ function browseSortKey(model: SpeechModel): [number, number, number] {
  * looking for rather than the curated few the main Settings list shows.
  *
  * That is every non-curated whisper.cpp Quantization (Edda's included), every non-curated
- * Cohere Transcribe Quantization, all five hviske Quantizations and ekko.
+ * Parakeet and Cohere Transcribe Quantization, all five hviske Quantizations and ekko.
  * hviske and ekko are named by engine instead of riding the `!curated` test, because neither
  * is a `whisper_cpp` model and neither is ever curated - a Danish-only model does not
  * belong in the list every user scans, but it does belong somewhere reachable.
  *
- * The Parakeet Speech Models are absent by design: they have their own section in Settings.
+ * The curated Parakeet Speech Models are absent: they are always in their own Settings
+ * section. Their other Quantizations are macOS only, so the modal lists
+ * `browsableSpeechModelsOn(platform)`, never this list unfiltered.
  *
  * Listed best first, by `compareBrowseOrder`, not in catalog order.
  */
 export const BROWSABLE_SPEECH_MODELS = SPEECH_MODELS.filter(
   (m) =>
     (m.engine === 'whisper_cpp' && !m.curated) ||
+    (m.engine === PARAKEET_ENGINE_ID && !m.curated) ||
     (m.engine === COHERE_ENGINE_ID && !m.curated) ||
     m.engine === 'hviske' ||
     m.engine === EKKO_ENGINE_ID
 ).sort(compareBrowseOrder)
+
+/** What the browse modal offers on `platform`: `BROWSABLE_SPEECH_MODELS` it offers there. */
+export function browsableSpeechModelsOn(
+  platform: PlatformRuntime
+): SpeechModel[] {
+  return BROWSABLE_SPEECH_MODELS.filter((m) =>
+    speechModelOfferedOn(m, platform)
+  )
+}

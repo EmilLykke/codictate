@@ -39,7 +39,7 @@ _Avoid_: audio device, input device
 **Parakeet** - the Speech Engine running NVIDIA's Parakeet TDT architecture: on parakeet.cpp on macOS, and on parakeet-rs on Windows for now. Its Speech Models are Parakeet V3, NVIDIA's original multilingual weights, and Fluid Speech Pro, FluidVoice's fine-tune of them (macOS only for now). Both speak the same 25 European languages and can do everything Parakeet can. In the UI, bare "Parakeet" means NVIDIA's original alone; Fluid Speech Pro is always called by its own name.
 _Avoid_: whisperkit, FluidAudio (the engine's old code id and its old runtime)
 
-**Parakeet Speech Model** - either of the Speech Models the Parakeet Speech Engine runs: Parakeet V3 or Fluid Speech Pro.
+**Parakeet Speech Model** - any Quantization of Parakeet V3 or Fluid Speech Pro, the Speech Models the Parakeet Speech Engine runs. The q4_k of each is curated; the others are browse-only and macOS only.
 
 **hviske** - the Danish-only Speech Engine, running the mirrored `syvai/hviske-v5-tiny` weights. A Speech Engine in its own right rather than a Whisper Speech Model, because its weights, its backend and its language support all differ. See `docs/adr/0004-hviske-danish-ungated.md`.
 
@@ -115,7 +115,7 @@ _Avoid_: Cold Start
 
 **Vendor Binary** - a third-party executable Codictate ships and invokes as a subprocess (`crispasr`, `parakeet-cli`, `llama-completion`). Distinct from a **Native Helper**, which is a binary Codictate itself authors (`KeyListener`, `CodictateWindowsHelper`, `CodictateParakeetHelper`, `CodictateWindowHelper`, `CodictateObserverHelper`).
 
-**Mirror** - a copy of a third-party Speech Model or Punctuation Model that Codictate hosts itself, so a download never depends on upstream: the repository is access-gated (hviske), it ships a format no ASR Harness reads, so the Mirror carries Codictate's conversion (Edda), or it could change or disappear under a shipped release (ekko-v1-tiny, ekko-pnc, and the Parakeet V3 and Fluid Speech Pro GGUF files Parakeet loads on macOS).
+**Mirror** - a copy of a third-party Speech Model or Punctuation Model that Codictate hosts itself, so a download never depends on upstream: the repository is access-gated (hviske), it ships a format no ASR Harness reads, so the Mirror carries Codictate's conversion (Edda), or it could change or disappear under a shipped release (ekko-v1-tiny, ekko-pnc, and the curated Parakeet V3 and Fluid Speech Pro q4_k GGUF files Parakeet loads on macOS).
 
 ## Benchmarking
 

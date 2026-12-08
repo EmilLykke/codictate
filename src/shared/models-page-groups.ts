@@ -18,7 +18,7 @@ export type ModelsPageGroups = {
 /**
  * Which Speech Models each group on the Models page lists: the curated ones, plus anything
  * the user has downloaded or is downloading (hviske and ekko included, even though neither is
- * ever curated). An ekko counts as downloaded only with its Punctuation Model on disk too.
+ * ever curated, and the browse-only Parakeet Quantizations, in the Parakeet group). An ekko counts as downloaded only with its Punctuation Model on disk too.
  *
  * Listing an installed model is management, not promotion: promotion is what `curated` and
  * the browse modal decide. The Models page is the only surface with a delete affordance, so
@@ -48,7 +48,9 @@ export function modelsPageGroups(
     ),
     parakeet: SPEECH_MODELS.filter(
       (m) =>
-        m.engine === PARAKEET_ENGINE_ID && speechModelOfferedOn(m, platform)
+        m.engine === PARAKEET_ENGINE_ID &&
+        speechModelOfferedOn(m, platform) &&
+        (m.curated || downloadedOrDownloading(m))
     ),
   }
 }

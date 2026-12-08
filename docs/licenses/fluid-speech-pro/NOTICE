@@ -7,4 +7,6 @@ Licensed under the Creative Commons Attribution 4.0 International License
 
 Codictate downloads the q4_k GGUF on macOS from its Mirror,
 https://huggingface.co/emillykkegrann/fluid-speech-pro-GGUF, at revision
-c59a820aaa793c7ef5d65b2d80f64d941c6f6f51.
+c59a820aaa793c7ef5d65b2d80f64d941c6f6f51, and the q8_0 and f32 GGUFs unchanged
+from FluidVoice's https://huggingface.co/FluidVoice-Labs/fluid-speech-pro-gguf,
+at revision fee970d9ac83f6d236632d39b67cbec12f5a9020.
