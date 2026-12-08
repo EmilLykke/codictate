@@ -2,12 +2,12 @@
 
 **Description:** Aggregated results from all benchmark runs
 
-- **Date:** 2026-10-30T07:02:54.664Z
-- **Hardware:** Apple M4 Max / 36 GB / macOS 26.6.2
+- **Date:** 2026-12-08T16:31:38.496Z
+- **Hardware:** Apple M4 Max / 36 GB / macOS 27.2.1
 - **Pooled unique scored clips per dataset:** 2936
 - **Warmup utterances:** 3
 - **ASR Harnesses:** crispasr (untagged rows), whisper-cli (rows tagged `[whisper-cli]`), parakeet-cli (rows tagged `[parakeet-cli]`)
-- **Combinations tested:** 57
+- **Combinations tested:** 61
 
 > Response times are not measured the same way for both products: Codictate is timed at the direct adapter call boundary, Wispr Flow is timed from the UI-observed paste.
 
@@ -25,10 +25,14 @@ Speed comes from `speedV2` - the provenance-filtered v2 measurement - and a leaf
 | Base q8_0 en [whisper-cli] | 78 MB | 243 MB | 247 MB | 259 MB | 58 ms (legacy) | 30.6% | 92.0% | -4.2% | 92.4% | 91.8% | 3.2% | -7.9% | -10.9% | N/A | 0 (+5 leafs not counted) |
 | Base full en [whisper-cli] | 142 MB | 330 MB | 333 MB | 340 MB | 59 ms (legacy) | 37.8% | 92.3% | -5.3% | 93.1% | 91.8% | 0.8% | -7.0% | -13.8% | N/A | 0 (+5 leafs not counted) |
 | Base full [whisper-cli] | 142 MB | 330 MB | 334 MB | 343 MB | 57 ms (legacy) | 70.4% | 91.1% | 58.8% | 91.8% | 90.6% | 88.4% | 39.5% | 35.3% | N/A | 0 (+5 leafs not counted) |
-| Edda V0.2 F16 full | 1.5 GB | 1.9 GB | 1.9 GB | 1.9 GB | 74 ms | 92.5% | - | **92.5%** | - | - | - | **92.5%** | - | 95.6% | 0 |
+| Cohere Transcribe 2 Nano Q4_K full | 271 MB | 492 MB | 532 MB | 585 MB | 25 ms | 96.7% | 96.7% | 96.9% | 97.6% | 95.7% | 96.9% | - | - | 98.0% | 0 |
+| Cohere Transcribe 2 Nano Q8_0 q8_0 | 481 MB | 695 MB | 734 MB | 792 MB | 29 ms | 96.7% | 96.7% | 96.9% | 97.6% | 95.8% | 96.9% | - | - | 98.0% | 0 |
+| Cohere Transcribe 2 Q4_K full | 1.2 GB | 1.4 GB | 1.5 GB | 1.5 GB | 53 ms | **97.3%** | **97.2%** | **97.7%** | **97.9%** | **96.5%** | **97.7%** | - | - | **98.4%** | 0 |
+| Edda V0.2 F16 full | 1.5 GB | 1.9 GB | 1.9 GB | 1.9 GB | 74 ms | 92.5% | - | 92.5% | - | - | - | **92.5%** | - | 95.6% | 0 |
 | Edda V0.2 Q5 q5_0 | 547 MB | 786 MB | 787 MB | 789 MB | 53 ms | 92.5% | - | 92.5% | - | - | - | 92.5% | - | 95.6% | 0 |
 | Edda V0.2 Q8 q8_0 | 834 MB | 1.1 GB | 1.1 GB | 1.1 GB | 57 ms | 92.5% | - | 92.5% | - | - | - | 92.5% | - | 95.6% | 0 |
 | Ekko V1 Tiny Q5 q5_0 [parakeet-cli] | 152 MB | 299 MB | 299 MB | 299 MB | 17 ms | 90.1% | - | 90.1% | - | - | - | 90.1% | - | 92.3% | 0 |
+| Fluid Speech Pro full | 644 MB | 98 MB | 108 MB | **144 MB** | **9 ms** | 93.2% | 95.6% | 88.8% | 96.7% | 94.6% | 96.8% | 82.9% | 84.9% | 95.6% | 0 |
 | Hviske V5 Tiny F16 full | 503 MB | 634 MB | 647 MB | 660 MB | 22 ms | 88.6% | - | 88.6% | - | - | - | 88.6% | - | 93.2% | 0 |
 | Hviske V5 Tiny Q4 full | 153 MB | 289 MB | 298 MB | 310 MB | 18 ms | 88.6% | - | 88.6% | - | - | - | 88.6% | - | 93.1% | 0 |
 | Hviske V5 Tiny Q5 q5_0 | 181 MB | 317 MB | 327 MB | 339 MB | 18 ms | 88.7% | - | 88.7% | - | - | - | 88.7% | - | 93.2% | 0 |
@@ -42,8 +46,8 @@ Speed comes from `speedV2` - the provenance-filtered v2 measurement - and a leaf
 | Large V2 q8_0 | 1.5 GB | 2.1 GB | 2.1 GB | 2.1 GB | 123 ms | 92.8% | 95.3% | 88.5% | 96.7% | 94.0% | 96.7% | 85.3% | 81.0% | 95.2% | 0 |
 | Large V2 q8_0 [whisper-cli] | 1.5 GB | 2.5 GB | 2.5 GB | 2.6 GB | 154 ms (legacy) | 91.5% | 94.9% | 89.6% | 95.0% | 94.9% | 96.1% | 84.6% | 85.2% | N/A | 0 (+5 leafs not counted) |
 | Large V2 full [whisper-cli] | 2.9 GB | 4.0 GB | 4.0 GB | 4.0 GB | 185 ms (legacy) | 91.5% | 94.8% | 89.6% | 95.0% | 94.7% | 96.1% | 84.5% | 85.3% | N/A | 0 (+5 leafs not counted) |
-| Large V3 full | 2.9 GB | 3.5 GB | 3.5 GB | 3.6 GB | 164 ms | **94.0%** | 96.0% | 90.7% | 97.0% | **94.9%** | **97.1%** | 87.6% | 85.5% | 96.1% | 0 |
-| Large V3 q5_0 | 1.1 GB | 1.5 GB | 1.5 GB | 1.6 GB | 106 ms | 94.0% | **96.0%** | 90.6% | **97.1%** | 94.9% | **97.1%** | 87.4% | 85.6% | **96.1%** | 0 |
+| Large V3 full | 2.9 GB | 3.5 GB | 3.5 GB | 3.6 GB | 164 ms | 94.0% | 96.0% | 90.7% | 97.0% | 94.9% | 97.1% | 87.6% | 85.5% | 96.1% | 0 |
+| Large V3 q5_0 | 1.1 GB | 1.5 GB | 1.5 GB | 1.6 GB | 106 ms | 94.0% | 96.0% | 90.6% | 97.1% | 94.9% | 97.1% | 87.4% | 85.6% | 96.1% | 0 |
 | Large V3 q5_0 [whisper-cli] | 1.1 GB | 2.0 GB | 2.0 GB | 2.0 GB | 147 ms (legacy) | 92.2% | 95.3% | 90.4% | 96.5% | 94.0% | 97.0% | 87.1% | 85.5% | N/A | 0 (+5 leafs not counted) |
 | Large V3 Turbo full | 1.5 GB | 1.8 GB | 1.9 GB | 1.9 GB | 93 ms | 93.6% | 95.9% | 89.6% | 97.0% | 94.7% | 96.7% | 86.5% | 83.4% | 95.7% | 0 |
 | Large V3 Turbo q5_0 | 574 MB | 768 MB | 778 MB | 785 MB | 66 ms | 93.5% | 95.9% | 89.3% | 97.0% | 94.8% | 96.7% | 86.1% | 83.0% | 95.6% | 0 |
@@ -62,7 +66,7 @@ Speed comes from `speedV2` - the provenance-filtered v2 measurement - and a leaf
 | Medium q8_0 en [whisper-cli] | 785 MB | 1.4 GB | 1.4 GB | 1.4 GB | 103 ms (legacy) | 17.3% | 93.0% | -8.6% | 95.7% | 93.0% | 10.0% | -16.3% | -27.4% | N/A | 0 (+5 leafs not counted) |
 | Medium full en [whisper-cli] | 1.5 GB | 2.1 GB | 2.1 GB | 2.1 GB | 116 ms (legacy) | 18.5% | 93.5% | -7.0% | 95.7% | 93.5% | 10.8% | -13.9% | -25.6% | N/A | 0 (+5 leafs not counted) |
 | Medium full [whisper-cli] | 1.5 GB | 2.1 GB | 2.1 GB | 2.1 GB | 116 ms (legacy) | 86.0% | 94.0% | 78.3% | 94.8% | 93.4% | 95.2% | 78.2% | 78.3% | N/A | 0 (+5 leafs not counted) |
-| Parakeet TDT v3 full | 500 MB | **78 MB** | **80 MB** | **86 MB** | **11 ms** | 92.0% | 95.1% | 86.4% | 96.2% | 94.1% | 95.1% | 80.4% | 81.6% | 94.2% | 0 |
+| Parakeet V3 full | 644 MB | **78 MB** | **94 MB** | **144 MB** | 9 ms | 92.5% | 95.5% | 87.1% | 96.5% | 94.5% | 96.3% | 80.4% | 82.4% | 94.7% | 0 |
 | Small q5_1 | 181 MB | 382 MB | 383 MB | 386 MB | 30 ms (legacy) | 80.7% | 93.3% | 73.2% | 95.4% | 91.1% | 93.8% | 62.5% | 56.3% | 89.4% | 0 (+5 leafs not counted) |
 | Small q5_1 [whisper-cli] | 181 MB | 473 MB | 477 MB | 482 MB | 58 ms (legacy) | 81.1% | 93.0% | 74.4% | 94.9% | 91.1% | 94.1% | 64.3% | 59.4% | N/A | 0 (+5 leafs not counted) |
 | Small q8_0 [whisper-cli] | 252 MB | 555 MB | 558 MB | 566 MB | 58 ms (legacy) | 81.9% | 92.9% | 75.7% | 94.1% | 92.1% | 94.0% | 63.9% | 61.0% | N/A | 0 (+5 leafs not counted) |
@@ -87,10 +91,14 @@ Speed comes from `speedV2` - the provenance-filtered v2 measurement - and a leaf
 | Base q8_0 en [whisper-cli] | 9 | 1 (9 en) | 1 |
 | Base full en [whisper-cli] | 8 | 1 (9 en) | 1 |
 | Base full [whisper-cli] | 9 | 5 | 10 |
+| Cohere Transcribe 2 Nano Q4_K full | 9 | 10 | 6 |
+| Cohere Transcribe 2 Nano Q8_0 q8_0 | 9 | 10 | 6 |
+| Cohere Transcribe 2 Q4_K full | 9 | 10 | 6 |
 | Edda V0.2 F16 full | 8 | 9 | 1 |
 | Edda V0.2 Q5 q5_0 | 9 | 9 | 1 |
 | Edda V0.2 Q8 q8_0 | 9 | 9 | 1 |
 | Ekko V1 Tiny Q5 q5_0 [parakeet-cli] | 10 | 9 | 1 |
+| Fluid Speech Pro full | 10 | 10 | 8 |
 | Hviske V5 Tiny F16 full | 9 | 9 | 1 |
 | Hviske V5 Tiny Q4 full | 10 | 9 | 1 |
 | Hviske V5 Tiny Q5 q5_0 | 10 | 9 | 1 |
@@ -124,7 +132,7 @@ Speed comes from `speedV2` - the provenance-filtered v2 measurement - and a leaf
 | Medium q8_0 en [whisper-cli] | 7 | 1 (10 en) | 1 |
 | Medium full en [whisper-cli] | 7 | 1 (10 en) | 1 |
 | Medium full [whisper-cli] | 7 | 8 | 10 |
-| Parakeet TDT v3 full | 10 | 9 | 8 |
+| Parakeet V3 full | 10 | 9 | 8 |
 | Small q5_1 | 9 | 7 | 10 |
 | Small q5_1 [whisper-cli] | 9 | 7 | 10 |
 | Small q8_0 [whisper-cli] | 8 | 7 | 10 |
@@ -161,10 +169,14 @@ Speed comes from `speedV2` - the provenance-filtered v2 measurement - and a leaf
 | Base q8_0 en [whisper-cli] | 92.4% |
 | Base full en [whisper-cli] | 93.1% |
 | Base full [whisper-cli] | 91.8% |
+| Cohere Transcribe 2 Nano Q4_K full | 97.6% |
+| Cohere Transcribe 2 Nano Q8_0 q8_0 | 97.6% |
+| Cohere Transcribe 2 Q4_K full | 97.9% |
 | Edda V0.2 F16 full | - |
 | Edda V0.2 Q5 q5_0 | - |
 | Edda V0.2 Q8 q8_0 | - |
 | Ekko V1 Tiny Q5 q5_0 [parakeet-cli] | - |
+| Fluid Speech Pro full | 96.7% |
 | Hviske V5 Tiny F16 full | - |
 | Hviske V5 Tiny Q4 full | - |
 | Hviske V5 Tiny Q5 q5_0 | - |
@@ -198,7 +210,7 @@ Speed comes from `speedV2` - the provenance-filtered v2 measurement - and a leaf
 | Medium q8_0 en [whisper-cli] | 95.7% |
 | Medium full en [whisper-cli] | 95.7% |
 | Medium full [whisper-cli] | 94.8% |
-| Parakeet TDT v3 full | 96.2% |
+| Parakeet V3 full | 96.5% |
 | Small q5_1 | 95.4% |
 | Small q5_1 [whisper-cli] | 94.9% |
 | Small q8_0 [whisper-cli] | 94.1% |
@@ -223,10 +235,14 @@ Speed comes from `speedV2` - the provenance-filtered v2 measurement - and a leaf
 | Base q8_0 en [whisper-cli] | 91.8% |
 | Base full en [whisper-cli] | 91.8% |
 | Base full [whisper-cli] | 90.6% |
+| Cohere Transcribe 2 Nano Q4_K full | 95.7% |
+| Cohere Transcribe 2 Nano Q8_0 q8_0 | 95.8% |
+| Cohere Transcribe 2 Q4_K full | 96.5% |
 | Edda V0.2 F16 full | - |
 | Edda V0.2 Q5 q5_0 | - |
 | Edda V0.2 Q8 q8_0 | - |
 | Ekko V1 Tiny Q5 q5_0 [parakeet-cli] | - |
+| Fluid Speech Pro full | 94.6% |
 | Hviske V5 Tiny F16 full | - |
 | Hviske V5 Tiny Q4 full | - |
 | Hviske V5 Tiny Q5 q5_0 | - |
@@ -260,7 +276,7 @@ Speed comes from `speedV2` - the provenance-filtered v2 measurement - and a leaf
 | Medium q8_0 en [whisper-cli] | 93.0% |
 | Medium full en [whisper-cli] | 93.5% |
 | Medium full [whisper-cli] | 93.4% |
-| Parakeet TDT v3 full | 94.1% |
+| Parakeet V3 full | 94.5% |
 | Small q5_1 | 91.1% |
 | Small q5_1 [whisper-cli] | 91.1% |
 | Small q8_0 [whisper-cli] | 92.1% |
@@ -285,10 +301,14 @@ Speed comes from `speedV2` - the provenance-filtered v2 measurement - and a leaf
 | Base q8_0 en [whisper-cli] | 3.2% | N/A |
 | Base full en [whisper-cli] | 0.8% | N/A |
 | Base full [whisper-cli] | 88.4% | N/A |
+| Cohere Transcribe 2 Nano Q4_K full | 96.9% | 98.0% |
+| Cohere Transcribe 2 Nano Q8_0 q8_0 | 96.9% | 98.0% |
+| Cohere Transcribe 2 Q4_K full | 97.7% | 98.4% |
 | Edda V0.2 F16 full | - | N/A |
 | Edda V0.2 Q5 q5_0 | - | N/A |
 | Edda V0.2 Q8 q8_0 | - | N/A |
 | Ekko V1 Tiny Q5 q5_0 [parakeet-cli] | - | N/A |
+| Fluid Speech Pro full | 96.8% | 98.0% |
 | Hviske V5 Tiny F16 full | - | N/A |
 | Hviske V5 Tiny Q4 full | - | N/A |
 | Hviske V5 Tiny Q5 q5_0 | - | N/A |
@@ -322,7 +342,7 @@ Speed comes from `speedV2` - the provenance-filtered v2 measurement - and a leaf
 | Medium q8_0 en [whisper-cli] | 10.0% | N/A |
 | Medium full en [whisper-cli] | 10.8% | N/A |
 | Medium full [whisper-cli] | 95.2% | N/A |
-| Parakeet TDT v3 full | 95.1% | 96.9% |
+| Parakeet V3 full | 96.3% | 97.7% |
 | Small q5_1 | 93.8% | 96.8% |
 | Small q5_1 [whisper-cli] | 94.1% | N/A |
 | Small q8_0 [whisper-cli] | 94.0% | N/A |
@@ -347,10 +367,14 @@ Speed comes from `speedV2` - the provenance-filtered v2 measurement - and a leaf
 | Base q8_0 en [whisper-cli] | -7.9% | N/A |
 | Base full en [whisper-cli] | -7.0% | N/A |
 | Base full [whisper-cli] | 39.5% | N/A |
+| Cohere Transcribe 2 Nano Q4_K full | - | N/A |
+| Cohere Transcribe 2 Nano Q8_0 q8_0 | - | N/A |
+| Cohere Transcribe 2 Q4_K full | - | N/A |
 | Edda V0.2 F16 full | 92.5% | 95.6% |
 | Edda V0.2 Q5 q5_0 | 92.5% | 95.6% |
 | Edda V0.2 Q8 q8_0 | 92.5% | 95.6% |
 | Ekko V1 Tiny Q5 q5_0 [parakeet-cli] | 90.1% | 92.3% |
+| Fluid Speech Pro full | 82.9% | 93.1% |
 | Hviske V5 Tiny F16 full | 88.6% | 93.2% |
 | Hviske V5 Tiny Q4 full | 88.6% | 93.1% |
 | Hviske V5 Tiny Q5 q5_0 | 88.7% | 93.2% |
@@ -384,7 +408,7 @@ Speed comes from `speedV2` - the provenance-filtered v2 measurement - and a leaf
 | Medium q8_0 en [whisper-cli] | -16.3% | N/A |
 | Medium full en [whisper-cli] | -13.9% | N/A |
 | Medium full [whisper-cli] | 78.2% | N/A |
-| Parakeet TDT v3 full | 80.4% | 91.7% |
+| Parakeet V3 full | 80.4% | 91.8% |
 | Small q5_1 | 62.5% | 84.5% |
 | Small q5_1 [whisper-cli] | 64.3% | N/A |
 | Small q8_0 [whisper-cli] | 63.9% | N/A |
@@ -409,10 +433,14 @@ Speed comes from `speedV2` - the provenance-filtered v2 measurement - and a leaf
 | Base q8_0 en [whisper-cli] | -10.9% | N/A |
 | Base full en [whisper-cli] | -13.8% | N/A |
 | Base full [whisper-cli] | 35.3% | N/A |
+| Cohere Transcribe 2 Nano Q4_K full | - | N/A |
+| Cohere Transcribe 2 Nano Q8_0 q8_0 | - | N/A |
+| Cohere Transcribe 2 Q4_K full | - | N/A |
 | Edda V0.2 F16 full | - | N/A |
 | Edda V0.2 Q5 q5_0 | - | N/A |
 | Edda V0.2 Q8 q8_0 | - | N/A |
 | Ekko V1 Tiny Q5 q5_0 [parakeet-cli] | - | N/A |
+| Fluid Speech Pro full | 84.9% | 95.4% |
 | Hviske V5 Tiny F16 full | - | N/A |
 | Hviske V5 Tiny Q4 full | - | N/A |
 | Hviske V5 Tiny Q5 q5_0 | - | N/A |
@@ -446,7 +474,7 @@ Speed comes from `speedV2` - the provenance-filtered v2 measurement - and a leaf
 | Medium q8_0 en [whisper-cli] | -27.4% | N/A |
 | Medium full en [whisper-cli] | -25.6% | N/A |
 | Medium full [whisper-cli] | 78.3% | N/A |
-| Parakeet TDT v3 full | 81.6% | 93.7% |
+| Parakeet V3 full | 82.4% | 94.2% |
 | Small q5_1 | 56.3% | 85.7% |
 | Small q5_1 [whisper-cli] | 59.4% | N/A |
 | Small q8_0 [whisper-cli] | 61.0% | N/A |
@@ -473,10 +501,14 @@ Speed comes from `speedV2` - the provenance-filtered v2 measurement - and a leaf
 | Base q8_0 en [whisper-cli] | 120 ms (legacy) |
 | Base full en [whisper-cli] | 120 ms (legacy) |
 | Base full [whisper-cli] | 120 ms (legacy) |
+| Cohere Transcribe 2 Nano Q4_K full | 26 ms |
+| Cohere Transcribe 2 Nano Q8_0 q8_0 | 31 ms |
+| Cohere Transcribe 2 Q4_K full | 55 ms |
 | Edda V0.2 F16 full | - |
 | Edda V0.2 Q5 q5_0 | - |
 | Edda V0.2 Q8 q8_0 | - |
 | Ekko V1 Tiny Q5 q5_0 [parakeet-cli] | - |
+| Fluid Speech Pro full | 10 ms |
 | Hviske V5 Tiny F16 full | - |
 | Hviske V5 Tiny Q4 full | - |
 | Hviske V5 Tiny Q5 q5_0 | - |
@@ -510,7 +542,7 @@ Speed comes from `speedV2` - the provenance-filtered v2 measurement - and a leaf
 | Medium q8_0 en [whisper-cli] | 207 ms (legacy) |
 | Medium full en [whisper-cli] | 228 ms (legacy) |
 | Medium full [whisper-cli] | 227 ms (legacy) |
-| Parakeet TDT v3 full | 11 ms |
+| Parakeet V3 full | 10 ms |
 | Small q5_1 | 36 ms (legacy) |
 | Small q5_1 [whisper-cli] | 92 ms (legacy) |
 | Small q8_0 [whisper-cli] | 120 ms (legacy) |
@@ -535,10 +567,14 @@ Speed comes from `speedV2` - the provenance-filtered v2 measurement - and a leaf
 | Base q8_0 en [whisper-cli] | 63 ms (legacy) |
 | Base full en [whisper-cli] | 63 ms (legacy) |
 | Base full [whisper-cli] | 63 ms (legacy) |
+| Cohere Transcribe 2 Nano Q4_K full | 29 ms |
+| Cohere Transcribe 2 Nano Q8_0 q8_0 | 33 ms |
+| Cohere Transcribe 2 Q4_K full | 60 ms |
 | Edda V0.2 F16 full | - |
 | Edda V0.2 Q5 q5_0 | - |
 | Edda V0.2 Q8 q8_0 | - |
 | Ekko V1 Tiny Q5 q5_0 [parakeet-cli] | - |
+| Fluid Speech Pro full | 10 ms |
 | Hviske V5 Tiny F16 full | - |
 | Hviske V5 Tiny Q4 full | - |
 | Hviske V5 Tiny Q5 q5_0 | - |
@@ -572,7 +608,7 @@ Speed comes from `speedV2` - the provenance-filtered v2 measurement - and a leaf
 | Medium q8_0 en [whisper-cli] | 108 ms (legacy) |
 | Medium full en [whisper-cli] | 124 ms (legacy) |
 | Medium full [whisper-cli] | 125 ms (legacy) |
-| Parakeet TDT v3 full | 12 ms |
+| Parakeet V3 full | 10 ms |
 | Small q5_1 | 37 ms (legacy) |
 | Small q5_1 [whisper-cli] | 77 ms (legacy) |
 | Small q8_0 [whisper-cli] | 65 ms (legacy) |
@@ -597,10 +633,14 @@ Speed comes from `speedV2` - the provenance-filtered v2 measurement - and a leaf
 | Base q8_0 en [whisper-cli] | 45 ms (legacy) |
 | Base full en [whisper-cli] | 45 ms (legacy) |
 | Base full [whisper-cli] | 44 ms (legacy) |
+| Cohere Transcribe 2 Nano Q4_K full | 18 ms |
+| Cohere Transcribe 2 Nano Q8_0 q8_0 | 20 ms |
+| Cohere Transcribe 2 Q4_K full | 38 ms |
 | Edda V0.2 F16 full | - |
 | Edda V0.2 Q5 q5_0 | - |
 | Edda V0.2 Q8 q8_0 | - |
 | Ekko V1 Tiny Q5 q5_0 [parakeet-cli] | - |
+| Fluid Speech Pro full | 8 ms |
 | Hviske V5 Tiny F16 full | - |
 | Hviske V5 Tiny Q4 full | - |
 | Hviske V5 Tiny Q5 q5_0 | - |
@@ -634,7 +674,7 @@ Speed comes from `speedV2` - the provenance-filtered v2 measurement - and a leaf
 | Medium q8_0 en [whisper-cli] | 71 ms (legacy) |
 | Medium full en [whisper-cli] | 89 ms (legacy) |
 | Medium full [whisper-cli] | 90 ms (legacy) |
-| Parakeet TDT v3 full | 10 ms |
+| Parakeet V3 full | 9 ms |
 | Small q5_1 | 24 ms (legacy) |
 | Small q5_1 [whisper-cli] | 47 ms (legacy) |
 | Small q8_0 [whisper-cli] | 45 ms (legacy) |
@@ -659,10 +699,14 @@ Speed comes from `speedV2` - the provenance-filtered v2 measurement - and a leaf
 | Base q8_0 en [whisper-cli] | 53 ms (legacy) |
 | Base full en [whisper-cli] | 55 ms (legacy) |
 | Base full [whisper-cli] | 52 ms (legacy) |
+| Cohere Transcribe 2 Nano Q4_K full | - |
+| Cohere Transcribe 2 Nano Q8_0 q8_0 | - |
+| Cohere Transcribe 2 Q4_K full | - |
 | Edda V0.2 F16 full | 74 ms |
 | Edda V0.2 Q5 q5_0 | 53 ms |
 | Edda V0.2 Q8 q8_0 | 57 ms |
 | Ekko V1 Tiny Q5 q5_0 [parakeet-cli] | 17 ms |
+| Fluid Speech Pro full | 8 ms |
 | Hviske V5 Tiny F16 full | 22 ms |
 | Hviske V5 Tiny Q4 full | 18 ms |
 | Hviske V5 Tiny Q5 q5_0 | 18 ms |
@@ -696,7 +740,7 @@ Speed comes from `speedV2` - the provenance-filtered v2 measurement - and a leaf
 | Medium q8_0 en [whisper-cli] | 104 ms (legacy) |
 | Medium full en [whisper-cli] | 115 ms (legacy) |
 | Medium full [whisper-cli] | 102 ms (legacy) |
-| Parakeet TDT v3 full | 11 ms |
+| Parakeet V3 full | 9 ms |
 | Small q5_1 | 28 ms (legacy) |
 | Small q5_1 [whisper-cli] | 51 ms (legacy) |
 | Small q8_0 [whisper-cli] | 52 ms (legacy) |
@@ -721,10 +765,14 @@ Speed comes from `speedV2` - the provenance-filtered v2 measurement - and a leaf
 | Base q8_0 en [whisper-cli] | 48 ms (legacy) |
 | Base full en [whisper-cli] | 50 ms (legacy) |
 | Base full [whisper-cli] | 47 ms (legacy) |
+| Cohere Transcribe 2 Nano Q4_K full | - |
+| Cohere Transcribe 2 Nano Q8_0 q8_0 | - |
+| Cohere Transcribe 2 Q4_K full | - |
 | Edda V0.2 F16 full | - |
 | Edda V0.2 Q5 q5_0 | - |
 | Edda V0.2 Q8 q8_0 | - |
 | Ekko V1 Tiny Q5 q5_0 [parakeet-cli] | - |
+| Fluid Speech Pro full | 8 ms |
 | Hviske V5 Tiny F16 full | - |
 | Hviske V5 Tiny Q4 full | - |
 | Hviske V5 Tiny Q5 q5_0 | - |
@@ -758,7 +806,7 @@ Speed comes from `speedV2` - the provenance-filtered v2 measurement - and a leaf
 | Medium q8_0 en [whisper-cli] | 91 ms (legacy) |
 | Medium full en [whisper-cli] | 98 ms (legacy) |
 | Medium full [whisper-cli] | 107 ms (legacy) |
-| Parakeet TDT v3 full | 11 ms |
+| Parakeet V3 full | 9 ms |
 | Small q5_1 | 28 ms (legacy) |
 | Small q5_1 [whisper-cli] | 48 ms (legacy) |
 | Small q8_0 [whisper-cli] | 49 ms (legacy) |

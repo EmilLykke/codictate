@@ -12,8 +12,8 @@
  * numbers to match; fix the read path.
  *
  * This is deliberately outside the default `bun test` run - the `.manual.ts` suffix keeps
- * it out of test discovery. The assertions are pinned to the thirty-one archived runs that exist
- * today (`coverage.runCount` is asserted to be exactly 31), so a thirty-second Benchmark Run turns
+ * it out of test discovery. The assertions are pinned to the thirty-three archived runs that exist
+ * today (`coverage.runCount` is asserted to be exactly 33), so a thirty-fourth Benchmark Run turns
  * the suite red without anything having broken. Its subject is the archive on disk, not
  * the code under change, which makes it a check to run when the archive moves rather than
  * a gate on every commit.
@@ -151,14 +151,14 @@ describe("pre-harness archived runs", () => {
 describe("coverage across every archived run", () => {
   const coverage = loadCoverage(RESULTS_DIR);
 
-  test("all thirty-one run directories are counted", () => {
+  test("all thirty-three run directories are counted", () => {
     const runDirs = readdirSync(RESULTS_DIR).filter(
       (d) =>
         /^\d{4}-\d{2}-\d{2}/.test(d) &&
         existsSync(join(RESULTS_DIR, d, "stt.json")),
     );
     expect(coverage.runCount).toBe(runDirs.length);
-    expect(coverage.runCount).toBe(31);
+    expect(coverage.runCount).toBe(33);
   });
 
   test("archived whisper-cli Combinations count as measured", () => {
@@ -296,6 +296,52 @@ describe("sample cursors across the archive", () => {
         "da_dk",
       ),
     ).toBe(0);
+  });
+
+  test("the 2026-12 runs take Parakeet, Fluid Speech Pro and Cohere Transcribe to full depth", () => {
+    // `2026-12-08_14-37-53_2026-12-parakeet-cpp-fluid` re-measured Parakeet V3 with `--from 0`
+    // on parakeet.cpp, after the FluidAudio runs had already set its cursors to the end of every
+    // pool, so the cursor stays where it was; Fluid Speech Pro started from 0.
+    // `2026-12-08_15-00-50_2026-12-cohere-transcribe-2` measured the curated Cohere builds and
+    // Nano q4_k on the three datasets Cohere Transcribe speaks; it has no Danish or Hungarian.
+    const full: Record<string, number> = {
+      "test-clean": 2617,
+      "test-other": 2936,
+      es_419: 905,
+      da_dk: 927,
+      hu_hu: 902,
+    };
+    for (const modelId of ["parakeet-tdt-0.6b-v3", "fluid-speech-pro-q4_k"]) {
+      for (const [datasetKey, depth] of Object.entries(full)) {
+        expect(
+          deepestCursorForDataset(
+            coverage.cursors,
+            DEFAULT_HARNESS_LABEL,
+            modelId,
+            datasetKey,
+          ),
+        ).toBe(depth);
+      }
+    }
+    for (const modelId of [
+      "cohere-transcribe-2-q4_k",
+      "cohere-transcribe-2-nano-q8_0",
+      "cohere-transcribe-2-nano-q4_k",
+    ]) {
+      for (const [datasetKey, depth] of Object.entries(full)) {
+        const spoken = ["test-clean", "test-other", "es_419"].includes(
+          datasetKey,
+        );
+        expect(
+          deepestCursorForDataset(
+            coverage.cursors,
+            DEFAULT_HARNESS_LABEL,
+            modelId,
+            datasetKey,
+          ),
+        ).toBe(spoken ? depth : 0);
+      }
+    }
   });
 
   test("every recorded range agrees with its own utteranceCount", () => {

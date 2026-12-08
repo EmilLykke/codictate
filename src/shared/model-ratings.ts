@@ -16,13 +16,15 @@ export const MODEL_RATINGS: Record<string, ModelRatings> = {
   'base.en': { speed: 8, accuracy: 9, languages: 1 },
   'base.en-q5_1': { speed: 9, accuracy: 9, languages: 1 },
   'base.en-q8_0': { speed: 9, accuracy: 9, languages: 1 },
+  // From the 2026-12-cohere-transcribe-2 Benchmark Run (generate-ratings.ts on the shipping
+  // Harness). Accuracy is pooled over English and Spanish, the two of its languages measured.
+  'cohere-transcribe-2-nano-q4_k': { speed: 9, accuracy: 10, languages: 6 },
+  'cohere-transcribe-2-nano-q8_0': { speed: 9, accuracy: 10, languages: 6 },
+  'cohere-transcribe-2-q4_k': { speed: 9, accuracy: 10, languages: 6 },
   'edda-v0.2-f16': { speed: 8, accuracy: 9, languages: 1 },
   'edda-v0.2-q5_0': { speed: 9, accuracy: 9, languages: 1 },
   'edda-v0.2-q8_0': { speed: 9, accuracy: 9, languages: 1 },
   'ekko-v1-tiny-q5_0': { speed: 10, accuracy: 9, languages: 1 },
-  // Not from the archive yet: set by hand from the parakeet.cpp measurement (ADR-0013), macOS
-  // FLEURS da/es/hu plus LibriSpeech pooled WER 7.71 against Parakeet V3's 8.74. Re-add it if
-  // a regeneration drops it before a Benchmark Run measures it.
   'fluid-speech-pro-q4_k': { speed: 10, accuracy: 10, languages: 8 },
   'hviske-v5-tiny-f16': { speed: 9, accuracy: 9, languages: 1 },
   'hviske-v5-tiny-q4_k': { speed: 10, accuracy: 9, languages: 1 },
