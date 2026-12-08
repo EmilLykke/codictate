@@ -1,13 +1,7 @@
 import { useMemo, useState } from "react";
 import type { AppSettings } from "../../../../shared/types";
-import {
-  SPEECH_MODELS,
-  BROWSABLE_SPEECH_MODELS,
-  COHERE_ENGINE_ID,
-  EKKO_ENGINE_ID,
-  PARAKEET_ENGINE_ID,
-  speechModelOfferedOn,
-} from "../../../../shared/speech-models";
+import { BROWSABLE_SPEECH_MODELS } from "../../../../shared/speech-models";
+import { modelsPageGroups } from "../../../../shared/models-page-groups";
 import { ModelPicker } from "../ModelPicker";
 import { ModelBrowseModal } from "../ModelBrowseModal";
 import { AddPunctuationSwitch } from "../AddPunctuationSwitch";
@@ -34,48 +28,17 @@ export function SectionModels({
 }: Props) {
   const [isBrowseOpen, setIsBrowseOpen] = useState(false);
 
-  // Curated whisper.cpp models, plus anything the user has already downloaded - hviske and
-  // ekko included, even though neither is ever curated. An ekko counts as downloaded only
-  // with its Punctuation Model on disk too, and its delete removes the GGUF alone.
-  //
-  // Listing an installed model is management, not promotion: promotion is what `curated`
-  // and the browse modal decide, and an hviske model only becomes available by being
-  // deliberately downloaded from there. Leaving it out was a defect rather than a choice -
-  // this is the only surface with a delete affordance, so a downloaded hviske model had no
-  // way back off disk and its 150-500 MB stayed unreclaimable.
-  const whisperModels = useMemo(
-    () =>
-      SPEECH_MODELS.filter((m) =>
-        m.engine === "whisper_cpp"
-          ? m.curated || modelAvailability[m.id]
-          : (m.engine === "hviske" || m.engine === EKKO_ENGINE_ID) &&
-            modelAvailability[m.id],
-      ),
-    [modelAvailability],
-  );
-  // The curated Cohere Transcribe Speech Models (Nano q8_0 and Transcribe 2 q4_k), plus any
-  // other Quantization the user downloaded from the browse modal, so it can be removed here
-  // (the same reasoning as hviske above).
+  // Curated models, plus any browse-only one the user downloaded or is downloading, so a
+  // download started from the browse modal keeps its progress and Cancel here after the
+  // modal closes. The rule and its reasons live in `modelsPageGroups`.
   const platform = settings.capabilities.platform;
-  const cohereModels = useMemo(
-    () =>
-      SPEECH_MODELS.filter(
-        (m) =>
-          m.engine === COHERE_ENGINE_ID &&
-          speechModelOfferedOn(m, platform) &&
-          (m.curated || modelAvailability[m.id]),
-      ),
-    [modelAvailability, platform],
-  );
-  // Parakeet V3 and Fluid Speech Pro, each where this platform offers it (Fluid Speech Pro is
-  // macOS only for now).
-  const parakeetModels = useMemo(
-    () =>
-      SPEECH_MODELS.filter(
-        (m) =>
-          m.engine === PARAKEET_ENGINE_ID && speechModelOfferedOn(m, platform),
-      ),
-    [platform],
+  const {
+    whisper: whisperModels,
+    cohere: cohereModels,
+    parakeet: parakeetModels,
+  } = useMemo(
+    () => modelsPageGroups(platform, modelAvailability, downloadProgress),
+    [platform, modelAvailability, downloadProgress],
   );
 
   // What the browse row promises: the browsable models not already in a list above.
