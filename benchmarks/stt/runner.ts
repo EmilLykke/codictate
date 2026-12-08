@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MODELS_DIR } from "../../src/bun/platform/runtime";
 import {
+  crispasrBackendForSpeechModel,
   getSpeechModel,
-  isHviskeSpeechModelId,
   pinnedTranscriptionLanguageId,
   PARAKEET_ENGINE_ID,
   EKKO_ENGINE_ID,
@@ -13,9 +13,8 @@ import {
 import {
   DEFAULT_ASR_HARNESS,
   EKKO_ASR_HARNESS,
-  HVISKE_ASR_HARNESS,
-  HVISKE_CRISPASR_BACKEND,
   type AsrHarnessId,
+  type CrispasrBackendId,
 } from "../../src/shared/asr-harness";
 import { buildWhisperHarnessCommand } from "../../src/bun/utils/whisper/whisper-harness-command";
 import { modelManager } from "../../src/bun/utils/whisper/model-manager";
@@ -367,9 +366,9 @@ export interface PartialProgress {
  * How to invoke one Speech Model: which Harness, which crispasr backend, which
  * language.
  *
- * hviske GGUF weights load only under crispasr's cohere backend, so they ignore the
- * run's selected Harness rather than being silently transcribed by the wrong one and
- * reported as an hviske result. `harnessBucketForModel` files their results under the
+ * hviske GGUF weights load only under crispasr's cohere backend, and Cohere Transcribe's
+ * only under cohere_v2, so they ignore the run's selected Harness rather than being silently
+ * transcribed by the wrong one and reported as their result. `harnessBucketForModel` files their results under the
  * same forced Harness, so what the report says produced a number is what produced it.
  *
  * Language is pinned for the same reason. hviske and Edda are Danish-only and the app
@@ -384,14 +383,17 @@ function harnessInvocationFor(
 ): {
   harness: AsrHarnessId;
   language: string | null;
-  crispasrBackend?: typeof HVISKE_CRISPASR_BACKEND;
+  crispasrBackend?: CrispasrBackendId;
 } {
   const pinnedLanguage = pinnedTranscriptionLanguageId(modelId);
-  if (isHviskeSpeechModelId(modelId)) {
+  // hviske and Cohere Transcribe load only under their crispasr backend, so crispasr runs
+  // them whatever Harness the Run selected.
+  const crispasrBackend = crispasrBackendForSpeechModel(modelId);
+  if (crispasrBackend !== null) {
     return {
-      harness: HVISKE_ASR_HARNESS,
-      language: pinnedLanguage,
-      crispasrBackend: HVISKE_CRISPASR_BACKEND,
+      harness: "crispasr",
+      language: pinnedLanguage ?? language,
+      crispasrBackend,
     };
   }
   return { harness, language: pinnedLanguage ?? language };
@@ -409,8 +411,8 @@ function harnessInvocationFor(
  * The Request carries no ASR Harness because each adapter resolves its own (ADR-0002): ekko's
  * is always `parakeet-cli` and every Whisper Speech Model's is `crispasr`, so an ekko Request
  * is what forces the ekko Harness. `harnessInvocationFor` is still asked, for the two things
- * that do vary per Whisper Speech Model - the forced language of hviske and Edda, and hviske's
- * forced crispasr backend.
+ * that do vary per Whisper Speech Model - the forced language of hviske and Edda, and the
+ * forced crispasr backend of hviske and Cohere Transcribe.
  */
 function transcriptionRequestFor(
   modelId: string,

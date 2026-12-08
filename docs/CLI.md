@@ -58,14 +58,14 @@ Transcribes audio or video files with the Speech Model and Transcription Languag
 
 - `--model <id>` uses that Speech Model for this call only. It must be installed (exit `4` otherwise); nothing is downloaded implicitly. Settings do not change.
 - With hviske and Add punctuation on, Punctuation Restoration needs the Punctuation Model installed; if it is gone, the call exits `4` with `model_not_installed` rather than return unpunctuated text, and Add punctuation is turned off so the next call runs.
-- `--language <id|auto>` overrides the Transcription Language for this call only. It is coerced for the Speech Model exactly as a settings change would be (Parakeet is always `auto`; hviske, Edda and ekko are always `da`).
+- `--language <id|auto>` overrides the Transcription Language for this call only. It is coerced for the Speech Model exactly as a settings change would be (Parakeet is always `auto`; hviske, Edda and ekko are always `da`; Cohere Transcribe takes `auto` or one of its 14 languages, and Danish is coerced to `auto`).
 - `models use` and `languages use` change the Dictation's Speech Model and Transcription Language, not the File Transcription Settings.
 - Several files run one after another. Each is its own File Transcription. A failure does not stop the rest (its error names the file as typed: `codictate: a.m4a: ...`); the exit code is the first failure's. Only an unreachable app or a contract mismatch stops the remaining files.
 - File Transcriptions run one at a time, shared with those started in Codictate's window, so a call may wait in a queue. A Dictation never waits for one.
 - Results from the command line are not kept in History.
 - An empty transcript (silence) is success with empty text.
 
-**Translate.** Without a flag, nothing is translated. `--translate` translates this call to English. `--no-translate` is the default spelled out, kept for compatibility. The two flags together are a usage error. The File Transcription Settings' Translate to English choice applies only in Codictate's window, never to the command line, and neither flag changes the settings. The result says whether the text was translated (`"translated"`). English-only and Turbo Whisper Speech Models cannot translate, and neither can Parakeet, hviske, Edda or ekko. Translating also needs a source language: a Transcription Language other than `auto`, unless one is set for translation in Codictate. Otherwise the call exits `2` with `cannot_translate`, and nothing is transcribed.
+**Translate.** Without a flag, nothing is translated. `--translate` translates this call to English. `--no-translate` is the default spelled out, kept for compatibility. The two flags together are a usage error. The File Transcription Settings' Translate to English choice applies only in Codictate's window, never to the command line, and neither flag changes the settings. The result says whether the text was translated (`"translated"`). English-only and Turbo Whisper Speech Models cannot translate, and neither can Parakeet, Cohere Transcribe, hviske, Edda or ekko. Translating also needs a source language: a Transcription Language other than `auto`, unless one is set for translation in Codictate. Otherwise the call exits `2` with `cannot_translate`, and nothing is transcribed.
 
 **Captions and JSON.** `--format` renders the result as a Transcript Export, the same document Save writes in Codictate's window:
 
@@ -75,7 +75,7 @@ Transcribes audio or video files with the Speech Model and Transcription Languag
 
 The document is printed instead of the transcript, and under `--json` it is in the result's `formatted` field.
 
-**`--words-per-caption <n>`** puts at most `n` words in each Caption of an `srt`, `vtt` or `json` document (`1` gives one word per Caption). `n` is any whole number from 1. A Caption still ends early at the end of a sentence or at a pause longer than 0.6 s, and still fits two lines of 42 characters and 7 seconds. Each Caption stays on screen until the next one starts, unless the pause between them is longer than 0.6 s. Without the flag the Captions are Automatic, cut by those limits alone, as before; the Words per Caption chosen in the Save menu of Codictate's window applies only there, never to the command line. With no `--format`, or with `--format txt`, it is a usage error. Speech Models that time whole parts rather than words (Whisper Speech Models, and Parakeet on Windows) only estimate when each word is spoken, so short Captions can drift from the speech; hviske, ekko, and Parakeet on macOS time each word.
+**`--words-per-caption <n>`** puts at most `n` words in each Caption of an `srt`, `vtt` or `json` document (`1` gives one word per Caption). `n` is any whole number from 1. A Caption still ends early at the end of a sentence or at a pause longer than 0.6 s, and still fits two lines of 42 characters and 7 seconds. Each Caption stays on screen until the next one starts, unless the pause between them is longer than 0.6 s. Without the flag the Captions are Automatic, cut by those limits alone, as before; the Words per Caption chosen in the Save menu of Codictate's window applies only there, never to the command line. With no `--format`, or with `--format txt`, it is a usage error. Speech Models that time whole parts rather than words (Whisper Speech Models, and Parakeet on Windows) only estimate when each word is spoken, so short Captions can drift from the speech; Cohere Transcribe, hviske, ekko, and Parakeet on macOS time each word.
 
 **`-o, --output <path>`** writes the transcript (or the `--format` document) to that file, replacing it if it exists, and prints nothing on success. It takes one input file; with several it is a usage error. A path relative to the working directory is fine, since the client writes the file. If it cannot be written, the client prints `codictate: <path>: cannot write: <reason>` and exits `1` (`output_unwritable`); under `--json` the result line comes first, then that error.
 
@@ -189,7 +189,7 @@ Every event has a `type`. Consumers must ignore event types and fields they do n
 ```
 
 - `language` is the Transcription Language the run was fixed to, or `null` when the Speech Engine detected it.
-- `engine` is `whisper`, `parakeet`, `hviske` or `ekko`.
+- `engine` is `whisper`, `parakeet`, `cohere` (Cohere Transcribe), `hviske` or `ekko`.
 - `audioSeconds` is the length of the audio, not of the run.
 - `processingSeconds` is the Processing Time, rounded to 0.1 s: from when Codictate began reading the file to when the transcript was ready. Time spent waiting behind other File Transcriptions does not count.
 - `translated` is whether `text` is Translate to English output. With it, `language` is the language that was translated from.

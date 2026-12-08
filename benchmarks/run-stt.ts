@@ -2242,12 +2242,15 @@ async function startNewRun(flags: ReturnType<typeof parseArgs>): Promise<void> {
     console.log("--- Downloading models ---");
     for (const modelId of flags.models) {
       const model = getSpeechModel(modelId);
-      // Both single-file Engines download here: whisper.cpp GGML weights, and hviske
-      // GGUF weights from their Mirror. Parakeet is the exception - it installs a
-      // CoreML/ONNX bundle through the app, not a file this step can fetch.
+      // The single-file Engines download here: whisper.cpp GGML weights, hviske GGUF
+      // weights from their Mirror, and Cohere Transcribe GGUF weights from upstream.
+      // Parakeet is the exception - it installs a CoreML/ONNX bundle through the app, not
+      // a file this step can fetch.
       if (
         !model ||
-        (model.engine !== "whisper_cpp" && model.engine !== "hviske")
+        (model.engine !== "whisper_cpp" &&
+          model.engine !== "hviske" &&
+          model.engine !== "cohere")
       ) {
         console.log(
           `  [${modelId}] skipped (${model ? `engine ${model.engine} is not downloadable here` : "unknown model"})`,

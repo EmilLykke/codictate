@@ -6,7 +6,8 @@
  * flaky connection, in an offline CI job and behind a proxy, and it never imports
  * `model-manager.ts`: no bug in `downloadModel` can make it fail. What it does check is
  * real and worth checking on purpose - that the URLs the app builds still resolve, that
- * the hviske and Edda Mirrors still carry every Quantization, that the ekko-pnc Mirror
+ * the hviske and Edda Mirrors and Cohere Transcribe's pinned upstream commits still carry
+ * every Quantization (Cohere Transcribe's at its pinned size), that the ekko-pnc Mirror
  * still serves every pinned file of the Punctuation Model at its pinned size, and that the
  * ekko-v1-tiny Mirror serves its GGUF and the licence files the app bundles.
  *
@@ -41,21 +42,39 @@ import {
 
 const DOWNLOADABLE_MODELS = SPEECH_MODELS.filter((m) => !m.bundled)
 
-/** The Parakeet GGUFs' exact sizes at their pinned Mirror commits (macOS downloads). */
-const PARAKEET_GGUF_BYTES: Record<string, number> = {
+/**
+ * Exact sizes of the GGUFs pinned to a commit: the Parakeet Mirrors (macOS downloads) and
+ * Cohere Transcribe's upstream repos, which have no Mirror (ADR-0014), so this is where a
+ * rewritten upstream file shows up.
+ */
+const PINNED_GGUF_BYTES: Record<string, number> = {
   'parakeet-tdt-0.6b-v3': 675200864,
   'fluid-speech-pro-q4_k': 675201184,
+  'cohere-transcribe-2-f16': 4304633760,
+  'cohere-transcribe-2-q8_0': 2313732064,
+  'cohere-transcribe-2-q6_k': 1799415776,
+  'cohere-transcribe-2-q5_k': 1517371360,
+  'cohere-transcribe-2-q5_0': 1517371360,
+  'cohere-transcribe-2-q4_k-down-q5_k': 1314045920,
+  'cohere-transcribe-2-q4_k': 1251917792,
+  'cohere-transcribe-2-nano-f16': 918603776,
+  'cohere-transcribe-2-nano-q8_0': 504498240,
+  'cohere-transcribe-2-nano-q6_k': 397520960,
+  'cohere-transcribe-2-nano-q5_k': 338856000,
+  'cohere-transcribe-2-nano-q5_0': 338856000,
+  'cohere-transcribe-2-nano-q4_k': 283641920,
 }
 
 describe('model downloads', () => {
   for (const model of DOWNLOADABLE_MODELS) {
     // Every single-file Speech Model, checked at the exact URL the app builds: the
     // whisper.cpp repo for stock Whisper, the Mirror for hviske, Edda, ekko and the Parakeet
-    // GGUFs. This also catches a Mirror that lost a Quantization: the repo-level checks below
+    // GGUFs, and the pinned upstream commit for Cohere Transcribe. This also catches a Mirror that lost a Quantization: the repo-level checks below
     // would still pass with four of five files present.
     if (
       model.engine === 'whisper_cpp' ||
       model.engine === 'hviske' ||
+      model.engine === 'cohere' ||
       model.engine === 'ekko' ||
       model.engine === PARAKEET_ENGINE_ID
     ) {
@@ -67,7 +86,7 @@ describe('model downloads', () => {
           expect(res.status).toBe(200)
           const size = Number(res.headers.get('Content-Length') ?? '0')
           expect(size).toBeGreaterThan(0)
-          const pinnedBytes = PARAKEET_GGUF_BYTES[model.id]
+          const pinnedBytes = PINNED_GGUF_BYTES[model.id]
           if (pinnedBytes !== undefined) expect(size).toBe(pinnedBytes)
         },
         { timeout: 15_000 }

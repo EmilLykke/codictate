@@ -9,11 +9,14 @@
  * and FLEURS `da_dk` utterances joined with 1 s of silence into 60 s and 5 min English, and
  * 2 min and 5 min Danish, plus about 90 s of each with the utterances' own silence trimmed and
  * 0.05 s between them, so the VAD finds no pause to split at (`*_continuous_90s`). With no
- * `CODICTATE_LONG_AUDIO_MODELS`, every installed curated Whisper Speech Model, Edda and hviske
- * runs through the crispasr Speech Engine Adapter, exactly as a Dictation or a File
+ * `CODICTATE_LONG_AUDIO_MODELS`, every installed curated Whisper Speech Model, Edda, hviske and
+ * Cohere Transcribe Speech Model runs through the crispasr Speech Engine Adapter, exactly as a Dictation or a File
  * Transcription would, so an `nt-vad` model decodes Codictate's own cuts (`--vad-import`,
  * issue #83). `CODICTATE_LONG_AUDIO_MODELS` (comma separated Speech Model ids) picks the run
- * instead, and may name any Whisper Speech Model, curated or not. Weights are looked for in
+ * instead, and may name any Whisper or Cohere Transcribe Speech Model, curated or not. Cohere
+ * Transcribe speaks no Danish, so it runs on the English clips only, and it has no legacy `-nt`
+ * argv, so it skips the short-clip comparison: what it gets is no utterance lost, sane word
+ * times and no repeats on audio well past the 35 s it cuts at itself. Weights are looked for in
  * the app's models directory and `vendors/whisper`, plus any directory in
  * `CODICTATE_LONG_AUDIO_MODEL_DIRS` (path-delimiter separated). Missing datasets, crispasr or
  * weights skip with a message.
@@ -120,7 +123,9 @@ import { tmpdir } from 'node:os'
 import { basename, delimiter, join, resolve } from 'node:path'
 import { computeWer, tokenizeForWer } from '../../../../../benchmarks/stt/wer'
 import {
+  COHERE_ENGINE_ID,
   EKKO_ENGINE_ID,
+  crispasrBackendForSpeechModel,
   pinnedTranscriptionLanguageId,
   SPEECH_MODELS,
   whisperDecodingForModel,
@@ -907,14 +912,19 @@ function installedModels(): InstalledModel[] {
     const isEdda = model.id.startsWith('edda-')
     const isHviske = model.engine === 'hviske'
     const isEkko = model.engine === EKKO_ENGINE_ID
+    const isCohere = model.engine === COHERE_ENGINE_ID
     const isWhisper = model.engine === 'whisper_cpp'
     // Named models may be any Whisper one, so a browse-only model can be checked before it
     // gets `whisperDecoding: 'timestamps'`. Without names, the curated set, Edda, hviske and
     // ekko.
     const selected =
       only.length > 0
-        ? only.includes(model.id) && (isWhisper || isHviske || isEkko)
-        : isHviske || isEdda || isEkko || (isWhisper && model.curated)
+        ? only.includes(model.id) &&
+          (isWhisper || isHviske || isEkko || isCohere)
+        : isHviske ||
+          isEdda ||
+          isEkko ||
+          ((isWhisper || isCohere) && model.curated)
     if (!selected) continue
     const path = modelDirs()
       .map((dir) => join(dir, model.artifactName))
@@ -925,7 +935,12 @@ function installedModels(): InstalledModel[] {
     out.push({
       model,
       path,
-      langs: danishOnly ? ['da'] : englishOnly ? ['en'] : ['en', 'da'],
+      // Cohere Transcribe speaks no Danish; the clips are English and Danish only.
+      langs: danishOnly
+        ? ['da']
+        : englishOnly || isCohere
+          ? ['en']
+          : ['en', 'da'],
       pinnedLanguage: pinnedTranscriptionLanguageId(model.id),
     })
   }
@@ -977,12 +992,13 @@ function harnessRequest(
     modelPath: installed.path,
     languageCode: installed.pinnedLanguage ?? lang,
     translateToEnglish,
-    crispasrBackend: model.engine === 'hviske' ? 'cohere' : null,
+    crispasrBackend: crispasrBackendForSpeechModel(model.id),
   }
 }
 
 function decodingOf(installed: InstalledModel): string {
   if (isEkko(installed)) return 'ekko'
+  if (installed.model.engine === COHERE_ENGINE_ID) return 'cohere_v2'
   return installed.model.engine === 'hviske'
     ? 'cohere'
     : (whisperDecodingForModel(installed.model.id) ?? 'nt-vad')
@@ -1118,7 +1134,7 @@ const skipReason = !datasetsPresent
   ? `benchmark datasets missing under ${DATASETS}`
   : models.length === 0
     ? found.length === 0
-      ? 'no curated Whisper, Edda, hviske or ekko weights installed'
+      ? 'no curated Whisper, Edda, hviske, ekko or Cohere Transcribe weights installed'
       : 'no installed Speech Model can run (see above)'
     : null
 if (skipReason !== null) console.warn(`[long-audio] skipped: ${skipReason}`)
@@ -1176,7 +1192,8 @@ function checkPromptEcho(
   failures: string[]
 ): void {
   const decoding = decodingOf(installed)
-  if (decoding === 'cohere' || decoding === 'ekko') return
+  if (decoding === 'cohere' || decoding === 'cohere_v2' || decoding === 'ekko')
+    return
   const phrase = echoedPrompt(transcript)
   if (phrase === null) return
   promptEchoes.push({ model: installed.model.id, clip, phrase })
@@ -1667,9 +1684,12 @@ describe('long-audio check', () => {
 
         // Within one word of the legacy argv, or, where decoding variance moved more than
         // one word, no further from the reference than the legacy transcript was. A crispasr
-        // argv check: not for ekko.
+        // argv check: not for ekko, and Cohere Transcribe has no legacy argv.
         for (const clip of shortClips.filter(
-          (c) => !isEkko(installed) && installed.langs.includes(c.lang)
+          (c) =>
+            !isEkko(installed) &&
+            installed.model.engine !== COHERE_ENGINE_ID &&
+            installed.langs.includes(c.lang)
         )) {
           const result = await transcribe(
             request(installed, clip.path, clip.lang)

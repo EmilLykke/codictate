@@ -26,6 +26,7 @@ import {
   DEFAULT_STREAM_CAPABLE_MODEL_ID,
   getSpeechModel,
 } from './speech-models'
+import { speechModelSelectionPatch } from './speech-model-selection'
 import type { FileTranscriptionSettings } from './types'
 
 /** Model ids used below, named so the intent survives a catalog edit. */
@@ -34,6 +35,8 @@ const TRANSCRIBE_ONLY = DEFAULT_MODEL_ID
 const ENGLISH_ONLY = 'small.en-q5_1'
 const HVISKE = 'hviske-v5-tiny-f16'
 const PARAKEET = DEFAULT_STREAM_CAPABLE_MODEL_ID
+/** Cohere Transcribe: 14 languages, Danish not among them, automatic detection allowed. */
+const COHERE = 'cohere-transcribe-2-nano-q8_0'
 
 /** Every reason the heal pass can announce, so a new member cannot arrive untested. */
 const ALL_REASONS: SettingsHealReason[] = [
@@ -1265,5 +1268,114 @@ describe('a selection whose update is pending', () => {
     )
     expect(healed.unchanged).toBe(true)
     expect(healed.settings.speechModelId).toBe(PARAKEET)
+  })
+})
+
+/**
+ * Cohere Transcribe speaks 14 languages and not Danish (ADR-0014). A language it does not
+ * speak is corrected to automatic detection quietly, as a single-language Speech Model's is,
+ * and an explicit write of one is refused.
+ */
+describe('a Speech Model that limits the Transcription Language', () => {
+  test('the heal pass coerces Danish under Cohere Transcribe to auto, quietly', () => {
+    const result = healDictationSettings(
+      settings({ speechModelId: COHERE, transcriptionLanguageId: 'da' }),
+      availability([COHERE])
+    )
+    expect(result.settings.speechModelId).toBe(COHERE)
+    expect(result.settings.transcriptionLanguageId).toBe('auto')
+    expect(result.announcements).toEqual([])
+  })
+
+  test('the heal pass keeps a language Cohere Transcribe speaks', () => {
+    const result = healDictationSettings(
+      settings({ speechModelId: COHERE, transcriptionLanguageId: 'es' }),
+      availability([COHERE])
+    )
+    expect(result.settings.transcriptionLanguageId).toBe('es')
+  })
+
+  test('selecting Cohere Transcribe with Danish set switches the language to auto', () => {
+    const current = settings({ transcriptionLanguageId: 'da' })
+    const patch = speechModelSelectionPatch(current, COHERE)
+    expect(patch).toEqual({
+      speechModelId: COHERE,
+      transcriptionLanguageId: 'auto',
+    })
+    const outcome = applyRunnableDictationPatch(
+      current,
+      patch,
+      availability([COHERE])
+    )
+    expect(outcome.kind).toBe('accepted')
+    expect(outcome.kind === 'accepted' && outcome.settings).toMatchObject({
+      speechModelId: COHERE,
+      transcriptionLanguageId: 'auto',
+    })
+  })
+
+  test('selecting Cohere Transcribe alone with Danish set is healed to auto, not refused', () => {
+    const outcome = applyRunnableDictationPatch(
+      settings({ transcriptionLanguageId: 'da' }),
+      { speechModelId: COHERE },
+      availability([COHERE])
+    )
+    expect(outcome.kind).toBe('accepted')
+    expect(
+      outcome.kind === 'accepted' && outcome.settings.transcriptionLanguageId
+    ).toBe('auto')
+  })
+
+  test('refuses writing Danish under Cohere Transcribe, filed under the Speech Model', () => {
+    const outcome = applyRunnableDictationPatch(
+      settings({ speechModelId: COHERE }),
+      { transcriptionLanguageId: 'da' },
+      availability([COHERE])
+    )
+    expect(outcome.kind).toBe('refused')
+    expect(outcome.kind === 'refused' && outcome.refusedTargets).toEqual([
+      'speech_model',
+    ])
+  })
+
+  test('accepts writing a language Cohere Transcribe speaks, and auto', () => {
+    for (const transcriptionLanguageId of ['de', 'auto']) {
+      const outcome = applyRunnableDictationPatch(
+        settings({ speechModelId: COHERE, transcriptionLanguageId: 'es' }),
+        { transcriptionLanguageId },
+        availability([COHERE])
+      )
+      expect(outcome.kind).toBe('accepted')
+    }
+  })
+
+  test('File Transcription coerces Danish under Cohere Transcribe to auto, and refuses writing it', () => {
+    const healed = healFileTranscriptionSettings(
+      {
+        speechModelId: COHERE,
+        transcriptionLanguageId: 'da',
+        translateToEnglish: false,
+      },
+      {
+        dictationSpeechModelId: DEFAULT_MODEL_ID,
+        translateDefaultLanguageId: 'auto',
+      },
+      availability([COHERE])
+    )
+    expect(healed.settings.transcriptionLanguageId).toBe('auto')
+    const outcome = applyFileTranscriptionSettingsPatch(
+      {
+        speechModelId: COHERE,
+        transcriptionLanguageId: 'auto',
+        translateToEnglish: false,
+      },
+      { transcriptionLanguageId: 'da' },
+      {
+        dictationSpeechModelId: DEFAULT_MODEL_ID,
+        translateDefaultLanguageId: 'auto',
+      },
+      availability([COHERE])
+    )
+    expect(outcome.kind).toBe('refused')
   })
 })

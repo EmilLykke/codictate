@@ -22,13 +22,14 @@
  * See docs/adr/0005-no-runtime-fallbacks-for-dictation.md.
  */
 
-import { HVISKE_CRISPASR_BACKEND, type CrispasrBackendId } from './asr-harness'
+import type { CrispasrBackendId } from './asr-harness'
 import {
   DEFAULT_STREAM_CAPABLE_MODEL_ID,
   EKKO_ENGINE_ID,
   PARAKEET_ENGINE_ID,
   SPEECH_MODELS,
   STREAM_CAPABLE_SPEECH_MODEL_IDS,
+  crispasrBackendForSpeechModel,
   getSpeechModel,
   isEddaSpeechModelId,
   isHviskeSpeechModelId,
@@ -437,8 +438,8 @@ function streamModeReadiness(
 
 /**
  * The Add punctuation switch is offered for hviske alone. Edda's own punctuation is already
- * as good as what the Punctuation Model adds (#85), and every other Speech Model punctuates
- * itself. The ekko Speech Engine (#87) restores punctuation with no switch at all.
+ * as good as what the Punctuation Model adds (#85), and every other Speech Model, Cohere
+ * Transcribe included, punctuates itself. The ekko Speech Engine (#87) restores punctuation with no switch at all.
  */
 export function offersAddPunctuation(speechModelId: string): boolean {
   return isHviskeSpeechModelId(speechModelId)
@@ -658,7 +659,10 @@ export interface RunnableDictationPlan {
   speechModelId: string
   /** The Speech Engine that runs it. */
   engineId: SpeechEngineId
-  /** crispasr `--backend` to pin, or `null` for the default backend. hviske needs `cohere`. */
+  /**
+   * crispasr `--backend` to pin, or `null` for the default backend. hviske needs `cohere`,
+   * Cohere Transcribe `cohere_v2` (`crispasrBackendForSpeechModel`).
+   */
   crispasrBackend: CrispasrBackendId | null
   /**
    * The Transcription Language the run actually uses, which is what stats record. Not always
@@ -928,7 +932,8 @@ export function buildDictationPlan(
 
   // A single-language Speech Model (hviske, Edda) is pinned to its language rather than
   // taking the user's Transcription Language, and hviske GGUF weights load under the
-  // crispasr `cohere` backend alone, so that is pinned too. With the translate swap gone,
+  // crispasr `cohere` backend alone, so that is pinned too (Cohere Transcribe's under
+  // `cohere_v2`). With the translate swap gone,
   // the Speech Model that runs is always the one selected, so nothing can inherit a pin
   // that belongs to a different Speech Model.
   const transcriptionLanguageId =
@@ -939,9 +944,7 @@ export function buildDictationPlan(
     mode,
     speechModelId: selected,
     engineId: model.engine,
-    crispasrBackend: isHviskeSpeechModelId(selected)
-      ? HVISKE_CRISPASR_BACKEND
-      : null,
+    crispasrBackend: crispasrBackendForSpeechModel(selected),
     transcriptionLanguageId,
     languageCode:
       model.engine === PARAKEET_ENGINE_ID

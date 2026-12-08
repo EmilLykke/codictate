@@ -27,8 +27,8 @@ export interface WhisperHarnessCommandOptions {
   translateToEnglish?: boolean
   /**
    * crispasr `--backend` to load the weights with. Omitted for whisper.cpp GGML weights,
-   * which the default backend reads. Set to `cohere` for hviske GGUF weights, which no
-   * other backend can load.
+   * which the default backend reads. Set to `cohere` for hviske GGUF weights and `cohere_v2`
+   * for Cohere Transcribe's, which no other backend can load.
    */
   crispasrBackend?: CrispasrBackendId
   /**
@@ -64,8 +64,9 @@ export interface WhisperHarnessCommandOptions {
  *   passed with `--vad-import`. Edda, and every Whisper Speech Model not yet checked without
  *   `-nt`.
  * - `cohere`: hviske. `-nt` only changes the stdout display on that backend.
+ * - `cohere_v2`: Cohere Transcribe (ADR-0014), always `--transcript-mode clean`.
  */
-export type CrispasrDecoding = 'timestamps' | 'nt-vad' | 'cohere'
+export type CrispasrDecoding = 'timestamps' | 'nt-vad' | 'cohere' | 'cohere_v2'
 
 export interface WhisperHarnessCommand {
   harness: AsrHarnessId
@@ -152,13 +153,14 @@ function crispasrDecoding(
   >
 ): CrispasrDecoding {
   if (options.crispasrBackend === 'cohere') return 'cohere'
+  if (options.crispasrBackend === 'cohere_v2') return 'cohere_v2'
   // An unknown Speech Model id has not been checked either, so it takes Edda's path.
   return whisperDecodingForModel(options.speechModelId) ?? 'nt-vad'
 }
 
 /**
- * The argv for one Whisper or hviske transcription on the crispasr ASR Harness, and the JSON
- * file it writes.
+ * The argv for one Whisper, hviske or Cohere Transcribe transcription on the crispasr ASR
+ * Harness, and the JSON file it writes.
  *
  * Every run writes crispasr's own structured output, `--no-prints -ojf -of <base>`, and
  * Codictate reads the Raw Transcript and the Timed Transcript from `<base>.json`. Never from
@@ -183,11 +185,18 @@ function crispasrDecoding(
  *   which is also Edda's card (`chunk_length_s=30`). crispasr uses imported chunks as written
  *   (no merge, no re-pack), and `--vad-import` turns its VAD on by itself without loading a
  *   VAD model, so there is no `--vad` and no `-vm` (checked on v0.8.41: same transcript with
- *   them, Silero never loaded, nothing downloaded). Also `-sns`, which suppresses non-speech
+ *   them, Silero never loaded, nothing downloaded; on v0.8.57 again nothing downloaded). Also `-sns`, which suppresses non-speech
  *   tokens as OpenAI whisper, faster-whisper and WhisperX do by default, `-bs 5`, from Edda's
  *   model card, and the same `--prompt` as `timestamps` unless the Speech Model opts out
  *   (`ntVadPrompt: false`). Temperature fallback stays on.
  * - `cohere`, hviske: `--backend cohere -nt`. There `-nt` only changes how stdout is printed.
+ * - `cohere_v2`, Cohere Transcribe: `--backend cohere_v2 --transcript-mode clean`, checked on
+ *   v0.8.57. The clean transcript drops fillers, false starts and repetitions (ADR-0014). No
+ *   `-nt`, no VAD, no prompt and no slices: the backend takes the whole recording, cuts audio
+ *   over 35 s itself (an 89 s clip came back as one segment with every word), and writes each
+ *   word's time into the JSON. `--language auto` lets the model detect the language itself,
+ *   with no second model (`cohere_v2` declares `language-detect`), but it does not say which
+ *   one it detected.
  *
  * Translate needs no special-casing. `-tr` was measured equivalent across Harnesses on a
  * translate-capable Speech Model (large-v3, Danish and Spanish FLEURS), and `large-v3-turbo`
@@ -229,6 +238,7 @@ export async function buildWhisperHarnessCommand(
 
   const argv = [binary]
   if (decoding === 'cohere') argv.push('--backend', 'cohere')
+  if (decoding === 'cohere_v2') argv.push('--backend', 'cohere_v2')
   if (decoding === 'nt-vad') argv.push('--backend', 'whisper')
 
   argv.push(
@@ -266,6 +276,7 @@ export async function buildWhisperHarnessCommand(
     if (prompt !== null) argv.push('--prompt', prompt)
   }
   if (decoding === 'cohere') argv.push('-nt')
+  if (decoding === 'cohere_v2') argv.push('--transcript-mode', 'clean')
 
   argv.push('-ojf', '-of', options.jsonOutputBase)
 
@@ -286,7 +297,8 @@ export async function buildWhisperHarnessCommand(
 /**
  * Whether a decode has to know the Detected Language before it starts, to choose its prompt.
  * No for a pinned language, for Translate to English (the English prompt matches its English
- * output whatever was spoken), for a pinned backend (hviske takes no prompt), and for a Speech
+ * output whatever was spoken), for a pinned backend (hviske and Cohere Transcribe take no
+ * prompt; Cohere Transcribe detects the language itself), and for a Speech
  * Model whose `nt-vad` decode runs without the prompt. Asked by the adapter, and by a Dictation
  * that detects while the user is still speaking.
  */
@@ -305,32 +317,48 @@ export function needsLanguageDetection(
   }
   if (asrHarnessLanguageArg(options.language) !== 'auto') return false
   const decoding = crispasrDecoding(options)
-  if (decoding === 'cohere') return false
+  if (decoding === 'cohere' || decoding === 'cohere_v2') return false
   return (
     decoding === 'timestamps' ||
     (options.ntVadPrompt ?? ntVadPromptForModel(options.speechModelId))
   )
 }
 
-/** The `-dl` run that detects the language before an auto-detect decode. */
+/**
+ * The two runs that detect the language before an auto-detect decode (crispasr v0.8.57,
+ * `engines/language-detection.ts`): the Silero VAD's speech segments, then `-dl` on a WAV of
+ * that speech alone, which the caller writes between them.
+ */
 export interface LanguageDetectionCommand {
   binary: string
+  /** `--vad-export-raw`: the speech segments, with the decode's VAD weights and threshold. */
+  vadArgv: string[]
+  /** The segments file `vadArgv` writes. */
+  vadSegmentsPath: string
+  /** Where the caller writes the speech-only WAV that `argv` reads. */
+  speechAudioPath: string
+  /** `-dl` with the decode's own weights. Prints `lang=<code>\t...` on stdout, no JSON. */
   argv: string[]
-  /** The JSON file it writes, with the language in `result.language`. */
-  jsonPath: string
 }
 
 /**
- * The run that detects the spoken language before the decode, or `null` when the decode
+ * The runs that detect the spoken language before the decode, or `null` when the decode
  * needs none (ADR-0011).
  *
  * Under auto-detect the decode cannot take the dictation prompt as it is: Whisper writes the
  * prompt's language over the language it detected, so one prompt for every language turns the
  * other languages into it. So the adapter runs this first, then builds the decode with the
  * detected language pinned, and `dictationPrompt` picks the prompt for it. Detection is the
- * decode's own: one decision on the first 30 s of the speech, with the same VAD the
- * `timestamps` path uses, and it never sees a prompt. It costs a second model load, about
- * 0.6 s.
+ * decode's own: the decode's weights, one decision on the first 30 s of the speech the same
+ * VAD the `timestamps` path uses keeps, and it never sees a prompt.
+ *
+ * crispasr v0.8.57's `-dl` ignores the VAD and, unless told otherwise, loads `ggml-tiny.bin`
+ * from its download cache (and fails offline when that is missing), so the VAD runs on its
+ * own (`--vad-export-raw`, no ASR model) and `-dl` gets `--lid-backend whisper --lid-model`
+ * with the decode's weights and the speech alone (`engines/language-detection.ts`). Measured
+ * on an M4 Max with large-v3-turbo q5_0: 0.12 s for the VAD run and 0.82 s for `-dl`, against
+ * 0.6 s for the one v0.8.41 run. A Dictation detects while the user is still speaking, so
+ * only a short one waits for it.
  *
  * `null` when `needsLanguageDetection` says the decode needs none.
  */
@@ -343,17 +371,12 @@ export async function buildLanguageDetectionCommand(
   const binary = await dependencies.resolveBinary(
     options.harness ?? DEFAULT_ASR_HARNESS
   )
-  const jsonOutputBase = `${options.jsonOutputBase}-language`
+  const vadSegmentsPath = `${options.jsonOutputBase}-speech.json`
+  const speechAudioPath = `${options.jsonOutputBase}-speech.wav`
   return {
     binary,
-    argv: [
+    vadArgv: [
       binary,
-      '-m',
-      options.modelPath,
-      '-t',
-      String(dependencies.threadCount()),
-      '--language',
-      'auto',
       '-f',
       options.audioPath,
       '--no-prints',
@@ -362,11 +385,23 @@ export async function buildLanguageDetectionCommand(
       dependencies.resolveVadModel(),
       '-vt',
       VAD_THRESHOLD,
-      '-dl',
-      '-ojf',
-      '-of',
-      jsonOutputBase,
+      '--vad-export-raw',
+      vadSegmentsPath,
     ],
-    jsonPath: `${jsonOutputBase}.json`,
+    vadSegmentsPath,
+    speechAudioPath,
+    argv: [
+      binary,
+      '-t',
+      String(dependencies.threadCount()),
+      '-f',
+      speechAudioPath,
+      '--no-prints',
+      '-dl',
+      '--lid-backend',
+      'whisper',
+      '--lid-model',
+      options.modelPath,
+    ],
   }
 }

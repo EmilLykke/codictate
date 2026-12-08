@@ -24,6 +24,7 @@ import {
 } from "../../../shared/speech-models";
 import { TRANSCRIPTION_LANGUAGE_OPTIONS } from "../../../shared/transcription-languages";
 import { LanguagePicker } from "../Settings/LanguagePicker";
+import { quantizationTag } from "../Settings/ModelBrowseModal";
 import { InstantTooltip } from "../Common/InstantTooltip";
 import { HomeHistoryTimeline } from "./HomeHistoryTimeline";
 
@@ -72,7 +73,7 @@ const TOGGLE_DIMMED =
 const TRANSLATE_DEFAULT_PLACEHOLDER = "__translate_pick__";
 
 function modelOptionLabel(model: SpeechModel): string {
-  const quantization = model.id.match(/-(q\d+_[0-9a-z]+|f16|f32)$/i)?.[1];
+  const quantization = quantizationTag(model);
   const precision =
     model.engine === PARAKEET_ENGINE_ID
       ? null
@@ -92,7 +93,10 @@ function modelOptionLabel(model: SpeechModel): string {
     label = label.slice(0, -" English".length);
   }
   if (quantization) {
-    label = label.replace(/\s+(?:Q\d+|F\d+)$/i, "");
+    label = label.replace(
+      /\s+(?:Q\d+(?:_[0-9A-Z]+)?(?:\/Q\d+(?:\s+mix)?)?|F\d+)$/i,
+      "",
+    );
   }
 
   return [label, precision, soleLanguageLabel]

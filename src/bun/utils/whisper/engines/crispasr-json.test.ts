@@ -9,13 +9,17 @@ import {
 } from './crispasr-json'
 
 /**
- * Real `-ojf` files from the bundled crispasr v0.8.41, only the absolute model path replaced:
+ * Real `-ojf` files from the bundled crispasr, only the absolute model path replaced. The first
+ * four are from v0.8.41, whose writers v0.8.57 still uses for these paths:
  * - turbo-en.json: large-v3-turbo-q5_0, stock whisper writer, `"` escaped in the text.
  * - small-da-split-utf8.json: small-q5_1 on Danish, stock whisper writer, "Ø" split across
  *   two tokens (`" \xc3"`, `"\x98"`), so the file is not UTF-8 token by token.
  * - edda-da-nt-vad.json: Edda q5_0, `--backend whisper -nt --vad`, dispatcher writer, times
  *   negative and past the end of the 15 s clip.
  * - hviske-da-cohere.json: hviske q5_0, `--backend cohere -nt`, dispatcher writer.
+ * - cohere-transcribe-es-cohere-v2.json, from v0.8.57: Cohere Transcribe 2 Nano q8_0 on a FLEURS
+ *   `es_419` clip, `--backend cohere_v2 --language auto --transcript-mode clean`. Timed `words`
+ *   (accents as raw UTF-8), tokens at -10 ms, `"language":"auto"`: no Detected Language.
  */
 function fixture(name: string): Uint8Array {
   return new Uint8Array(readFileSync(join(import.meta.dir, 'fixtures', name)))
@@ -107,6 +111,36 @@ describe('parseCrispasrJson on real crispasr output', () => {
       { text: 'Som', start: 1.44, end: 1.44 },
       { text: 'i', start: 1.44, end: 1.44 },
       { text: 'alle', start: 1.44, end: 1.84 },
+    ])
+    expect(part.words!.map((w) => w.text).join(' ')).toBe(rawTranscript)
+  })
+
+  test("Cohere Transcribe (cohere_v2): word times from the backend's own words, no Detected Language", () => {
+    const parsed = ok(
+      parseCrispasrJson(fixture('cohere-transcribe-es-cohere-v2.json'))
+    )
+    // crispasr echoes the requested `auto`: the model does not say what it detected.
+    expect(parsed.language).toBe('auto')
+    expect(parsed.segments).toHaveLength(1)
+    // Its tokens are untimed (-10 ms), so none survive.
+    expect(parsed.segments[0].tokens).toEqual([])
+    expect(parsed.segments[0].words).toHaveLength(29)
+
+    const { rawTranscript, timedTranscript } = crispasrTranscript(
+      parsed,
+      'cohere_v2'
+    )
+    expect(rawTranscript).toBe(
+      'Se recomienda enfáticamente a los viajeros que se informen sobre cualquier riesgo del clima extremo en el área que visitan, dado que ello puede afectar sus planes de viaje.'
+    )
+    expect(isTimedTranscript(timedTranscript)).toBe(true)
+    const part = timedTranscript!.parts[0]
+    expect(part.start).toBe(1.91)
+    expect(part.end).toBe(11.89)
+    expect(part.words!.slice(0, 3)).toEqual([
+      { text: 'Se', start: 1.91, end: 2.14 },
+      { text: 'recomienda', start: 2.14, end: 2.75 },
+      { text: 'enfáticamente', start: 2.8, end: 3.63 },
     ])
     expect(part.words!.map((w) => w.text).join(' ')).toBe(rawTranscript)
   })
@@ -215,6 +249,7 @@ describe('crispasrTranscript joins and times', () => {
     start,
     end,
     tokens: [],
+    words: [],
   })
 
   test('Whisper segments with leading spaces join as written, a continued word stays glued', () => {

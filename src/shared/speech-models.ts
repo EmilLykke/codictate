@@ -1,9 +1,15 @@
 /**
  * Speech model catalog: whisper.cpp GGML files (stock Whisper and the Danish Edda), the
  * Parakeet Speech Models (Parakeet V3 and Fluid Speech Pro: GGUF for parakeet.cpp on macOS,
- * Parakeet V3 as ONNX on Windows), hviske (Danish, crispasr cohere backend) and ekko.
+ * Parakeet V3 as ONNX on Windows), Cohere Transcribe (crispasr cohere_v2 backend), hviske
+ * (Danish, crispasr cohere backend) and ekko.
  */
 
+import {
+  COHERE_TRANSCRIBE_CRISPASR_BACKEND,
+  HVISKE_CRISPASR_BACKEND,
+  type CrispasrBackendId,
+} from './asr-harness'
 import type { PlatformRuntime } from './platform'
 import { TRANSCRIPTION_LANGUAGE_OPTIONS } from './transcription-languages'
 
@@ -38,8 +44,14 @@ import { TRANSCRIPTION_LANGUAGE_OPTIONS } from './transcription-languages'
  * `parakeet` runs NVIDIA's Parakeet architecture in `CodictateParakeetHelper`: on parakeet.cpp
  * on macOS (ADR-0013), on parakeet-rs on Windows. It used to be called `whisperkit`, a
  * misnomer from before the helper ran FluidAudio; only stats rows written then still say so.
+ *
+ * `cohere` is Cohere Transcribe (ADR-0014): Cohere Labs' Transcribe 2 weights, which load only
+ * under crispasr's `cohere_v2` backend. Its own Engine for hviske's reasons (weights, backend
+ * and language set all differ from Whisper's), and not hviske's either: hviske is Danish only,
+ * on the older `cohere` backend, and named after its fine-tune.
  */
-export type SpeechEngineId = 'whisper_cpp' | 'parakeet' | 'hviske' | 'ekko'
+export type SpeechEngineId =
+  'whisper_cpp' | 'parakeet' | 'cohere' | 'hviske' | 'ekko'
 
 export type SpeechModelModeSupport = 'normal' | 'stream' | 'both'
 
@@ -146,6 +158,49 @@ export const EKKO_V1_TINY_MIRROR_REVISION =
 
 /** ekko-v1-tiny is Danish only, so a run is pinned to Danish (parakeet-cli takes no language). */
 export const EKKO_TRANSCRIPTION_LANGUAGE_ID = 'da'
+
+/**
+ * Cohere Transcribe 2's GGUF repo, published by crispasr's maintainer. Downloaded from directly,
+ * with no Mirror (ADR-0014): not gated, no conversion, and the commit and each file's sha256
+ * pin the bytes.
+ */
+export const COHERE_TRANSCRIBE_2_REPO_ID = 'cstr/cohere-transcribe-2.0-GGUF'
+
+/** The commit Cohere Transcribe 2 downloads from; each entry's `sha256` is its LFS hash there. */
+export const COHERE_TRANSCRIBE_2_REVISION =
+  '2965d8452a2b9f951439f66bc287ec469a4118af'
+
+/** Cohere Transcribe 2 Nano's GGUF repo, from the same publisher and on the same terms. */
+export const COHERE_TRANSCRIBE_2_NANO_REPO_ID =
+  'cstr/cohere-transcribe-2.0-nano-GGUF'
+
+/** The commit Cohere Transcribe 2 Nano downloads from; each entry's `sha256` is its LFS hash there. */
+export const COHERE_TRANSCRIBE_2_NANO_REVISION =
+  '9a191d6b52e9f34aeb69411cb801c0ec4931f857'
+
+/**
+ * The 14 languages Cohere Transcribe speaks (model card): Arabic, Chinese, Dutch, English,
+ * French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish and Vietnamese.
+ * No Danish or any other Nordic language. Chinese is both Mandarin ids, which share crispasr's
+ * `zh`, so 15 ids name 14 languages.
+ */
+const COHERE_TRANSCRIBE_TRANSCRIPTION_LANGUAGE_IDS = [
+  'ar',
+  'de',
+  'el',
+  'en',
+  'es',
+  'fr',
+  'it',
+  'ja',
+  'ko',
+  'nl',
+  'pl',
+  'pt',
+  'vi',
+  'zh-cn',
+  'zh-tw',
+] as const
 
 /**
  * How crispasr decodes a Whisper Speech Model (ADR-0010).
@@ -770,6 +825,247 @@ export const SPEECH_MODELS: SpeechModel[] = [
     whisperDecoding: 'timestamps',
   },
 
+  // ── Cohere Transcribe ───────────────────────────────────────────────
+  //
+  // Cohere Labs' Transcribe 2 (2.1B) and Transcribe 2 Nano (456M), Apache-2.0, on crispasr's
+  // `cohere_v2` backend (ADR-0014). Every Quantization the upstream GGUF repos publish is a
+  // Speech Model; Nano q8_0 and Transcribe 2 q4_k are curated, the rest browse-only. Downloaded
+  // from upstream at a pinned commit with a sha256 per file, no Mirror.
+  //
+  // 14 languages and no Danish, no Translate to English, no Live Transcription (an
+  // encoder-decoder), and no Punctuation Restoration: the transcript is punctuated and, with
+  // `--transcript-mode clean`, without fillers, false starts or repetitions. crispasr reports
+  // no Detected Language for an automatic run. Word times come from the backend itself.
+  //
+  // `downloadSizeMB` is the exact file size in MiB. `peakRamMB` was measured on an M4 Max with
+  // crispasr v0.8.57 (`/usr/bin/time -l` maximum resident set size, one 12.8 s FLEURS `es_419`
+  // clip): Nano q8_0 702, Transcribe 2 q4_k 1430. The other Quantizations are those figures'
+  // overhead over the file (221 and 236 MiB) added to their own file size, an estimate until a
+  // Benchmark Run measures them. Not benchmarked for accuracy yet (codictate#118).
+  {
+    id: 'cohere-transcribe-2-nano-f16',
+    engine: 'cohere',
+    modeSupport: 'normal',
+    artifactName: 'cohere-transcribe-2-nano-f16.gguf',
+    downloadSizeMB: 876,
+    peakRamMB: 1097,
+    label: 'Cohere Transcribe 2 Nano F16',
+    description:
+      'Cohere Transcribe · 14 languages, no Danish, full precision, largest, 1.1 GB RAM',
+    translationSupport: false,
+    huggingFaceRepoId: COHERE_TRANSCRIBE_2_NANO_REPO_ID,
+    huggingFaceRevision: COHERE_TRANSCRIBE_2_NANO_REVISION,
+    sha256: 'c3dca05556a881d37d9af2aeeb0b0fe90b2c11be9fda668369522524887f824c',
+    supportedTranscriptionLanguageIds:
+      COHERE_TRANSCRIBE_TRANSCRIPTION_LANGUAGE_IDS,
+  },
+  {
+    id: 'cohere-transcribe-2-nano-q8_0',
+    engine: 'cohere',
+    modeSupport: 'normal',
+    artifactName: 'cohere-transcribe-2-nano-q8_0.gguf',
+    downloadSizeMB: 481,
+    peakRamMB: 702,
+    label: 'Cohere Transcribe 2 Nano Q8_0',
+    description:
+      'Cohere Transcribe · 14 languages, no Danish, Q8_0 quantized, about half the size of F16, 702 MB RAM',
+    curated: true,
+    translationSupport: false,
+    huggingFaceRepoId: COHERE_TRANSCRIBE_2_NANO_REPO_ID,
+    huggingFaceRevision: COHERE_TRANSCRIBE_2_NANO_REVISION,
+    sha256: '190d17c4cc5eb57cea55d4b8dae41ec1c033c6f7e8a7bd1efcd526d0cc4e9037',
+    supportedTranscriptionLanguageIds:
+      COHERE_TRANSCRIBE_TRANSCRIPTION_LANGUAGE_IDS,
+  },
+  {
+    id: 'cohere-transcribe-2-nano-q6_k',
+    engine: 'cohere',
+    modeSupport: 'normal',
+    artifactName: 'cohere-transcribe-2-nano-q6_k.gguf',
+    downloadSizeMB: 379,
+    peakRamMB: 600,
+    label: 'Cohere Transcribe 2 Nano Q6_K',
+    description:
+      'Cohere Transcribe · 14 languages, no Danish, Q6_K quantized, a little smaller than Q8_0, 600 MB RAM',
+    translationSupport: false,
+    huggingFaceRepoId: COHERE_TRANSCRIBE_2_NANO_REPO_ID,
+    huggingFaceRevision: COHERE_TRANSCRIBE_2_NANO_REVISION,
+    sha256: '77919e89a45e898e34c73c91a2cecf1d7376ff7aed42422776596a3b3753a968',
+    supportedTranscriptionLanguageIds:
+      COHERE_TRANSCRIBE_TRANSCRIPTION_LANGUAGE_IDS,
+  },
+  {
+    id: 'cohere-transcribe-2-nano-q5_k',
+    engine: 'cohere',
+    modeSupport: 'normal',
+    artifactName: 'cohere-transcribe-2-nano-q5_k.gguf',
+    downloadSizeMB: 323,
+    peakRamMB: 544,
+    label: 'Cohere Transcribe 2 Nano Q5_K',
+    description:
+      'Cohere Transcribe · 14 languages, no Danish, Q5_K quantized, smaller than Q6_K, 544 MB RAM',
+    translationSupport: false,
+    huggingFaceRepoId: COHERE_TRANSCRIBE_2_NANO_REPO_ID,
+    huggingFaceRevision: COHERE_TRANSCRIBE_2_NANO_REVISION,
+    sha256: '3382370e11f8bc6bf69e98873af20fc8fdb04f30bdc57521640f740405f5acbe',
+    supportedTranscriptionLanguageIds:
+      COHERE_TRANSCRIBE_TRANSCRIPTION_LANGUAGE_IDS,
+  },
+  {
+    id: 'cohere-transcribe-2-nano-q5_0',
+    engine: 'cohere',
+    modeSupport: 'normal',
+    artifactName: 'cohere-transcribe-2-nano-q5_0.gguf',
+    downloadSizeMB: 323,
+    peakRamMB: 544,
+    label: 'Cohere Transcribe 2 Nano Q5_0',
+    description:
+      'Cohere Transcribe · 14 languages, no Danish, Q5_0 quantized, the same size as Q5_K, 544 MB RAM',
+    translationSupport: false,
+    huggingFaceRepoId: COHERE_TRANSCRIBE_2_NANO_REPO_ID,
+    huggingFaceRevision: COHERE_TRANSCRIBE_2_NANO_REVISION,
+    sha256: '7e5210d82e3912b26619ab586479a6ba06025fe2bcc65570063792aab4d49b1b',
+    supportedTranscriptionLanguageIds:
+      COHERE_TRANSCRIBE_TRANSCRIPTION_LANGUAGE_IDS,
+  },
+  {
+    id: 'cohere-transcribe-2-nano-q4_k',
+    engine: 'cohere',
+    modeSupport: 'normal',
+    artifactName: 'cohere-transcribe-2-nano-q4_k.gguf',
+    downloadSizeMB: 271,
+    peakRamMB: 491,
+    label: 'Cohere Transcribe 2 Nano Q4_K',
+    description:
+      'Cohere Transcribe · 14 languages, no Danish, Q4_K quantized, smallest, 491 MB RAM',
+    translationSupport: false,
+    huggingFaceRepoId: COHERE_TRANSCRIBE_2_NANO_REPO_ID,
+    huggingFaceRevision: COHERE_TRANSCRIBE_2_NANO_REVISION,
+    sha256: '8371a9b6f043166d2775094de78bf070f949959abb5739be247c5300b8deb3b6',
+    supportedTranscriptionLanguageIds:
+      COHERE_TRANSCRIBE_TRANSCRIPTION_LANGUAGE_IDS,
+  },
+  {
+    id: 'cohere-transcribe-2-f16',
+    engine: 'cohere',
+    modeSupport: 'normal',
+    artifactName: 'cohere-transcribe-2-f16.gguf',
+    downloadSizeMB: 4105,
+    peakRamMB: 4341,
+    label: 'Cohere Transcribe 2 F16',
+    description:
+      'Cohere Transcribe · 14 languages, no Danish, full precision, largest, 4.3 GB RAM',
+    translationSupport: false,
+    huggingFaceRepoId: COHERE_TRANSCRIBE_2_REPO_ID,
+    huggingFaceRevision: COHERE_TRANSCRIBE_2_REVISION,
+    sha256: '2b15a870c4db0a3777143ecb8679b48d27b3aed22b66b4b49a7371444a8f511a',
+    supportedTranscriptionLanguageIds:
+      COHERE_TRANSCRIBE_TRANSCRIPTION_LANGUAGE_IDS,
+  },
+  {
+    id: 'cohere-transcribe-2-q8_0',
+    engine: 'cohere',
+    modeSupport: 'normal',
+    artifactName: 'cohere-transcribe-2-q8_0.gguf',
+    downloadSizeMB: 2207,
+    peakRamMB: 2443,
+    label: 'Cohere Transcribe 2 Q8_0',
+    description:
+      'Cohere Transcribe · 14 languages, no Danish, Q8_0 quantized, about half the size of F16, 2.4 GB RAM',
+    translationSupport: false,
+    huggingFaceRepoId: COHERE_TRANSCRIBE_2_REPO_ID,
+    huggingFaceRevision: COHERE_TRANSCRIBE_2_REVISION,
+    sha256: '4f9e7fa9b5af1f4f993d6984f2218ffa38502a8578dc821f99aecefbea561820',
+    supportedTranscriptionLanguageIds:
+      COHERE_TRANSCRIBE_TRANSCRIPTION_LANGUAGE_IDS,
+  },
+  {
+    id: 'cohere-transcribe-2-q6_k',
+    engine: 'cohere',
+    modeSupport: 'normal',
+    artifactName: 'cohere-transcribe-2-q6_k.gguf',
+    downloadSizeMB: 1716,
+    peakRamMB: 1952,
+    label: 'Cohere Transcribe 2 Q6_K',
+    description:
+      'Cohere Transcribe · 14 languages, no Danish, Q6_K quantized, a little smaller than Q8_0, 2.0 GB RAM',
+    translationSupport: false,
+    huggingFaceRepoId: COHERE_TRANSCRIBE_2_REPO_ID,
+    huggingFaceRevision: COHERE_TRANSCRIBE_2_REVISION,
+    sha256: 'ec82474c15aaa0b071b58fdb94fb989224fd4d44b1916dbcd0038b8d11a35fc9',
+    supportedTranscriptionLanguageIds:
+      COHERE_TRANSCRIBE_TRANSCRIPTION_LANGUAGE_IDS,
+  },
+  {
+    id: 'cohere-transcribe-2-q5_k',
+    engine: 'cohere',
+    modeSupport: 'normal',
+    artifactName: 'cohere-transcribe-2-q5_k.gguf',
+    downloadSizeMB: 1447,
+    peakRamMB: 1683,
+    label: 'Cohere Transcribe 2 Q5_K',
+    description:
+      'Cohere Transcribe · 14 languages, no Danish, Q5_K quantized, smaller than Q6_K, 1.7 GB RAM',
+    translationSupport: false,
+    huggingFaceRepoId: COHERE_TRANSCRIBE_2_REPO_ID,
+    huggingFaceRevision: COHERE_TRANSCRIBE_2_REVISION,
+    sha256: 'f13ebce25f139a2cff7055b185a54238bc63f47f849ca41cedc5592a9761bb41',
+    supportedTranscriptionLanguageIds:
+      COHERE_TRANSCRIBE_TRANSCRIPTION_LANGUAGE_IDS,
+  },
+  {
+    id: 'cohere-transcribe-2-q5_0',
+    engine: 'cohere',
+    modeSupport: 'normal',
+    artifactName: 'cohere-transcribe-2-q5_0.gguf',
+    downloadSizeMB: 1447,
+    peakRamMB: 1683,
+    label: 'Cohere Transcribe 2 Q5_0',
+    description:
+      'Cohere Transcribe · 14 languages, no Danish, Q5_0 quantized, the same size as Q5_K, 1.7 GB RAM',
+    translationSupport: false,
+    huggingFaceRepoId: COHERE_TRANSCRIBE_2_REPO_ID,
+    huggingFaceRevision: COHERE_TRANSCRIBE_2_REVISION,
+    sha256: '8d2d99e7e25647aba22f24abed561cf3effb0c8696d878bd81cb24a35c8b3d2d',
+    supportedTranscriptionLanguageIds:
+      COHERE_TRANSCRIBE_TRANSCRIPTION_LANGUAGE_IDS,
+  },
+  {
+    id: 'cohere-transcribe-2-q4_k-down-q5_k',
+    engine: 'cohere',
+    modeSupport: 'normal',
+    artifactName: 'cohere-transcribe-2-q4_k-down-q5_k.gguf',
+    downloadSizeMB: 1253,
+    peakRamMB: 1489,
+    label: 'Cohere Transcribe 2 Q4_K/Q5_K mix',
+    description:
+      'Cohere Transcribe · 14 languages, no Danish, Q4_K with Q5_K down projections, a little larger than Q4_K, 1.5 GB RAM',
+    translationSupport: false,
+    huggingFaceRepoId: COHERE_TRANSCRIBE_2_REPO_ID,
+    huggingFaceRevision: COHERE_TRANSCRIBE_2_REVISION,
+    sha256: '0fb90b30b175b2febd6dd1f655fe9dafa7373d34c7e35afa5e64c08440f190bb',
+    supportedTranscriptionLanguageIds:
+      COHERE_TRANSCRIBE_TRANSCRIPTION_LANGUAGE_IDS,
+  },
+  {
+    id: 'cohere-transcribe-2-q4_k',
+    engine: 'cohere',
+    modeSupport: 'normal',
+    artifactName: 'cohere-transcribe-2-q4_k.gguf',
+    downloadSizeMB: 1194,
+    peakRamMB: 1430,
+    label: 'Cohere Transcribe 2 Q4_K',
+    description:
+      'Cohere Transcribe · 14 languages, no Danish, Q4_K quantized, smallest, 1.4 GB RAM',
+    curated: true,
+    translationSupport: false,
+    huggingFaceRepoId: COHERE_TRANSCRIBE_2_REPO_ID,
+    huggingFaceRevision: COHERE_TRANSCRIBE_2_REVISION,
+    sha256: '1d20179c4e6a1025b88be8b688e0fd3889064d81e78ba035c5dc9d1e1a722960',
+    supportedTranscriptionLanguageIds:
+      COHERE_TRANSCRIBE_TRANSCRIPTION_LANGUAGE_IDS,
+  },
+
   // ── hviske (Danish) ─────────────────────────────────────────────────
   //
   // One entry per Quantization the Mirror carries, because different Quantizations of
@@ -1026,6 +1322,12 @@ export const LEGACY_PARAKEET_ENGINE_ID = 'whisperkit'
  */
 export const EKKO_ENGINE_ID = 'ekko' satisfies SpeechEngineId
 
+/**
+ * The Cohere Transcribe Speech Engine id (Cohere Labs' Transcribe 2 weights on crispasr's
+ * `cohere_v2` backend, ADR-0014). Literal-typed like `PARAKEET_ENGINE_ID`.
+ */
+export const COHERE_ENGINE_ID = 'cohere' satisfies SpeechEngineId
+
 export const SPEECH_MODEL_IDS = SPEECH_MODELS.map((m) => m.id)
 
 export function getSpeechModel(id: string): SpeechModel | undefined {
@@ -1062,6 +1364,30 @@ export function isHviskeSpeechModelId(id: string): boolean {
   return getSpeechModel(id)?.engine === 'hviske'
 }
 
+/** True for the Cohere Transcribe Speech Models, which run under crispasr `--backend cohere_v2`. */
+export function isCohereTranscribeSpeechModelId(id: string): boolean {
+  return getSpeechModel(id)?.engine === COHERE_ENGINE_ID
+}
+
+/**
+ * The crispasr `--backend` a Speech Model's weights load under, or `null` for the default
+ * (whisper.cpp GGML) and for the Speech Engines that do not run on crispasr. Decided per
+ * Speech Engine, here and nowhere else: the Dictation Plan carries it, and the benchmark asks
+ * the same function.
+ */
+export function crispasrBackendForSpeechModel(
+  speechModelId: string
+): CrispasrBackendId | null {
+  switch (getSpeechModel(speechModelId)?.engine) {
+    case 'hviske':
+      return HVISKE_CRISPASR_BACKEND
+    case 'cohere':
+      return COHERE_TRANSCRIBE_CRISPASR_BACKEND
+    default:
+      return null
+  }
+}
+
 /** True for the Danish Edda Speech Models, the Whisper ones served from the Edda Mirror. */
 export function isEddaSpeechModelId(id: string): boolean {
   return getSpeechModel(id)?.huggingFaceRepoId === EDDA_MIRROR_REPO_ID
@@ -1092,14 +1418,14 @@ export function speechModelMakesTimedTranscript(
   if (model === undefined) return false
   if (model.engine === 'whisper_cpp')
     return whisperDecodingForModel(speechModelId) === 'timestamps'
-  return true // Parakeet (both platforms), hviske and ekko
+  return true // Parakeet (both platforms), Cohere Transcribe, hviske and ekko
 }
 
 /**
  * Whether this Speech Model's Timed Transcript times each word on `platform`, rather than
  * whole parts inside which word times are only estimated (by character), so short Captions
- * can drift from the speech. hviske (crispasr `cohere` tokens) and ekko time words;
- * Parakeet does on macOS (parakeet.cpp word timings) and times sentences on Windows; Whisper
+ * can drift from the speech. hviske (crispasr `cohere` tokens), Cohere Transcribe (the
+ * `cohere_v2` backend's own `words`) and ekko time words; Parakeet does on macOS (parakeet.cpp word timings) and times sentences on Windows; Whisper
  * Speech Models time segments, or nothing.
  */
 export function speechModelTimesEachWord(
@@ -1107,6 +1433,7 @@ export function speechModelTimesEachWord(
   platform: PlatformRuntime
 ): boolean {
   switch (getSpeechModel(speechModelId)?.engine) {
+    case 'cohere':
     case 'hviske':
     case 'ekko':
       return true
@@ -1121,7 +1448,8 @@ export function speechModelTimesEachWord(
  * The one Transcription Language a Speech Model's weights can produce, which a run pins
  * instead of taking the user's setting, or `null` when the setting decides.
  *
- * hviske, Edda and ekko declare Danish alone. Parakeet declares 25, and the stock Whisper entries
+ * hviske, Edda and ekko declare Danish alone. Parakeet declares 25, Cohere Transcribe 15 ids
+ * (14 languages), and the stock Whisper entries
  * declare nothing - the English-only ones predate the field and transcribe whatever
  * language they are told, which is why `.en` is not read here.
  */
@@ -1147,7 +1475,7 @@ export function whisperModelDownloadUrl(artifactName: string): string {
  * Direct file URL for a single-file Speech Model (whisper.cpp GGML, a GGUF).
  *
  * A model naming a Mirror (`huggingFaceRepoId`: hviske, Edda, ekko, the Parakeet GGUFs on
- * macOS) downloads from it, at its
+ * macOS), or Cohere Transcribe's upstream repo, downloads from it, at its
  * `huggingFaceRevision` where it has one; the stock Whisper weights come from
  * `ggerganov/whisper.cpp` at `WHISPER_CPP_MODELS_REVISION`.
  */
@@ -1176,6 +1504,41 @@ export function transcriptionLanguageAllowedForModel(
   const list = model?.supportedTranscriptionLanguageIds
   if (!list?.length) return true
   return (list as readonly string[]).includes(transcriptionLanguageId)
+}
+
+/**
+ * Whether the user's Transcription Language reaches this Speech Model and has to be one it
+ * lists: a list of more than one language, on an engine that takes a language. Cohere
+ * Transcribe alone today. Not Whisper (no list: every language), not a single-language model
+ * (pinned, the setting is ignored), and not Parakeet (it detects for itself and takes no
+ * language, so a stored one outside its list is harmless in a Batch Dictation). The heal pass
+ * keeps the setting inside the list for exactly these.
+ */
+export function speechModelLimitsTranscriptionLanguages(
+  speechModelId: string
+): boolean {
+  const list = getSpeechModel(speechModelId)?.supportedTranscriptionLanguageIds
+  return (
+    list !== undefined &&
+    list.length > 1 &&
+    !speechModelLocksTranscriptionLanguage(speechModelId)
+  )
+}
+
+/**
+ * The Transcription Language options to offer with this Speech Model, in picker order:
+ * Auto-detect first, then every language `transcriptionLanguageAllowedForModel` allows. All of
+ * them for Whisper and an unknown id; Auto-detect and the 14 languages (15 ids) for Cohere
+ * Transcribe; Auto-detect and Danish for a Danish-only model; Auto-detect and its 25 for a
+ * Parakeet Speech Model, though `speechModelLocksTranscriptionLanguage` keeps that one on
+ * Auto-detect.
+ */
+export function transcriptionLanguageOptionsForModel(
+  speechModelId: string
+): { id: string; label: string }[] {
+  return TRANSCRIPTION_LANGUAGE_OPTIONS.filter((option) =>
+    transcriptionLanguageAllowedForModel(speechModelId, option.id)
+  )
 }
 
 /** When switching model, normalize stored transcription language (Parakeet → always auto). */
@@ -1232,8 +1595,10 @@ export const CURATED_SPEECH_MODELS = SPEECH_MODELS.filter((m) => m.curated)
 
 /**
  * Model families in the order the browse modal lists them, best first: the Whisper sizes,
- * then the Danish-only models by accuracy (Edda, ekko, hviske). A family is the Model ID with
- * its Quantization suffix and `.en` removed. A new family is one entry here.
+ * then Cohere Transcribe (larger first; not benchmarked yet, so after Whisper rather than
+ * ranked against it), then the Danish-only models by accuracy (Edda, ekko, hviske). A family
+ * is the Model ID with its Quantization suffix and `.en` removed. A new family is one entry
+ * here.
  */
 const BROWSE_FAMILY_ORDER: readonly string[] = [
   'large-v3',
@@ -1244,13 +1609,20 @@ const BROWSE_FAMILY_ORDER: readonly string[] = [
   'small',
   'base',
   'tiny',
+  'cohere-transcribe-2',
+  'cohere-transcribe-2-nano',
   'edda-v0.2',
   'ekko-v1-tiny',
   'hviske-v5-tiny',
 ]
 
-/** The Quantization suffix of a Model ID, as `parseModelTags` reads it; none means full. */
-const QUANTIZATION_SUFFIX = /-(q(\d+)_[0-9a-z]+|f16|f32)$/
+/**
+ * The Quantization suffix of a Model ID, as `parseModelTags` reads it; none means full. Cohere
+ * Transcribe 2's `q4_k-down-q5_k` (q4_k with its down projections at q5_k) is one suffix, and
+ * sorts as 4 bits.
+ */
+const QUANTIZATION_SUFFIX =
+  /-(q(\d+)_[0-9a-z]+(?:-down-q\d+_[0-9a-z]+)?|f16|f32)$/
 
 /**
  * Browse order for two Speech Models: family as `BROWSE_FAMILY_ORDER` lists it, then a
@@ -1291,8 +1663,8 @@ function browseSortKey(model: SpeechModel): [number, number, number] {
  * Everything the browse ("download more") modal offers: the Speech Models a user has to go
  * looking for rather than the curated few the main Settings list shows.
  *
- * That is every non-curated whisper.cpp Quantization (Edda's included), all five hviske
- * Quantizations and ekko.
+ * That is every non-curated whisper.cpp Quantization (Edda's included), every non-curated
+ * Cohere Transcribe Quantization, all five hviske Quantizations and ekko.
  * hviske and ekko are named by engine instead of riding the `!curated` test, because neither
  * is a `whisper_cpp` model and neither is ever curated - a Danish-only model does not
  * belong in the list every user scans, but it does belong somewhere reachable.
@@ -1304,6 +1676,7 @@ function browseSortKey(model: SpeechModel): [number, number, number] {
 export const BROWSABLE_SPEECH_MODELS = SPEECH_MODELS.filter(
   (m) =>
     (m.engine === 'whisper_cpp' && !m.curated) ||
+    (m.engine === COHERE_ENGINE_ID && !m.curated) ||
     m.engine === 'hviske' ||
     m.engine === EKKO_ENGINE_ID
 ).sort(compareBrowseOrder)

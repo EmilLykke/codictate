@@ -451,6 +451,43 @@ describe('buildWhisperHarnessCommand', () => {
     expect(command.decoding).toBe('cohere')
   })
 
+  test('Cohere Transcribe pins cohere_v2 and the clean transcript, with no VAD, slices or prompt', async () => {
+    for (const language of [null, 'es']) {
+      const command = await buildWhisperHarnessCommand(
+        {
+          ...common,
+          speechModelId: 'cohere-transcribe-2-nano-q8_0',
+          modelPath: '/models/cohere-transcribe-2-nano-q8_0.gguf',
+          language,
+          crispasrBackend: 'cohere_v2',
+        },
+        dependencies
+      )
+      expect(command.argv).toEqual([
+        '/test/bin/crispasr',
+        '--backend',
+        'cohere_v2',
+        '-m',
+        '/models/cohere-transcribe-2-nano-q8_0.gguf',
+        '-t',
+        '8',
+        '--language',
+        language ?? 'auto',
+        '-f',
+        '/audio/input.wav',
+        '--no-prints',
+        '--transcript-mode',
+        'clean',
+        '-ojf',
+        '-of',
+        '/tmp/run/transcript',
+      ])
+      expect(command.crispasrBackend).toBe('cohere_v2')
+      expect(command.decoding).toBe('cohere_v2')
+      expect(command.vadImportPath).toBeNull()
+    }
+  })
+
   test('a Windows binary and paths pass through unchanged', async () => {
     const command = await buildWhisperHarnessCommand(
       {
@@ -527,17 +564,11 @@ describe('buildLanguageDetectionCommand', () => {
       dependencies
     )
 
-  test('auto-detect runs -dl first, with the timestamps VAD and no prompt', async () => {
+  test("auto-detect exports the speech with the timestamps VAD, then runs -dl on it with the decode's weights", async () => {
     expect(await detection({})).toEqual({
       binary: '/test/bin/crispasr',
-      argv: [
+      vadArgv: [
         '/test/bin/crispasr',
-        '-m',
-        '/models/turbo.bin',
-        '-t',
-        '8',
-        '--language',
-        'auto',
         '-f',
         '/audio/input.wav',
         '--no-prints',
@@ -546,12 +577,25 @@ describe('buildLanguageDetectionCommand', () => {
         '/test/bin/ggml-silero-v6.2.0.bin',
         '-vt',
         '0.25',
-        '-dl',
-        '-ojf',
-        '-of',
-        '/tmp/run/transcript-language',
+        '--vad-export-raw',
+        '/tmp/run/transcript-speech.json',
       ],
-      jsonPath: '/tmp/run/transcript-language.json',
+      vadSegmentsPath: '/tmp/run/transcript-speech.json',
+      speechAudioPath: '/tmp/run/transcript-speech.wav',
+      // crispasr v0.8.57's `-dl` would otherwise load ggml-tiny.bin from its download cache.
+      argv: [
+        '/test/bin/crispasr',
+        '-t',
+        '8',
+        '-f',
+        '/tmp/run/transcript-speech.wav',
+        '--no-prints',
+        '-dl',
+        '--lid-backend',
+        'whisper',
+        '--lid-model',
+        '/models/turbo.bin',
+      ],
     })
   })
 
@@ -564,7 +608,7 @@ describe('buildLanguageDetectionCommand', () => {
     expect(command?.argv).not.toContain('--backend')
   })
 
-  test('nothing to detect: a pinned language, Translate to English, hviske, or no prompt on nt-vad', async () => {
+  test('nothing to detect: a pinned language, Translate to English, hviske, Cohere Transcribe, or no prompt on nt-vad', async () => {
     expect(await detection({ language: 'da' })).toBeNull()
     expect(await detection({ language: 'en' })).toBeNull()
     expect(await detection({ translateToEnglish: true })).toBeNull()
@@ -572,6 +616,13 @@ describe('buildLanguageDetectionCommand', () => {
       await detection({
         speechModelId: 'hviske-v5-tiny-q5_0',
         crispasrBackend: 'cohere',
+      })
+    ).toBeNull()
+    // Cohere Transcribe detects the language itself, from `--language auto`.
+    expect(
+      await detection({
+        speechModelId: 'cohere-transcribe-2-q4_k',
+        crispasrBackend: 'cohere_v2',
       })
     ).toBeNull()
     expect(

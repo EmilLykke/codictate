@@ -312,6 +312,7 @@ export function fileTranscriptionRequest(
 const PUBLIC_ENGINE_NAME: Record<SpeechEngineId, PublicSpeechEngineName> = {
   whisper_cpp: 'whisper',
   parakeet: 'parakeet',
+  cohere: 'cohere',
   hviske: 'hviske',
   ekko: 'ekko',
 }

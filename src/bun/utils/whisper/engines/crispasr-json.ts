@@ -37,6 +37,11 @@ export interface CrispasrSegment extends CrispasrTimedText {
    * whose tokens `crispasrTranscript` reads.
    */
   tokens: CrispasrTimedText[]
+  /**
+   * The segment's timed words in order, from the `words` array the `cohere_v2` backend writes
+   * (crispasr v0.8.57; its tokens there carry no times). Empty when the writer gave none.
+   */
+  words: CrispasrTimedText[]
 }
 
 export type CrispasrJsonParse =
@@ -140,13 +145,15 @@ function offsetsSeconds(value: unknown): { start: number; end: number } | null {
   return { start: from / 1000, end: to / 1000 }
 }
 
-function segmentTokens(raw: unknown): CrispasrTimedText[] {
+/** Timed texts from a `tokens` or `words` array: entries without usable `offsets` dropped. */
+function timedTexts(raw: unknown): CrispasrTimedText[] {
   if (!Array.isArray(raw)) return []
   const out: CrispasrTimedText[] = []
   for (const token of raw) {
     if (!isObject(token) || typeof token.text !== 'string') continue
     const times = offsetsSeconds(token.offsets)
-    if (times === null) continue
+    // `cohere_v2` writes -10 ms for a token it did not time.
+    if (times === null || times.start < 0 || times.end < 0) continue
     out.push({
       text: decodeUtf8(stringBytes(token.text), false) ?? '',
       ...times,
@@ -209,7 +216,12 @@ export function parseCrispasrJson(bytes: Uint8Array): CrispasrJsonParse {
       }
     }
     const times = offsetsSeconds(raw.offsets) ?? { start: NaN, end: NaN }
-    segments.push({ text, ...times, tokens: segmentTokens(raw.tokens) })
+    segments.push({
+      text,
+      ...times,
+      tokens: timedTexts(raw.tokens),
+      words: timedTexts(raw.words),
+    })
   }
 
   return { ok: true, segments, language: reportedLanguage(root) }
@@ -261,8 +273,9 @@ const GLUED_SENTENCE_END = /(\p{Ll}[.!?])(?=\p{Lu})/gu
  * `nt-vad` each segment is one slice decoded on its own, so two always meet at a word
  * boundary, and a sentence end glued to the next capital inside a segment gets its space.
  * The Timed Transcript is `null` on the `nt-vad` path: with `-nt` the segment times are not
- * usable (Edda's come back negative), so nothing is built from them. Only hviske (`cohere`)
- * gets word times. On `timestamps` the VAD leaves token times in its own compressed timeline
+ * usable (Edda's come back negative), so nothing is built from them. hviske (`cohere`) gets
+ * word times from its tokens, and Cohere Transcribe (`cohere_v2`) from the backend's own
+ * `words`. On `timestamps` the VAD leaves token times in its own compressed timeline
  * (whisper.cpp #4046), so parts carry segment times and no words (ADR-0011).
  */
 export function crispasrTranscript(
@@ -290,7 +303,12 @@ export function crispasrTranscript(
     text: segment.text,
     start: segment.start,
     end: segment.end,
-    words: decoding === 'cohere' ? wordsOf(segment.tokens) : undefined,
+    words:
+      decoding === 'cohere'
+        ? wordsOf(segment.tokens)
+        : decoding === 'cohere_v2'
+          ? segment.words.map((word) => ({ ...word }))
+          : undefined,
   }))
   return {
     rawTranscript,

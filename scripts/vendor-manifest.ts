@@ -23,8 +23,12 @@ export const LLAMA_VERSION = "b11496";
 export const LLAMA_RELEASE_BASE =
   `https://github.com/ggml-org/llama.cpp/releases/download/${LLAMA_VERSION}`;
 
-/** CrispASR, the default ASR Harness. Single prebuilt binary, also the only runtime for Cohere ASR weights. */
-export const CRISPASR_VERSION = "v0.8.41";
+/**
+ * CrispASR, the default ASR Harness. Single prebuilt binary, also the only runtime for Cohere
+ * ASR weights: hviske on the `cohere` backend and Cohere Transcribe on `cohere_v2`, which
+ * v0.8.57 added (ADR-0014).
+ */
+export const CRISPASR_VERSION = "v0.8.57";
 export const CRISPASR_RELEASE_BASE =
   `https://github.com/CrispStrobe/CrispASR/releases/download/${CRISPASR_VERSION}`;
 
@@ -116,20 +120,29 @@ export const CRISPASR_BUNDLE_SUBDIR = "crispasr";
 
 export const CRISPASR_MACOS_ARCHIVE: VendorArchive = {
   asset: "crispasr-macos.tar.gz",
-  sha256: "e3c1f1be6493f6247dfc11d9209b8287e3955f5a4012c3c2c56465dad6282823",
+  sha256: "f2a9e7a78eb6bf75182b59f8a25ffb8969096eb107c29d6f39f7a407c6b54e8d",
   stripPrefix: "crispasr-macos",
 };
 
 /** Vulkan variant, matching the Vulkan-on Windows build of llama-completion. */
 export const CRISPASR_WINDOWS_ARCHIVE: VendorArchive = {
   asset: "crispasr-windows-x86_64-vulkan.zip",
-  sha256: "146a38edb97a83fbc1b526e7767d3e25ab03bf6f4118c41342eda09abe9af6a0",
+  sha256: "71170db79c9d0e42f1d652a98eabca19198e5eaceb517201437c9d28a38db568",
   stripPrefix: "crispasr-windows-x86_64-vulkan",
 };
 
-/** The single `@rpath` dylib `crispasr` links against (C2PA content credentials). */
+/**
+ * The single `@rpath` dylib `crispasr` links against (C2PA content credentials), checked with
+ * `otool -L` on v0.8.57.
+ */
 export const CRISPASR_MACOS_DYLIBS = ["libc2pa_c.dylib"];
 
+/**
+ * What `crispasr.exe` and its DLLs import from the archive (PE import tables, checked on
+ * v0.8.57): `crispasr.dll`, `ggml.dll`, `ggml-base.dll`, `ggml-cpu.dll`, and `ggml-vulkan.dll`
+ * through `ggml.dll`. `whisper.dll` is a byte copy of `crispasr.dll` that nothing in v0.8.57
+ * imports; it stays as it was. Everything else is Windows or the VC++ runtime.
+ */
 export const CRISPASR_WINDOWS_DLLS = [
   "crispasr.dll",
   "whisper.dll",

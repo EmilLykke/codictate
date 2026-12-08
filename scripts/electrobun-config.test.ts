@@ -126,6 +126,23 @@ describe("the app bundle carries the Parakeet Speech Models' licences", () => {
 });
 
 /**
+ * Cohere Transcribe's weights are Apache-2.0 and downloaded from upstream with no Mirror
+ * (ADR-0014): no licence folder is bundled, and NOTICE carries the attribution.
+ */
+describe("NOTICE attributes Cohere Transcribe", () => {
+  test("to Cohere Labs under the Apache License 2.0, at the pinned upstream revisions", async () => {
+    const notice = await Bun.file(join(import.meta.dir, "..", "NOTICE")).text();
+    const paragraph = notice.replace(/\s+/g, " ");
+    expect(paragraph).toContain(
+      "Cohere Transcribe 2 and Cohere Transcribe 2 Nano are by Cohere Labs",
+    );
+    expect(paragraph).toContain("under the Apache License 2.0");
+    expect(paragraph).toContain("2965d8452a2b9f951439f66bc287ec469a4118af");
+    expect(paragraph).toContain("9a191d6b52e9f34aeb69411cb801c0ec4931f857");
+  });
+});
+
+/**
  * onnxruntime-node's `dist/binding.js` requires its binding at
  * `../bin/napi-v6/<platform>/<arch>/onnxruntime_binding.node`, relative to the module that
  * runs. In the app that module is the bundled main process, `Resources/app/bun/index.js`,

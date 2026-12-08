@@ -3,6 +3,7 @@ import type { AppSettings } from "../../../../shared/types";
 import {
   SPEECH_MODELS,
   BROWSABLE_SPEECH_MODELS,
+  COHERE_ENGINE_ID,
   EKKO_ENGINE_ID,
   PARAKEET_ENGINE_ID,
   speechModelOfferedOn,
@@ -52,9 +53,22 @@ export function SectionModels({
       ),
     [modelAvailability],
   );
+  // The curated Cohere Transcribe Speech Models (Nano q8_0 and Transcribe 2 q4_k), plus any
+  // other Quantization the user downloaded from the browse modal, so it can be removed here
+  // (the same reasoning as hviske above).
+  const platform = settings.capabilities.platform;
+  const cohereModels = useMemo(
+    () =>
+      SPEECH_MODELS.filter(
+        (m) =>
+          m.engine === COHERE_ENGINE_ID &&
+          speechModelOfferedOn(m, platform) &&
+          (m.curated || modelAvailability[m.id]),
+      ),
+    [modelAvailability, platform],
+  );
   // Parakeet V3 and Fluid Speech Pro, each where this platform offers it (Fluid Speech Pro is
   // macOS only for now).
-  const platform = settings.capabilities.platform;
   const parakeetModels = useMemo(
     () =>
       SPEECH_MODELS.filter(
@@ -63,6 +77,14 @@ export function SectionModels({
       ),
     [platform],
   );
+
+  // What the browse row promises: the browsable models not already in a list above.
+  const hiddenBrowsableCount = useMemo(() => {
+    const shown = new Set(
+      [...whisperModels, ...cohereModels, ...parakeetModels].map((m) => m.id),
+    );
+    return BROWSABLE_SPEECH_MODELS.filter((m) => !shown.has(m.id)).length;
+  }, [whisperModels, cohereModels, parakeetModels]);
 
   return (
     <div className="min-w-0">
@@ -112,27 +134,25 @@ export function SectionModels({
           onCancelDownload={onCancelDownload}
           onDelete={onModelDelete}
         />
-        <button
-          type="button"
-          onClick={() => setIsBrowseOpen(true)}
-          className="flex items-center gap-1.5 mt-3 text-[13px] text-overlay/40 hover:text-accent-blue/70 transition-colors cursor-pointer"
-        >
-          Browse more models
-          <svg
-            width="13"
-            height="13"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M5 12h14" />
-            <path d="m12 5 7 7-7 7" />
-          </svg>
-        </button>
       </div>
+
+      {cohereModels.length > 0 && (
+        <div className="mb-8">
+          <h2 className="text-[14px] text-overlay/48 font-medium uppercase tracking-wider mb-3">
+            Cohere Transcribe
+          </h2>
+          <ModelPicker
+            value={settings.speechModelId}
+            models={cohereModels}
+            modelAvailability={modelAvailability}
+            downloadProgress={downloadProgress}
+            onSelect={onModelSelect}
+            onDownload={onModelDownload}
+            onCancelDownload={onCancelDownload}
+            onDelete={onModelDelete}
+          />
+        </div>
+      )}
 
       <div className="mb-8">
         <h2 className="text-[14px] text-overlay/48 font-medium uppercase tracking-wider mb-3">
@@ -151,6 +171,11 @@ export function SectionModels({
         />
       </div>
 
+      <BrowseModelsRow
+        hiddenCount={hiddenBrowsableCount}
+        onOpen={() => setIsBrowseOpen(true)}
+      />
+
       <ModelBrowseModal
         isOpen={isBrowseOpen}
         onClose={() => setIsBrowseOpen(false)}
@@ -161,5 +186,70 @@ export function SectionModels({
         onCancelDownload={onCancelDownload}
       />
     </div>
+  );
+}
+
+/**
+ * The way into the browse modal, at the end of the section: a full-width row in the model
+ * cards' language so it reads as part of the list rather than a footnote.
+ *
+ * Radii are concentric: the card's 12px corner minus its 6px inset is the tile's 6px.
+ */
+function BrowseModelsRow({
+  hiddenCount,
+  onOpen,
+}: {
+  hiddenCount: number;
+  onOpen: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-haspopup="dialog"
+      className="group flex w-full items-center gap-3.5 rounded-xl border border-overlay/10 bg-surface-1 p-1.5 pr-4 text-left outline-none cursor-pointer transition-[scale,border-color,background-color] duration-150 ease-[cubic-bezier(0.2,0,0,1)] hover:border-overlay/16 hover:bg-surface-2 active:scale-[0.96] focus-visible:ring-2 focus-visible:ring-accent-blue/40 motion-reduce:transition-none motion-reduce:active:scale-100"
+    >
+      <span className="flex size-11 shrink-0 items-center justify-center rounded-md bg-accent-blue/12 text-accent-blue/85 transition-colors duration-150 group-hover:bg-accent-blue/18">
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
+          <path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z" />
+          <path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65" />
+          <path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65" />
+        </svg>
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-semibold text-overlay/80">
+          Browse all models
+        </span>
+        <span className="mt-0.5 block truncate text-[13px] text-overlay/45 tabular-nums">
+          {hiddenCount > 0
+            ? `${hiddenCount} more · every Whisper size, Danish models, Cohere Transcribe`
+            : "Every model is already listed above"}
+        </span>
+      </span>
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+        className="shrink-0 text-overlay/35 transition-[color,translate] duration-150 ease-[cubic-bezier(0.2,0,0,1)] group-hover:translate-x-0.5 group-hover:text-overlay/60 motion-reduce:transition-none"
+      >
+        <path d="m9 18 6-6-6-6" />
+      </svg>
+    </button>
   );
 }

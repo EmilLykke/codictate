@@ -10,7 +10,7 @@ The Mirror is live:
 
 All five Quantizations the source repo publishes are mirrored and verified. hviske is
 wired into the app . All five Quantizations appear in the browse modal
-("Browse more models" in Settings), none is marked `curated`, so a user who wants Danish
+("Browse all models" in Settings), none is marked `curated`, so a user who wants Danish
 opens browse and picks their own size and speed trade-off.
 
 `scripts/mirror-hviske.ts` is what created it, and it is what you re-run if the Mirror
@@ -106,7 +106,7 @@ now that crispasr is the ASR Harness. See
 **Windows: backend confirmed, end-to-end run still missing.** The `cohere` backend is
 compiled into the Windows binary Codictate actually ships. That was checked against the
 pinned artifact: `crispasr-windows-x86_64-vulkan.zip` from CrispASR v0.8.29, and again
-from v0.8.41 when the pin moved, sha256 matching the pin in
+from v0.8.41 and v0.8.57 when the pin moved, sha256 matching the pin in
 `scripts/vendor-manifest.ts`, then inspected for strings and symbols
 in `crispasr.exe` and `crispasr.dll`. Its `--backend` help lists `cohere` as an accepted
 value, `--no-punctuation` documents itself as applying to `(canary, cohere)`, and the

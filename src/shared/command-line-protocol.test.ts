@@ -298,6 +298,7 @@ describe('error codes', () => {
 test('public engine names', () => {
   expect(publicEngineName('whisper_cpp')).toBe('whisper')
   expect(publicEngineName('parakeet')).toBe('parakeet')
+  expect(publicEngineName('cohere')).toBe('cohere')
   expect(publicEngineName('hviske')).toBe('hviske')
   expect(publicEngineName('ekko')).toBe('ekko')
 })

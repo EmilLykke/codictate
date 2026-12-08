@@ -8,7 +8,10 @@ import {
   RECOMMENDED_DANISH_SPEECH_MODEL_ID,
 } from "../../../shared/speech-models";
 import { MODEL_RATINGS } from "../../../shared/model-ratings";
-import { TRANSCRIPTION_LANGUAGE_OPTIONS } from "../../../shared/transcription-languages";
+import {
+  TRANSCRIPTION_LANGUAGE_OPTIONS,
+  whisperCodeForTranscriptionId,
+} from "../../../shared/transcription-languages";
 
 /**
  * The tags shown beside a Speech Model: its Quantization, then what it can transcribe.
@@ -30,19 +33,34 @@ import { TRANSCRIPTION_LANGUAGE_OPTIONS } from "../../../shared/transcription-la
 export function parseModelTags(model: SpeechModel): string[] {
   const tags: string[] = [];
 
-  const qMatch = model.id.match(/-(q\d+_[0-9a-z]+|f16|f32)$/);
-  if (qMatch) tags.push(qMatch[1]);
-  else tags.push("full");
+  tags.push(quantizationTag(model) ?? "full");
 
+  // A model that lists its languages says how many: Cohere Transcribe speaks 14 and no
+  // Danish, so "Multilingual" would promise more than it does. Whisper lists none.
   const soleLanguageId = soleTranscriptionLanguageId(model);
+  const languageCount = listedLanguageCount(model);
   if (soleLanguageId === "en") tags.push("\u{1F1EC}\u{1F1E7} (only)");
   else if (soleLanguageId)
     tags.push(transcriptionLanguageLabel(soleLanguageId));
+  else if (languageCount > 1) tags.push(`${languageCount} languages`);
   else tags.push("Multilingual");
 
   if (model.id.includes("-tdrz")) tags.push("TDRZ");
 
   return tags;
+}
+
+/**
+ * The Quantization a Model ID ends in (`q5_0`, `q6_k`, `f16`), or null for full precision.
+ *
+ * Cohere Transcribe 2 also ships `q4_k-down-q5_k`: q4_k with its down projections kept at
+ * q5_k. Read with the plain pattern alone it would claim to be `q5_k`, so the mix is
+ * matched first and shown as both halves.
+ */
+export function quantizationTag(model: SpeechModel): string | null {
+  const mixed = model.id.match(/-(q\d+_[0-9a-z]+)-down-(q\d+_[0-9a-z]+)$/);
+  if (mixed) return `${mixed[1]}/${mixed[2]}`;
+  return model.id.match(/-(q\d+_[0-9a-z]+|f16|f32)$/)?.[1] ?? null;
 }
 
 /**
@@ -65,6 +83,15 @@ export function soleTranscriptionLanguageId(model: SpeechModel): string | null {
 export function accuracyStatLabel(model: SpeechModel): string {
   const soleLanguageId = soleTranscriptionLanguageId(model);
   return soleLanguageId ? `accuracy (${soleLanguageId})` : "accuracy";
+}
+
+/**
+ * How many languages a Speech Model lists, counting picker variants of one language
+ * (Mandarin CN and TW) once; 0 when it lists none, as Whisper does.
+ */
+export function listedLanguageCount(model: SpeechModel): number {
+  const ids = model.supportedTranscriptionLanguageIds ?? [];
+  return new Set(ids.map((id) => whisperCodeForTranscriptionId(id) ?? id)).size;
 }
 
 /** The display name for a language id, falling back to the raw id if it is not in the list. */

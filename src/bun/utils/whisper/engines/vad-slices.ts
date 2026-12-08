@@ -502,7 +502,7 @@ export function planVadSlices(
 }
 
 /**
- * crispasr's `--vad-import` "chunks" file, as text (crispasr v0.8.41, `crispasr_parse_vad_slices`).
+ * crispasr's `--vad-import` "chunks" file, as text (crispasr v0.8.41 and v0.8.57, `crispasr_parse_vad_slices`).
  *
  * No `chunk_cs`: an imported file that has one is checked against `--chunk-seconds` and warns
  * on every run when they differ, and an absent one counts as unknown.

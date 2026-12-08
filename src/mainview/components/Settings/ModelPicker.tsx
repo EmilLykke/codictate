@@ -9,10 +9,12 @@ import {
   parakeetSupportedLanguagesTooltipText,
 } from "../../../shared/speech-models";
 import { MODEL_RATINGS } from "../../../shared/model-ratings";
+import { TRANSCRIPTION_LANGUAGE_OPTIONS } from "../../../shared/transcription-languages";
 import { InstantTooltip } from "../Common/InstantTooltip";
 import {
   RecommendedBadge,
   accuracyStatLabel,
+  listedLanguageCount,
   parseModelTags,
 } from "./ModelBrowseModal";
 
@@ -52,7 +54,26 @@ const SHORT_DESC: Record<string, string> = {
   // that run's average peak RSS.
   "ekko-v1-tiny-q5_0":
     "Danish only, fastest Danish, adds punctuation. 300 MB RAM.",
+  // The two curated Cohere Transcribe Speech Models (ADR-0014). Not benchmarked yet, so
+  // they compare only with each other. No Nordic language, so Danish is called out.
+  "cohere-transcribe-2-nano-q8_0": "Small and quick. 14 languages, no Danish.",
+  "cohere-transcribe-2-q4_k":
+    "Larger and more accurate. 14 languages, no Danish.",
 };
+
+/**
+ * The tooltip listing a Speech Model's languages, A to Z. Parakeet keeps its own shared
+ * wording; anything else that lists several (Cohere Transcribe) gets this one.
+ */
+function supportedLanguagesTooltipText(model: SpeechModel): string {
+  if (model.engine === PARAKEET_ENGINE_ID)
+    return parakeetSupportedLanguagesTooltipText(model.label);
+  const ids = new Set<string>(model.supportedTranscriptionLanguageIds ?? []);
+  const labels = TRANSCRIPTION_LANGUAGE_OPTIONS.filter((o) =>
+    ids.has(o.id),
+  ).map((o) => o.label);
+  return `${model.label} supports ${listedLanguageCount(model)} languages:\n${labels.join(", ")}.`;
+}
 
 function StatBar({
   label,
@@ -137,6 +158,13 @@ export function ModelPicker({
         const isMultilang =
           !model.supportedTranscriptionLanguageIds ||
           model.supportedTranscriptionLanguageIds.length > 1;
+        // A model that lists its languages says how many, except Parakeet, whose
+        // description already does. Whisper lists none and stays "Multi-language".
+        const languageCount = listedLanguageCount(model);
+        const languagesLabel =
+          languageCount > 1 && model.engine !== PARAKEET_ENGINE_ID
+            ? `${languageCount} languages`
+            : "Multi-language";
 
         return (
           <div
@@ -235,12 +263,10 @@ export function ModelPicker({
                         <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
                         <path d="M2 12h20" />
                       </svg>
-                      Multi-language
-                      {model.engine === PARAKEET_ENGINE_ID && (
+                      {languagesLabel}
+                      {languageCount > 1 && (
                         <InstantTooltip
-                          text={parakeetSupportedLanguagesTooltipText(
-                            model.label,
-                          )}
+                          text={supportedLanguagesTooltipText(model)}
                           side="bottom"
                           tooltipClassName="pointer-events-auto w-[min(100vw-2rem,26rem)] max-h-[min(55vh,22rem)] overflow-y-auto whitespace-pre-line"
                         >

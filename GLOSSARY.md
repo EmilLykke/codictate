@@ -34,7 +34,7 @@ _Avoid_: audio device, input device
 
 ## Speech
 
-**Speech Engine** - the recognition system a Dictation is transcribed by, as the user sees it: Whisper, Parakeet, hviske, or ekko.
+**Speech Engine** - the recognition system a Dictation is transcribed by, as the user sees it: Whisper, Parakeet, Cohere Transcribe, hviske, or ekko.
 
 **Parakeet** - the Speech Engine running NVIDIA's Parakeet TDT architecture: on parakeet.cpp on macOS, and on parakeet-rs on Windows for now. Its Speech Models are Parakeet V3, NVIDIA's original multilingual weights, and Fluid Speech Pro, FluidVoice's fine-tune of them (macOS only for now). Both speak the same 25 European languages and can do everything Parakeet can. In the UI, bare "Parakeet" means NVIDIA's original alone; Fluid Speech Pro is always called by its own name.
 _Avoid_: whisperkit, FluidAudio (the engine's old code id and its old runtime)
@@ -43,11 +43,14 @@ _Avoid_: whisperkit, FluidAudio (the engine's old code id and its old runtime)
 
 **hviske** - the Danish-only Speech Engine, running the mirrored `syvai/hviske-v5-tiny` weights. A Speech Engine in its own right rather than a Whisper Speech Model, because its weights, its backend and its language support all differ. See `docs/adr/0004-hviske-danish-ungated.md`.
 
+**Cohere Transcribe** - the Speech Engine running Cohere Labs' Transcribe 2 weights. Its Speech Models are Cohere Transcribe 2 and Cohere Transcribe 2 Nano, the smaller one. Both speak 14 languages (Arabic, Chinese, Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish and Vietnamese) and no Nordic language, and they cannot Translate to English. Their Raw Transcript is always the clean one, without fillers, false starts or repeated words. hviske descends from an earlier Cohere release but is never called Cohere Transcribe, and it is not one of its Speech Models.
+_Avoid_: Cohere (alone), cohere_v2 (the backend's code name)
+
 **ekko** - the Danish-only Speech Engine running `RyeAI/ekko-v1-tiny`. Its own Speech Engine for the same reasons as hviske: its weights, its ASR Harness and its language support all differ from Whisper's. Though the model is a Parakeet architecture, it is never called Parakeet, which names the Parakeet Speech Engine, and it is not a Parakeet Speech Model. Its Raw Transcript has no punctuation or capitals, so Punctuation Restoration always follows it.
 
 **Edda** - a Danish-only Whisper Speech Model: `danish-foundation-models/edda-v0.2`, a fine-tune of large-v3-turbo, converted to GGML by Codictate and served from a Mirror. Unlike hviske it is not its own Speech Engine, because its weights load on the default crispasr backend like any other Whisper Speech Model; only its language is pinned. See `docs/EDDA_MIRROR.md`.
 
-**ASR Harness** - the specific binary and CLI contract used to execute a Speech Engine. There are two: `crispasr` executes Whisper and hviske, and `parakeet-cli` (parakeet.cpp) executes ekko. On macOS, parakeet.cpp also runs Parakeet, though inside the Parakeet Native Helper rather than as a Harness of its own. Harness is an internal concept and is never exposed to end users. See `docs/adr/0002-asr-harness-abstraction.md`.
+**ASR Harness** - the specific binary and CLI contract used to execute a Speech Engine. There are two: `crispasr` executes Whisper, hviske and Cohere Transcribe, and `parakeet-cli` (parakeet.cpp) executes ekko. On macOS, parakeet.cpp also runs Parakeet, though inside the Parakeet Native Helper rather than as a Harness of its own. Harness is an internal concept and is never exposed to end users. See `docs/adr/0002-asr-harness-abstraction.md`.
 
 **Speech Engine Adapter** - the uniform way Codictate asks any Speech Engine for a transcription, so that a caller does not need to know whether the answer comes from an ASR Harness or from a Native Helper. Covers Batch Dictation only: Live Transcription is a session rather than a question, so it is not asked through an Adapter.
 
@@ -59,7 +62,7 @@ _Avoid_: whisperkit, FluidAudio (the engine's old code id and its old runtime)
 
 **Quantization** - the precision variant of a Speech Model (`q4_k`, `q5_0`, `f16`). Different Quantizations of the same weights are separate Speech Models with separate Model IDs.
 
-**Curated Speech Model** - a Speech Model Codictate offers in the main Settings list. Everything else is reachable only through the browse modal ("Browse more models" in Settings). Curation is a recommendation Codictate stands behind, not a capability difference.
+**Curated Speech Model** - a Speech Model Codictate offers in the main Settings list. Everything else is reachable only through the browse modal ("Browse all models" in Settings). Curation is a recommendation Codictate stands behind, not a capability difference.
 
 **Transcription Language** - the language the user has fixed for recognition, or automatic detection.
 

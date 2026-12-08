@@ -39,6 +39,8 @@ import {
   DEFAULT_MODEL_ID,
   coerceTranscriptionLanguageIdForModel,
   isValidSpeechModelId,
+  speechModelLimitsTranscriptionLanguages,
+  transcriptionLanguageAllowedForModel,
 } from './speech-models'
 import { isValidTranscriptionLanguageId } from './transcription-languages'
 import type {
@@ -151,6 +153,21 @@ export function healDictationSettings(
       'speech_model_not_installed',
       `Speech Model switched to ${modelLabel(DEFAULT_MODEL_ID)} because the ${previous} weights are no longer installed.`
     )
+  }
+
+  // Quiet, like the File Transcription Settings' language: a Speech Model that takes the
+  // Transcription Language from a list of its own (Cohere Transcribe, 14 languages and no
+  // Danish) cannot be handed one outside it, so that one becomes automatic detection. Only
+  // those: Parakeet ignores the setting in a Batch Dictation and its Live Transcription is
+  // judged below, and a single-language Speech Model is pinned whatever the setting says.
+  if (
+    speechModelLimitsTranscriptionLanguages(next.speechModelId) &&
+    !transcriptionLanguageAllowedForModel(
+      next.speechModelId,
+      next.transcriptionLanguageId
+    )
+  ) {
+    next.transcriptionLanguageId = 'auto'
   }
 
   // The same readiness the webview is shipped, asked here about the *corrected* settings.
@@ -324,6 +341,24 @@ export function applyRunnableDictationPatch(
     patch.speechModelId !== undefined &&
     patch.speechModelId !== current.speechModelId &&
     speechModelUpdatePending(patch.speechModelId, availability)
+  ) {
+    return {
+      kind: 'refused',
+      refusedTargets: ['speech_model'],
+      announcements: [],
+    }
+  }
+  // A Transcription Language the selected Speech Model cannot take is refused, not coerced,
+  // when the patch asks for it: the heal pass would quietly make it automatic. Filed under the
+  // Speech Model whose languages it falls outside, as the File Transcription write does.
+  const mergedSpeechModelId = patch.speechModelId ?? current.speechModelId
+  if (
+    patch.transcriptionLanguageId !== undefined &&
+    speechModelLimitsTranscriptionLanguages(mergedSpeechModelId) &&
+    !transcriptionLanguageAllowedForModel(
+      mergedSpeechModelId,
+      patch.transcriptionLanguageId
+    )
   ) {
     return {
       kind: 'refused',

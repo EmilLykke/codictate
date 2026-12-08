@@ -19,6 +19,7 @@ import { DropdownSelect } from "../Common/DropdownSelect";
 import { HealNotices } from "../Common/HealNotices";
 import { Switch } from "../Common/Switch";
 import { LanguagePicker } from "../Settings/LanguagePicker";
+import { quantizationTag } from "../Settings/ModelBrowseModal";
 import { CARD, LINK } from "./transcribe-styles";
 
 const LABEL = "text-[13px] text-overlay/45";
@@ -32,7 +33,7 @@ function modelOptionLabel(
     (other) => other.id !== model.id && other.label === model.label,
   );
   if (!shared) return model.label;
-  const quantization = model.id.match(/-(q\d+_[0-9a-z]+|f16|f32)$/i)?.[1];
+  const quantization = quantizationTag(model);
   return `${model.label} · ${quantization?.toUpperCase() ?? "Full precision"}`;
 }
 

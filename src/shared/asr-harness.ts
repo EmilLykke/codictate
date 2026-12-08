@@ -3,7 +3,7 @@
  *
  * There are two Harnesses, each the only one for the Speech Engines that run on it:
  *
- * - `crispasr` runs Whisper (Edda included) and hviske, and is the default. The benchmark
+ * - `crispasr` runs Whisper (Edda included), hviske and Cohere Transcribe, and is the default. The benchmark
  *   settled it against the `whisper-cli` Harness Codictate used to ship: faster in 9 of 9
  *   comparisons (median 1.58x), lower peak memory on all three Speech Models, and WER at
  *   parity (4.68% vs 4.78% mean). `whisper-cli` has since been retired, so nothing is built
@@ -36,9 +36,10 @@ export function isAsrHarnessId(value: unknown): value is AsrHarnessId {
  * crispasr `--backend` values Codictate names. The vendored binary compiles in ~107
  * backends; only the ones we deliberately drive belong here.
  *
- * `cohere` is the backend that can load hviske GGUF weights.
+ * `cohere` is the backend that can load hviske GGUF weights. `cohere_v2` (crispasr v0.8.57)
+ * loads Cohere Transcribe 2 and 2 Nano (ADR-0014); the older `cohere` cannot.
  */
-export const CRISPASR_BACKEND_IDS = ['cohere'] as const
+export const CRISPASR_BACKEND_IDS = ['cohere', 'cohere_v2'] as const
 
 export type CrispasrBackendId = (typeof CRISPASR_BACKEND_IDS)[number]
 
@@ -47,6 +48,12 @@ export const HVISKE_ASR_HARNESS: AsrHarnessId = 'crispasr'
 
 /** The crispasr backend that hviske Speech Models require. */
 export const HVISKE_CRISPASR_BACKEND: CrispasrBackendId = 'cohere'
+
+/** The Harness the Cohere Transcribe Speech Engine requires. */
+export const COHERE_TRANSCRIBE_ASR_HARNESS: AsrHarnessId = 'crispasr'
+
+/** The crispasr backend Cohere Transcribe Speech Models require. */
+export const COHERE_TRANSCRIBE_CRISPASR_BACKEND: CrispasrBackendId = 'cohere_v2'
 
 /** The Harness the ekko Speech Engine requires. */
 export const EKKO_ASR_HARNESS: AsrHarnessId = 'parakeet-cli'

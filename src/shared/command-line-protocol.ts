@@ -116,11 +116,13 @@ export type ControlLine = { type: 'stop' } | { type: 'cancel' }
 // ── Events ───────────────────────────────────────────────────────────────
 
 /** The Speech Engine names the command line shows; the internal ids never leave the app. */
-export type PublicEngineName = 'whisper' | 'parakeet' | 'hviske' | 'ekko'
+export type PublicEngineName =
+  'whisper' | 'parakeet' | 'cohere' | 'hviske' | 'ekko'
 
 const PUBLIC_ENGINE_NAMES: Record<SpeechEngineId, PublicEngineName> = {
   whisper_cpp: 'whisper',
   parakeet: 'parakeet',
+  cohere: 'cohere',
   hviske: 'hviske',
   ekko: 'ekko',
 }

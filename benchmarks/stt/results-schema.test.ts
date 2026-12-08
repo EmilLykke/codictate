@@ -352,6 +352,9 @@ describe("harnessBucketForModel", () => {
     expect(harnessBucketForModel("hviske-v5-tiny-q5_0", "whisper-cli")).toBe(
       "crispasr",
     );
+    expect(
+      harnessBucketForModel("cohere-transcribe-2-nano-q8_0", "whisper-cli"),
+    ).toBe("crispasr");
     expect(harnessBucketForModel("large-v3-turbo-q5_0", "crispasr")).toBe(
       "crispasr",
     );

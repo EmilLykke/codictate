@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import {
   BROWSABLE_SPEECH_MODELS,
+  COHERE_ENGINE_ID,
   CURATED_SPEECH_MODELS,
   DEFAULT_MODEL_ID,
   EKKO_ENGINE_ID,
@@ -10,13 +11,21 @@ import {
   RECOMMENDED_MULTILINGUAL_SPEECH_MODEL_ID,
   SPEECH_MODELS,
   STREAM_CAPABLE_SPEECH_MODEL_IDS,
+  coerceTranscriptionLanguageIdForModel,
   compareBrowseOrder,
+  crispasrBackendForSpeechModel,
   getSpeechModel,
   pinnedTranscriptionLanguageId,
   singleFileModelDownloadUrl,
+  speechModelLimitsTranscriptionLanguages,
+  speechModelMakesTimedTranscript,
   speechModelOfferedOn,
   speechModelTimesEachWord,
+  supportsStreamMode,
+  transcriptionLanguageAllowedForModel,
+  transcriptionLanguageOptionsForModel,
 } from './speech-models'
+import { TRANSCRIPTION_LANGUAGE_OPTIONS } from './transcription-languages'
 
 /**
  * The two Parakeet Speech Models (ADR-0013): NVIDIA's Parakeet V3 under the id it always had,
@@ -94,8 +103,9 @@ describe('the Parakeet Speech Models', () => {
 
 /**
  * The browse modal lists best first: Whisper by family (large-v3 down to tiny), a size's
- * multilingual entries before its `.en` ones, full precision before q8 before q5; then the
- * Danish-only models by accuracy: Edda, ekko, hviske.
+ * multilingual entries before its `.en` ones, full precision before q8 before q5; then Cohere
+ * Transcribe's non-curated Quantizations, Transcribe 2 before Nano; then the Danish-only models
+ * by accuracy: Edda, ekko, hviske.
  */
 describe('BROWSABLE_SPEECH_MODELS', () => {
   it('lists the best models first', () => {
@@ -129,6 +139,17 @@ describe('BROWSABLE_SPEECH_MODELS', () => {
       'tiny.en',
       'tiny.en-q8_0',
       'tiny.en-q5_1',
+      'cohere-transcribe-2-f16',
+      'cohere-transcribe-2-q8_0',
+      'cohere-transcribe-2-q6_k',
+      'cohere-transcribe-2-q5_k',
+      'cohere-transcribe-2-q5_0',
+      'cohere-transcribe-2-q4_k-down-q5_k',
+      'cohere-transcribe-2-nano-f16',
+      'cohere-transcribe-2-nano-q6_k',
+      'cohere-transcribe-2-nano-q5_k',
+      'cohere-transcribe-2-nano-q5_0',
+      'cohere-transcribe-2-nano-q4_k',
       'edda-v0.2-f16',
       'edda-v0.2-q8_0',
       'edda-v0.2-q5_0',
@@ -281,5 +302,184 @@ describe('speechModelTimesEachWord', () => {
     expect(speechModelTimesEachWord('large-v3-turbo-q5_0', 'macos')).toBe(false)
     expect(speechModelTimesEachWord('edda-v0.2-q5_0', 'macos')).toBe(false)
     expect(speechModelTimesEachWord('no-such-model', 'macos')).toBe(false)
+  })
+})
+
+/**
+ * Cohere Transcribe (ADR-0014, codictate#118): 13 Speech Models on crispasr's `cohere_v2`,
+ * downloaded from the upstream GGUF repos at a pinned commit, with no Mirror.
+ */
+describe('the Cohere Transcribe Speech Models', () => {
+  const cohere = SPEECH_MODELS.filter((m) => m.engine === COHERE_ENGINE_ID)
+  const NANO_Q8 = 'cohere-transcribe-2-nano-q8_0'
+  const FULL_Q4 = 'cohere-transcribe-2-q4_k'
+
+  it('are every upstream Quantization, Model ID = file name', () => {
+    expect(COHERE_ENGINE_ID).toBe('cohere')
+    expect(cohere.map((m) => m.id)).toEqual([
+      'cohere-transcribe-2-nano-f16',
+      'cohere-transcribe-2-nano-q8_0',
+      'cohere-transcribe-2-nano-q6_k',
+      'cohere-transcribe-2-nano-q5_k',
+      'cohere-transcribe-2-nano-q5_0',
+      'cohere-transcribe-2-nano-q4_k',
+      'cohere-transcribe-2-f16',
+      'cohere-transcribe-2-q8_0',
+      'cohere-transcribe-2-q6_k',
+      'cohere-transcribe-2-q5_k',
+      'cohere-transcribe-2-q5_0',
+      'cohere-transcribe-2-q4_k-down-q5_k',
+      'cohere-transcribe-2-q4_k',
+    ])
+    for (const model of cohere) {
+      expect(model.artifactName).toBe(`${model.id}.gguf`)
+      expect(model.sha256).toMatch(/^[0-9a-f]{64}$/)
+      expect(model.label.startsWith('Cohere Transcribe 2 ')).toBe(true)
+      // The glossary avoids bare "Cohere", and user-facing copy has no em dashes.
+      expect(model.description.startsWith('Cohere Transcribe · ')).toBe(true)
+      expect(model.description).not.toContain('\u2014')
+    }
+    expect(new Set(cohere.map((m) => m.label)).size).toBe(cohere.length)
+  })
+
+  it('curates Nano q8_0 and Transcribe 2 q4_k, and browses the rest', () => {
+    expect(cohere.filter((m) => m.curated).map((m) => m.id)).toEqual([
+      NANO_Q8,
+      FULL_Q4,
+    ])
+    const browsable = BROWSABLE_SPEECH_MODELS.map((m) => m.id)
+    for (const model of cohere) {
+      expect(browsable.includes(model.id)).toBe(!model.curated)
+    }
+  })
+
+  it('download from the pinned upstream commits', () => {
+    expect(singleFileModelDownloadUrl(getSpeechModel(NANO_Q8)!)).toBe(
+      'https://huggingface.co/cstr/cohere-transcribe-2.0-nano-GGUF/resolve/9a191d6b52e9f34aeb69411cb801c0ec4931f857/cohere-transcribe-2-nano-q8_0.gguf'
+    )
+    expect(getSpeechModel(NANO_Q8)!.sha256).toBe(
+      '190d17c4cc5eb57cea55d4b8dae41ec1c033c6f7e8a7bd1efcd526d0cc4e9037'
+    )
+    expect(singleFileModelDownloadUrl(getSpeechModel(FULL_Q4)!)).toBe(
+      'https://huggingface.co/cstr/cohere-transcribe-2.0-GGUF/resolve/2965d8452a2b9f951439f66bc287ec469a4118af/cohere-transcribe-2-q4_k.gguf'
+    )
+    expect(getSpeechModel(FULL_Q4)!.sha256).toBe(
+      '1d20179c4e6a1025b88be8b688e0fd3889064d81e78ba035c5dc9d1e1a722960'
+    )
+  })
+
+  it('carry their file size and the RAM measured for the two curated ones', () => {
+    expect(getSpeechModel(NANO_Q8)!.downloadSizeMB).toBe(481)
+    expect(getSpeechModel(NANO_Q8)!.peakRamMB).toBe(702)
+    expect(getSpeechModel(FULL_Q4)!.downloadSizeMB).toBe(1194)
+    expect(getSpeechModel(FULL_Q4)!.peakRamMB).toBe(1430)
+  })
+
+  it('run on cohere_v2, batch only, no Translate, with word times', () => {
+    for (const model of cohere) {
+      expect(crispasrBackendForSpeechModel(model.id)).toBe('cohere_v2')
+      expect(supportsStreamMode(model)).toBe(false)
+      expect(model.translationSupport).toBe(false)
+      expect(speechModelMakesTimedTranscript(model.id)).toBe(true)
+      expect(speechModelTimesEachWord(model.id, 'macos')).toBe(true)
+      expect(speechModelTimesEachWord(model.id, 'windows')).toBe(true)
+    }
+    expect(crispasrBackendForSpeechModel('hviske-v5-tiny-q5_0')).toBe('cohere')
+    expect(crispasrBackendForSpeechModel('large-v3-turbo-q5_0')).toBeNull()
+    expect(crispasrBackendForSpeechModel('parakeet-tdt-0.6b-v3')).toBeNull()
+  })
+
+  it('speak 14 languages, no Danish, and are not pinned', () => {
+    const languages = getSpeechModel(NANO_Q8)!.supportedTranscriptionLanguageIds
+    expect(languages).toEqual([
+      'ar',
+      'de',
+      'el',
+      'en',
+      'es',
+      'fr',
+      'it',
+      'ja',
+      'ko',
+      'nl',
+      'pl',
+      'pt',
+      'vi',
+      'zh-cn',
+      'zh-tw',
+    ])
+    expect(pinnedTranscriptionLanguageId(NANO_Q8)).toBeNull()
+    expect(transcriptionLanguageAllowedForModel(NANO_Q8, 'auto')).toBe(true)
+    expect(transcriptionLanguageAllowedForModel(NANO_Q8, 'es')).toBe(true)
+    expect(transcriptionLanguageAllowedForModel(NANO_Q8, 'da')).toBe(false)
+  })
+
+  it('switching to one with Danish selected coerces to automatic, a language it speaks stays', () => {
+    expect(coerceTranscriptionLanguageIdForModel(FULL_Q4, 'da')).toBe('auto')
+    expect(coerceTranscriptionLanguageIdForModel(FULL_Q4, 'sv')).toBe('auto')
+    expect(coerceTranscriptionLanguageIdForModel(FULL_Q4, 'de')).toBe('de')
+    expect(coerceTranscriptionLanguageIdForModel(FULL_Q4, 'auto')).toBe('auto')
+  })
+})
+
+describe('speechModelLimitsTranscriptionLanguages', () => {
+  it('is Cohere Transcribe alone: not Whisper, a pinned model or Parakeet', () => {
+    expect(
+      speechModelLimitsTranscriptionLanguages('cohere-transcribe-2-nano-q8_0')
+    ).toBe(true)
+    expect(speechModelLimitsTranscriptionLanguages('large-v3-turbo-q5_0')).toBe(
+      false
+    )
+    expect(speechModelLimitsTranscriptionLanguages('hviske-v5-tiny-q5_0')).toBe(
+      false
+    )
+    expect(speechModelLimitsTranscriptionLanguages('edda-v0.2-q5_0')).toBe(
+      false
+    )
+    expect(
+      speechModelLimitsTranscriptionLanguages('parakeet-tdt-0.6b-v3')
+    ).toBe(false)
+    expect(speechModelLimitsTranscriptionLanguages('no-such-model')).toBe(false)
+  })
+})
+
+describe('transcriptionLanguageOptionsForModel', () => {
+  const ids = (speechModelId: string) =>
+    transcriptionLanguageOptionsForModel(speechModelId).map((o) => o.id)
+
+  it('offers Auto-detect first and every language to Whisper', () => {
+    expect(transcriptionLanguageOptionsForModel('large-v3-turbo-q5_0')).toEqual(
+      TRANSCRIPTION_LANGUAGE_OPTIONS
+    )
+  })
+
+  it("offers Auto-detect and Cohere Transcribe's 14 languages, in picker order", () => {
+    const offered = transcriptionLanguageOptionsForModel(
+      'cohere-transcribe-2-q4_k'
+    )
+    expect(offered[0]).toEqual({ id: 'auto', label: 'Auto-detect' })
+    expect(offered.map((o) => o.label)).toEqual([
+      'Auto-detect',
+      'Arabic',
+      'Dutch',
+      'English',
+      'French',
+      'German',
+      'Greek',
+      'Italian',
+      'Japanese',
+      'Korean',
+      'Mandarin (CN)',
+      'Mandarin (TW)',
+      'Polish',
+      'Portuguese',
+      'Spanish',
+      'Vietnamese',
+    ])
+    expect(ids('cohere-transcribe-2-q4_k')).not.toContain('da')
+  })
+
+  it('offers Auto-detect and Danish to a Danish-only model', () => {
+    expect(ids('hviske-v5-tiny-q5_0')).toEqual(['auto', 'da'])
   })
 })

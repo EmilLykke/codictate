@@ -9,12 +9,14 @@
  */
 
 import {
+  COHERE_TRANSCRIBE_ASR_HARNESS,
   DEFAULT_ASR_HARNESS,
   EKKO_ASR_HARNESS,
   HVISKE_ASR_HARNESS,
   type AsrHarnessId,
 } from "../../src/shared/asr-harness";
 import {
+  COHERE_ENGINE_ID,
   EKKO_ENGINE_ID,
   PARAKEET_ENGINE_ID,
   getSpeechModel,
@@ -237,7 +239,7 @@ export function flattenDatasetResults(
 /**
  * Which Harness bucket a model's results belong in.
  *
- * Three Speech Engines ignore the run's selected Harness, and all are recorded under
+ * Four Speech Engines ignore the run's selected Harness, and all are recorded under
  * the Harness that actually produced the numbers rather than the one that was asked
  * for:
  *
@@ -247,6 +249,8 @@ export function flattenDatasetResults(
  * - hviske GGUF weights load only under crispasr's cohere backend, so `runner.ts`
  *   forces that Harness. Recording an hviske result under any other selected Harness
  *   would attribute crispasr's measurement to a Harness that never ran it.
+ * - Cohere Transcribe GGUF weights load only under crispasr's cohere_v2 backend, so it
+ *   is filed under crispasr for the same reason as hviske.
  * - ekko GGUF weights load only in parakeet-cli, which the ekko adapter always runs and
  *   no Run can select, so ekko lands in the `parakeet-cli` bucket for the same reason.
  */
@@ -258,6 +262,8 @@ export function harnessBucketForModel(
     return DEFAULT_HARNESS_LABEL;
   }
   if (isHviskeSpeechModelId(modelId)) return HVISKE_ASR_HARNESS;
+  if (getSpeechModel(modelId)?.engine === COHERE_ENGINE_ID)
+    return COHERE_TRANSCRIBE_ASR_HARNESS;
   if (getSpeechModel(modelId)?.engine === EKKO_ENGINE_ID)
     return EKKO_ASR_HARNESS;
   return harness;

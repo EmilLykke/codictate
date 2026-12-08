@@ -34,6 +34,16 @@ Moondream Parakeet Ultra. It is downloaded as a q4_k GGUF from Codictate's
 Mirror. Its NOTICE and license are distributed in licenses/fluid-speech-pro
 (docs/licenses/fluid-speech-pro in source).
 
+The optional Speech Models Cohere Transcribe 2 and Cohere Transcribe 2 Nano are
+by Cohere Labs (CohereLabs/cohere-transcribe-2.0 and
+CohereLabs/cohere-transcribe-2.0-nano), under the Apache License 2.0. They are
+downloaded unchanged, as GGUF conversions for CrispASR, from
+https://huggingface.co/cstr/cohere-transcribe-2.0-GGUF at revision
+2965d8452a2b9f951439f66bc287ec469a4118af and
+https://huggingface.co/cstr/cohere-transcribe-2.0-nano-GGUF at revision
+9a191d6b52e9f34aeb69411cb801c0ec4931f857. Codictate does not redistribute them.
+The Apache License 2.0 is in LICENSE.
+
 The ekko Speech Engine runs on parakeet.cpp (parakeet-cli) v0.6.1, Copyright (c)
 2026 the parakeet.cpp authors, under the MIT License. On macOS the Parakeet
 Speech Engine also runs on parakeet.cpp, built from source with a Codictate

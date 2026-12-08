@@ -6,7 +6,9 @@ import {
 import {
   getSpeechModel,
   pinnedTranscriptionLanguageId,
+  speechModelLimitsTranscriptionLanguages,
   speechModelLocksTranscriptionLanguage,
+  transcriptionLanguageOptionsForModel,
 } from "../../../shared/speech-models";
 import { InstantTooltip } from "../Common/InstantTooltip";
 import { SearchableSelect } from "../Common/SearchableSelect";
@@ -52,12 +54,21 @@ export function LanguagePicker({
           (o) => o.id === pinnedLanguageId,
         ) ?? null);
 
+  // A Speech Model that lists several languages (Cohere Transcribe's 14) offers only those,
+  // plus automatic. Whisper lists none and keeps every option; Parakeet's lock and a
+  // single-language pin are handled on their own below.
+  const limitingModelId =
+    speechModelId != null &&
+    speechModelLimitsTranscriptionLanguages(speechModelId)
+      ? speechModelId
+      : null;
   const langOptions = useMemo(
     () =>
-      TRANSCRIPTION_LANGUAGE_OPTIONS.filter(
-        (o) => !(excludeAuto && o.id === "auto"),
-      ),
-    [excludeAuto],
+      (limitingModelId === null
+        ? TRANSCRIPTION_LANGUAGE_OPTIONS
+        : transcriptionLanguageOptionsForModel(limitingModelId)
+      ).filter((o) => !(excludeAuto && o.id === "auto")),
+    [excludeAuto, limitingModelId],
   );
 
   const valueAllowed =

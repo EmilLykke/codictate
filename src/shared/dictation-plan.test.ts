@@ -51,6 +51,7 @@ const EDDA = 'edda-v0.2-q5_0'
 const EKKO = 'ekko-v1-tiny-q5_0'
 const PARAKEET = DEFAULT_STREAM_CAPABLE_MODEL_ID
 const FLUID_SPEECH_PRO = 'fluid-speech-pro-q4_k'
+const COHERE = 'cohere-transcribe-2-q4_k'
 
 const installed =
   (...ids: string[]) =>
@@ -1431,5 +1432,74 @@ describe('a Speech Model whose update is pending', () => {
         unselected
       ).status
     ).toBe('runnable')
+  })
+})
+
+/**
+ * Cohere Transcribe (ADR-0014): its own Speech Engine on crispasr's `cohere_v2` backend.
+ * Batch only, no Translate to English, no Punctuation Restoration, automatic detection allowed.
+ */
+describe('buildDictationPlan - Cohere Transcribe', () => {
+  test('runs on the cohere_v2 backend with the language it was given', () => {
+    const plan = buildDictationPlan(
+      planInput({ speechModelId: COHERE, transcriptionLanguageId: 'es' }),
+      available(COHERE)
+    )
+    if (plan.status !== 'runnable') throw new Error('expected a runnable plan')
+    expect(plan.mode).toBe('batch')
+    expect(plan.engineId).toBe('cohere')
+    expect(plan.crispasrBackend).toBe('cohere_v2')
+    expect(plan.transcriptionLanguageId).toBe('es')
+    expect(plan.languageCode).toBe('es')
+    expect(plan.punctuationRestoration).toBe(false)
+  })
+
+  test('automatic detection is a null language code', () => {
+    const plan = buildDictationPlan(
+      planInput({ speechModelId: COHERE, transcriptionLanguageId: 'auto' }),
+      available(COHERE)
+    )
+    if (plan.status !== 'runnable') throw new Error('expected a runnable plan')
+    expect(plan.languageCode).toBeNull()
+  })
+
+  test('ignores Add punctuation, with or without the Punctuation Model', () => {
+    for (const availability of [
+      available(COHERE),
+      withPunctuationModel(available(COHERE)),
+    ]) {
+      const plan = buildDictationPlan(
+        planInput({ speechModelId: COHERE, addPunctuation: true }),
+        availability
+      )
+      if (plan.status !== 'runnable')
+        throw new Error('expected a runnable plan')
+      expect(plan.punctuationRestoration).toBe(false)
+    }
+  })
+
+  test('blocks Translate to English', () => {
+    const plan = buildDictationPlan(
+      planInput({
+        speechModelId: COHERE,
+        transcriptionLanguageId: 'es',
+        translateToEnglish: true,
+      }),
+      available(COHERE, TRANSLATE_CAPABLE)
+    )
+    expect(plan.status === 'blocked' && plan.reason).toBe(
+      'model_cannot_translate'
+    )
+    expect(isTranslateCapableModelId(COHERE)).toBe(false)
+  })
+
+  test('cannot stream', () => {
+    expect(isStreamCapableModelId(COHERE)).toBe(false)
+    const live = getDictationReadiness(
+      input({ speechModelId: COHERE }),
+      available(COHERE, PARAKEET)
+    ).liveTranscription
+    expect(live.ready).toBe(false)
+    expect(live.reason).toBe('model_cannot_stream')
   })
 })

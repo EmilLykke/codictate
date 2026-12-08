@@ -1,5 +1,6 @@
 /**
- * The crispasr Speech Engine Adapter: one Whisper or hviske transcription, spawned.
+ * The crispasr Speech Engine Adapter: one Whisper, hviske or Cohere Transcribe transcription,
+ * spawned.
  *
  * ADR-0002's Harness seam does not move. This adapter does not assemble argv - it calls
  * `buildWhisperHarnessCommand`, which owns the flag set and the backend-and-translate
@@ -9,9 +10,10 @@
  * The transcript comes from the JSON file crispasr writes into a directory made for this one
  * run (ADR-0010), never from stdout, which is drained and ignored. On the `nt-vad` path the
  * same directory holds the slices Codictate cut the recording into (`slices.json`, read by
- * `--vad-import`). Under auto-detect a `-dl` run detects the language first and writes its own
- * JSON there (`transcript-language.json`), and the decode runs with that language pinned, so
- * its prompt matches what was spoken (ADR-0011). The directory is removed on every way out.
+ * `--vad-import`). Under auto-detect on Whisper the language is detected first, from the speech
+ * alone (`transcript-speech.json` and `transcript-speech.wav` there, see
+ * `language-detection.ts`), and the decode runs with that language pinned, so its prompt
+ * matches what was spoken (ADR-0011). The directory is removed on every way out.
  */
 
 import {
@@ -32,6 +34,11 @@ import {
 } from '../whisper-harness-command'
 import { crispasrTranscript, parseCrispasrJson } from './crispasr-json'
 import { decodeEngineStderr, stderrTail } from './drain-stream'
+import {
+  detectedLanguageFromStdout,
+  parseVadSegments,
+  speechOnlyWav,
+} from './language-detection'
 import { lowerProcessPriority } from './process-priority'
 import {
   superviseProcess,
@@ -189,8 +196,21 @@ async function transcribeInto(
     if (detection !== null && request.detectedLanguage !== undefined) {
       options.language = request.detectedLanguage
     } else if (detection !== null) {
-      const detected = await detectLanguage(detection, request, deadline)
+      const detected = await detectLanguage(
+        detection,
+        request.audioPath,
+        request,
+        deadline
+      )
       if (!detected.ok) return detected.failure
+      if (detected.language === null) {
+        // The decode's own VAD would keep nothing either: silence is an empty transcript.
+        log('whisper', 'transcription complete: no speech detected', {
+          modelId: request.speechModelId,
+          stage: 'language detection',
+        })
+        return { status: 'ok', rawTranscript: '', timedTranscript: null }
+      }
       options.language = detected.language
     }
     command = await buildWhisperHarnessCommand(options)
@@ -415,41 +435,73 @@ async function runCrispasr(
 }
 
 /**
- * Runs the `-dl` language detection and reads the language it wrote. Under auto-detect the
- * decode needs it to choose its prompt (ADR-0011), so a run that detects nothing fails the
- * transcription rather than decoding without knowing (ADR-0005).
+ * Detects the spoken language (`language-detection.ts`): the VAD's speech segments, a WAV of
+ * that speech alone, and `-dl` on it, which prints the language. Under auto-detect the decode
+ * needs it to choose its prompt (ADR-0011), so a run that detects nothing fails the
+ * transcription rather than decoding without knowing (ADR-0005). `language: null` is a
+ * recording the VAD found no speech in.
  */
 async function detectLanguage(
   detection: LanguageDetectionCommand,
+  audioPath: string,
   request: LanguageDetectionRequest,
   deadline: number
 ): Promise<
-  { ok: true; language: string } | { ok: false; failure: TranscriptionResult }
+  | { ok: true; language: string | null }
+  | { ok: false; failure: TranscriptionResult }
 > {
-  const run = await runCrispasr(detection.argv, request, deadline)
-  if (!run.ok) return run
-  let language: string | null = null
-  try {
-    const parsed = parseCrispasrJson(
-      new Uint8Array(readFileSync(detection.jsonPath))
-    )
-    if (parsed.ok && parsed.language !== 'auto') language = parsed.language
-  } catch {
-    // No JSON: reported below with the rest of what came back.
-  }
-  if (language === null) {
-    log('whisper', 'language detection wrote no language', {
+  const unreadable = (detail: string, stderrText = '') => {
+    log('whisper', 'language detection unreadable', {
       modelId: request.speechModelId,
-      stderr: run.stderrText.slice(0, 500) || undefined,
+      detail,
+      stderr: stderrText.slice(0, 500) || undefined,
     })
     return {
-      ok: false,
+      ok: false as const,
       failure: failedTranscription(
         'engine_output_unreadable',
         request.speechModelId,
-        `no language in ${detection.jsonPath}: ${stderrTail(run.stderrText)}`
+        `${detail}: ${stderrTail(stderrText)}`
       ),
     }
+  }
+
+  const vad = await runCrispasr(detection.vadArgv, request, deadline)
+  if (!vad.ok) return vad
+  let segments
+  try {
+    segments = parseVadSegments(readFileSync(detection.vadSegmentsPath, 'utf8'))
+  } catch {
+    segments = null
+  }
+  if (segments === null) {
+    return unreadable(
+      `no speech segments in ${detection.vadSegmentsPath}`,
+      vad.stderrText
+    )
+  }
+
+  let speech: Uint8Array | null
+  try {
+    speech = speechOnlyWav(
+      new Uint8Array(readFileSync(audioPath)),
+      segments.segments
+    )
+    if (speech !== null) writeFileSync(detection.speechAudioPath, speech)
+  } catch (err) {
+    return unreadable(
+      `no speech-only audio: ${err instanceof Error ? err.message : String(err)}`
+    )
+  }
+  if (speech === null) return { ok: true, language: null }
+
+  const run = await runCrispasr(detection.argv, request, deadline)
+  if (!run.ok) return run
+  const language = detectedLanguageFromStdout(
+    new TextDecoder().decode(run.supervised.stdout)
+  )
+  if (language === null) {
+    return unreadable('language detection printed no language', run.stderrText)
   }
   log('whisper', 'language detected', {
     modelId: request.speechModelId,
@@ -493,6 +545,7 @@ export async function detectSpokenLanguage(request: {
     if (detection === null) return null
     const detected = await detectLanguage(
       detection,
+      request.audioPath,
       request,
       performance.now() + request.timeoutMs
     )
