@@ -118,6 +118,13 @@ export function SectionModels({
         </p>
       </div>
 
+      <div className="mb-6">
+        <BrowseModelsRow
+          hiddenCount={hiddenBrowsableCount}
+          onOpen={() => setIsBrowseOpen(true)}
+        />
+      </div>
+
       <AddPunctuationSwitch settings={settings} />
 
       <div className="mb-8">
@@ -171,11 +178,6 @@ export function SectionModels({
         />
       </div>
 
-      <BrowseModelsRow
-        hiddenCount={hiddenBrowsableCount}
-        onOpen={() => setIsBrowseOpen(true)}
-      />
-
       <ModelBrowseModal
         isOpen={isBrowseOpen}
         onClose={() => setIsBrowseOpen(false)}
@@ -190,7 +192,7 @@ export function SectionModels({
 }
 
 /**
- * The way into the browse modal, at the end of the section: a full-width row in the model
+ * The way into the browse modal, at the top of the section: a full-width row in the model
  * cards' language so it reads as part of the list rather than a footnote.
  *
  * Radii are concentric: the card's 12px corner minus its 6px inset is the tile's 6px.
