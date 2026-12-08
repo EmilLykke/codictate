@@ -87,6 +87,7 @@ import {
   PARAKEET_ENGINE_ID,
   SPEECH_MODEL_IDS,
   getSpeechModel,
+  type SpeechEngineId,
 } from "../src/shared/speech-models";
 import { modelManager } from "../src/bun/utils/whisper/model-manager";
 import {
@@ -145,6 +146,24 @@ interface CheckpointData {
 }
 
 const CHECKPOINT_FILE = "checkpoint.json";
+
+/**
+ * Which Speech Engines' weights the run fetches itself, through `modelManager.downloadModel`.
+ *
+ * The single-file Engines: whisper.cpp GGML weights, hviske GGUF weights from their Mirror,
+ * Cohere Transcribe GGUF weights from upstream, and Parakeet, whose macOS weights are one
+ * Mirror GGUF since parakeet.cpp replaced the Core ML bundle (ADR-0013; on Windows the same
+ * call fetches the ONNX directory). ekko is left out: its install also needs the Punctuation
+ * Model, which a Benchmark Run never uses, since ekko is scored on its Raw Transcript.
+ */
+export function benchmarkDownloadsWeights(engine: SpeechEngineId): boolean {
+  return (
+    engine === "whisper_cpp" ||
+    engine === "hviske" ||
+    engine === "cohere" ||
+    engine === PARAKEET_ENGINE_ID
+  );
+}
 
 /**
  * Write JSON so that a kill during the write cannot leave a half-file behind.
@@ -2242,16 +2261,7 @@ async function startNewRun(flags: ReturnType<typeof parseArgs>): Promise<void> {
     console.log("--- Downloading models ---");
     for (const modelId of flags.models) {
       const model = getSpeechModel(modelId);
-      // The single-file Engines download here: whisper.cpp GGML weights, hviske GGUF
-      // weights from their Mirror, and Cohere Transcribe GGUF weights from upstream.
-      // Parakeet is the exception - it installs a CoreML/ONNX bundle through the app, not
-      // a file this step can fetch.
-      if (
-        !model ||
-        (model.engine !== "whisper_cpp" &&
-          model.engine !== "hviske" &&
-          model.engine !== "cohere")
-      ) {
+      if (!model || !benchmarkDownloadsWeights(model.engine)) {
         console.log(
           `  [${modelId}] skipped (${model ? `engine ${model.engine} is not downloadable here` : "unknown model"})`,
         );

@@ -30,6 +30,7 @@ import {
   adoptResultsDir,
   assertSamplesInPlanOrder,
   atomicWriteJsonSync,
+  benchmarkDownloadsWeights,
   datasetIdFor,
   parseStageId,
   peakRssForPooledLeaf,
@@ -887,5 +888,20 @@ describe("peak RSS on a pooled leaf", () => {
     expect(
       peakRssForPooledLeaf({ ...leaf, runIds: ["ghost/stage"] }, runNames, v1),
     ).toBeNull();
+  });
+});
+
+describe("benchmarkDownloadsWeights", () => {
+  test("fetches every single-file Speech Engine's weights, Parakeet's GGUF included", () => {
+    // Parakeet was skipped while its macOS weights were a Core ML bundle the app installed;
+    // since parakeet.cpp (ADR-0013) they are one Mirror GGUF the model manager downloads.
+    expect(benchmarkDownloadsWeights("whisper_cpp")).toBe(true);
+    expect(benchmarkDownloadsWeights("hviske")).toBe(true);
+    expect(benchmarkDownloadsWeights("cohere")).toBe(true);
+    expect(benchmarkDownloadsWeights("parakeet")).toBe(true);
+  });
+
+  test("leaves ekko out: its install also needs the Punctuation Model a run never uses", () => {
+    expect(benchmarkDownloadsWeights("ekko")).toBe(false);
   });
 });
