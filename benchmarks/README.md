@@ -288,6 +288,9 @@ bun run bench:stt -- --name new-models --description "Test new quantizations" --
 
 # Regenerate reports + charts for all runs
 bun run bench:stt -- --report-only
+
+# How a run is going, one line per leaf (default: newest run with checkpoint.json or stt.json); "RUNNING" = a run-stt.ts process whose argv names the run (--resume <run> or its --name), see stt/status.ts
+bun run benchmarks/run-stt.ts --status [runDirOrName]
 ```
 
 ## The same command in both harnesses

@@ -9,6 +9,7 @@ import {
   renameSync,
   unlinkSync,
   readFileSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { arch, cpus, totalmem } from "node:os";
@@ -78,6 +79,12 @@ import {
   type SampleRange,
 } from "./stt/sample-cursor";
 import { promptBenchmarkPlan } from "./stt/tui";
+import {
+  findRunProcesses,
+  formatRunStatus,
+  pickLatestRun,
+  type PlannedStage,
+} from "./stt/status";
 import {
   DEFAULT_ASR_HARNESS,
   isAsrHarnessId,
@@ -452,6 +459,9 @@ function parseArgs() {
     offloadModels: false,
     reportOnly: false,
     aggregate: false,
+    /** `--status [runDirOrName]`: print a run's progress and exit. See `stt/status.ts`. */
+    status: false,
+    statusTarget: undefined as string | undefined,
     noTui: false,
     name: undefined as string | undefined,
     description: undefined as string | undefined,
@@ -596,6 +606,13 @@ function parseArgs() {
         break;
       case "--aggregate":
         flags.aggregate = true;
+        break;
+      case "--status":
+        flags.status = true;
+        // The run is optional: the newest run with a checkpoint or stt.json otherwise.
+        if (args[i + 1] !== undefined && !args[i + 1].startsWith("--")) {
+          flags.statusTarget = args[++i];
+        }
         break;
       case "--no-tui":
         flags.noTui = true;
@@ -1520,8 +1537,103 @@ async function resumeRun(flags: ReturnType<typeof parseArgs>): Promise<void> {
   await finishRun(runDir, runId, description, store, checkpoint.demand ?? null);
 }
 
+/**
+ * `--status [runDirOrName]`: read a run's files and print `formatRunStatus`. Reads only,
+ * so it is safe while the run it reports on is in flight.
+ */
+function printRunStatus(target: string | undefined): void {
+  let runDir: string;
+  if (target === undefined) {
+    const latest = pickLatestRun(
+      readdirSync(resultsDir()),
+      (name) =>
+        existsSync(join(resultsDir(), name, CHECKPOINT_FILE)) ||
+        existsSync(join(resultsDir(), name, "stt.json")),
+    );
+    if (latest === null) {
+      console.error(
+        `No run with a ${CHECKPOINT_FILE} or stt.json in ${resultsDir()}`,
+      );
+      process.exit(1);
+    }
+    runDir = join(resultsDir(), latest);
+  } else {
+    runDir =
+      isAbsolute(target) || target.includes("/")
+        ? target.replace(/\/+$/, "")
+        : join(resultsDir(), target);
+  }
+  const runName = runDir.split("/").pop() ?? runDir;
+  const checkpointPath = join(runDir, CHECKPOINT_FILE);
+  const sttPath = join(runDir, "stt.json");
+  const source = existsSync(checkpointPath)
+    ? "checkpoint"
+    : existsSync(sttPath)
+      ? "stt.json"
+      : null;
+  if (source === null) {
+    console.error(`No ${CHECKPOINT_FILE} or stt.json in ${runDir}`);
+    process.exit(1);
+  }
+  const data: unknown = JSON.parse(
+    readFileSync(source === "checkpoint" ? checkpointPath : sttPath, "utf-8"),
+  );
+
+  let planned: PlannedStage[] | null = null;
+  const plansDir = v2Dir(runDir);
+  if (existsSync(plansDir)) {
+    planned = [];
+    for (const fileName of readdirSync(plansDir).sort()) {
+      if (!fileName.endsWith(V2_PLAN_SUFFIX)) continue;
+      const parts = parseStageId(fileName.slice(0, -V2_PLAN_SUFFIX.length));
+      if (!parts) continue;
+      let clipCount: number | null = null;
+      try {
+        const plan = JSON.parse(
+          readFileSync(join(plansDir, fileName), "utf-8"),
+        ) as { fromIndex?: unknown; toIndex?: unknown };
+        if (
+          typeof plan.fromIndex === "number" &&
+          typeof plan.toIndex === "number"
+        ) {
+          clipCount = plan.toIndex - plan.fromIndex;
+        }
+      } catch {
+        // An unreadable plan still names its Combination; only the count is lost.
+      }
+      planned.push({ ...parts, clipCount });
+    }
+  }
+
+  const ps = Bun.spawnSync(["ps", "-Ao", "pid=,command="]);
+  const processes = findRunProcesses(
+    ps.stdout.toString(),
+    runName,
+    process.pid,
+  );
+
+  console.log(
+    formatRunStatus({
+      runName,
+      source,
+      data,
+      planned,
+      processes,
+      checkpointAgeSec:
+        source === "checkpoint"
+          ? (Date.now() - statSync(checkpointPath).mtimeMs) / 1000
+          : null,
+    }),
+  );
+}
+
 async function main() {
   const flags = parseArgs();
+
+  if (flags.status) {
+    printRunStatus(flags.statusTarget);
+    return;
+  }
 
   // Report-only mode: regenerate reports + charts for all runs
   if (flags.reportOnly) {
