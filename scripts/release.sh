@@ -8,7 +8,7 @@
 # Usage:
 #   bun run release:canary                    → tag + push, CI does everything
 #   bun run release:canary --local            → tag + push + build Mac + upload, CI does Windows
-#   bun run release:canary -- -m "my note"   → same, with custom release notes
+#   bun run release:canary -m "my note"      → same, with custom release notes
 #   bun run release:stable [--local] [-m "…"]
 #   bun run release        [--local] [-m "…"]
 

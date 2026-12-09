@@ -18,7 +18,10 @@ bun run release:canary --local  # same, but build Mac locally + upload; CI only 
 bun run release:stable          # v0.0.34, CI builds both platforms
 bun run release:stable --local  # same, but build Mac locally + upload; CI only builds Windows
 bun run release                 # both channels at the same version
+bun run release --local -m "Release notes."  # both channels, Mac built here, with notes
 ```
+
+Flags go straight after the script name: `bun run` hands them to `scripts/release.sh` as they are (`--local`/`-l`, `-m`/`--message "…"`, and on `bun run release` the channel `stable`, `canary` or `both`, default `both`). No `--` separator is needed. `-m` becomes the GitHub Release notes and the tag message; without it the notes are just "Codictate <version>". Write the notes for users: short, no em dashes.
 
 `--local` is useful when you want faster Mac turnaround (no CI queue). The Mac and Windows artifacts always land in the same GitHub Release.
 

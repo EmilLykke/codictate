@@ -33,6 +33,7 @@ Supported platforms: macOS (Apple Silicon, macOS 13+) and Windows (x64, Windows 
 | `bun run check:native:windows-helper` | Rust helper fmt / check / clippy / test (Windows host) |
 | `bun run build:native:cli` | Build the `codictate` command-line client (Rust, host target) |
 | `bun run check:native:cli` | Client fmt / clippy / test |
+| `bun run release --local -m "notes"` | Release Stable + Canary, Mac built locally, CI builds Windows (`docs/RELEASING.md`) |
 
 `CODICTATE_DATA_ROOT=/abs/dir bun run start` (dev builds only, ignored on stable and canary) moves all app data, `Documents/Codictate` and the macOS command-line socket under that dir, for a fresh-install run; point the client at it with `CODICTATE_DATA_DIR=/abs/dir/codictate`.
 
