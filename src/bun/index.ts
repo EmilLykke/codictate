@@ -13,6 +13,7 @@ import { setupApplicationMenu } from './setup-menu'
 import { setupTray } from './setup-tray'
 import { setupRecording } from './setup-recording'
 import { setupWindow } from './setup-window'
+import { createDockIcon } from './utils/window/dock-icon'
 import {
   setupIndicatorWindow,
   type IndicatorWindowHandle,
@@ -20,7 +21,12 @@ import {
 import { setOnAutoDisable, log } from './utils/logger'
 import { HistoryManager } from './utils/history/history-manager'
 import { StatsManager } from './utils/stats/stats-manager'
-import { APP_DATA_DIR, DEV_DATA_ROOT, RECORDING_PATH } from './platform/runtime'
+import {
+  APP_DATA_DIR,
+  DEV_DATA_ROOT,
+  RECORDING_PATH,
+  getPlatformCapabilities,
+} from './platform/runtime'
 import { modelManager } from './utils/whisper/model-manager'
 import { speechModelUpdatesToDownloadAtLaunch } from './model-operations'
 import { SPEECH_MODELS } from '../shared/speech-models'
@@ -300,6 +306,12 @@ const win = setupWindow({
   url,
   appConfig: UserAppConfig,
   openWindowOnLaunch: !launchedHidden,
+  dockIcon: createDockIcon({
+    supportsDockIcon: getPlatformCapabilities().supportsDockIcon,
+    showDockIcon: () => UserAppConfig.getShowDockIcon(),
+    isVisible: () => Utils.isDockIconVisible(),
+    setVisible: (visible) => Utils.setDockIconVisible(visible),
+  }),
   getCurrentDeviceSnapshot: () => deviceSnapshot,
   getPermissions: async () => {
     let accessibility = currentPermissions.accessibility

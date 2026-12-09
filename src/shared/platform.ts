@@ -7,6 +7,8 @@ export interface PlatformCapabilities {
   supportsFormatting: boolean
   supportsCorrectionObserver: boolean
   supportsNativeIndicator: boolean
+  /** macOS: the app has a Dock icon that "Show icon in Dock" can hide. */
+  supportsDockIcon: boolean
 }
 
 export function platformDisplayName(platform: PlatformRuntime): string {

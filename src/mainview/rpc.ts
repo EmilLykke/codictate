@@ -307,6 +307,10 @@ export async function setRecordingIndicatorMode(
   })
 }
 
+export async function setShowDockIcon(showDockIcon: boolean): Promise<boolean> {
+  return rpc.request.updateGeneralSettings({ patch: { showDockIcon } })
+}
+
 export async function setOnboardingIndicatorPreview(params: {
   active: boolean
   mode?: RecordingIndicatorMode

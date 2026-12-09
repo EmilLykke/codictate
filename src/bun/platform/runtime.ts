@@ -29,6 +29,7 @@ export function getPlatformCapabilities(): PlatformCapabilities {
         supportsFormatting: true,
         supportsCorrectionObserver: true,
         supportsNativeIndicator: true,
+        supportsDockIcon: true,
       }
     case 'windows':
       return {
@@ -38,6 +39,7 @@ export function getPlatformCapabilities(): PlatformCapabilities {
         supportsFormatting: true,
         supportsCorrectionObserver: false,
         supportsNativeIndicator: true,
+        supportsDockIcon: false,
       }
     case 'linux':
       return {
@@ -47,6 +49,7 @@ export function getPlatformCapabilities(): PlatformCapabilities {
         supportsFormatting: true,
         supportsCorrectionObserver: false,
         supportsNativeIndicator: false,
+        supportsDockIcon: false,
       }
   }
 }

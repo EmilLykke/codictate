@@ -27,6 +27,7 @@ function testDependencies(
     supportsFormatting: true,
     supportsCorrectionObserver: true,
     supportsNativeIndicator: true,
+    supportsDockIcon: true,
   }
   return {
     paths: {
@@ -95,6 +96,51 @@ describe('AppConfig dependency seam', () => {
     expect(reloaded.getCommandLineControl()).toBe(true)
   })
 
+  test('Show icon in Dock is on by default, and persists', async () => {
+    const dependencies = testDependencies()
+    const config = new AppConfig(dependencies)
+    await config.load()
+    expect(config.getShowDockIcon()).toBe(true)
+    expect(config.getSettings().showDockIcon).toBe(true)
+
+    expect(
+      await config.updateGeneralSettings({
+        showDockIcon: 'no' as unknown as boolean,
+      })
+    ).toBe(false)
+    expect(config.getShowDockIcon()).toBe(true)
+
+    expect(await config.updateGeneralSettings({ showDockIcon: false })).toBe(
+      true
+    )
+    const persisted = JSON.parse(
+      readFileSync(dependencies.paths.mainConfig, 'utf8')
+    ) as Record<string, unknown>
+    expect(persisted.showDockIcon).toBe(false)
+
+    const reloaded = new AppConfig(dependencies)
+    await reloaded.load()
+    expect(reloaded.getShowDockIcon()).toBe(false)
+    expect(reloaded.getSettings().showDockIcon).toBe(false)
+  })
+
+  test('a config from before Show icon in Dock keeps the Dock icon shown', async () => {
+    const dependencies = testDependencies()
+    const config = new AppConfig(dependencies)
+    await config.load()
+    await config.updateGeneralSettings({ funModeEnabled: true })
+    const persisted = JSON.parse(
+      readFileSync(dependencies.paths.mainConfig, 'utf8')
+    ) as Record<string, unknown>
+    delete persisted.showDockIcon
+    writeFileSync(dependencies.paths.mainConfig, JSON.stringify(persisted))
+
+    const reloaded = new AppConfig(dependencies)
+    await reloaded.load()
+    expect(reloaded.getSettings().funModeEnabled).toBe(true)
+    expect(reloaded.getShowDockIcon()).toBe(true)
+  })
+
   test('uses injected platform and model availability for writes and snapshots', async () => {
     const dependencies = testDependencies({
       getPlatformCapabilities: () => ({
@@ -104,6 +150,7 @@ describe('AppConfig dependency seam', () => {
         supportsFormatting: true,
         supportsCorrectionObserver: false,
         supportsNativeIndicator: true,
+        supportsDockIcon: false,
       }),
       isModelAvailable: (id) =>
         id === DEFAULT_MODEL_ID || id === 'parakeet-tdt-0.6b-v3',

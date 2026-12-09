@@ -38,6 +38,7 @@ import { installPunctuationModel } from './utils/punctuation/punctuation-model-i
 import { isPunctuationModelInstalled } from './utils/punctuation/punctuation-model-files'
 import { getPlatformRuntime } from './platform/runtime'
 import { setWindowsWindowIcon } from './utils/window/windows-window-icon'
+import type { DockIcon } from './utils/window/dock-icon'
 import {
   addCommandLineToUserPath,
   getCommandLineInstallState,
@@ -104,6 +105,8 @@ interface WindowDeps {
   statsManager?: StatsManager
   /** The File Transcription queue shared with the command line. */
   fileTranscriptions?: FileTranscriptionQueue
+  /** "Show icon in Dock": synced as the main window opens and closes. */
+  dockIcon?: DockIcon
 }
 
 export interface WindowHandle {
@@ -430,6 +433,9 @@ export function setupWindow(deps: WindowDeps): WindowHandle {
             }
             if (patch.onboardingCompleted) {
               deps.onOnboardingCompleted?.()
+            }
+            if (patch.showDockIcon !== undefined) {
+              deps.dockIcon?.sync(hasWindow())
             }
           }
           return true
@@ -760,6 +766,9 @@ export function setupWindow(deps: WindowDeps): WindowHandle {
   })
 
   function createMainWindow() {
+    // A hidden Dock icon comes back before the window exists, so the app is a regular app
+    // again (not an accessory) when the window opens and the caller activates it.
+    const dockIconJustShown = deps.dockIcon?.sync(true) ?? false
     const titleBarStyle =
       getPlatformRuntime() === 'windows' ? 'hidden' : 'hiddenInset'
     const win = new BrowserWindow({
@@ -775,12 +784,28 @@ export function setupWindow(deps: WindowDeps): WindowHandle {
     // cancels the drop and uploads the file's bytes (dropped-files.ts). Set on the webview
     // after creation: Electrobun 1.18 ignores the `navigationRules` constructor option.
     win.webview.setNavigationRules(mainWindowNavigationRules(deps.url))
+    // Fires before Electrobun forgets the window (`BrowserWindow.getById` still finds it), so
+    // the window is let go of here first, and the Dock icon then follows the closed window.
+    win.on('close', () => {
+      if (mainWindow?.id !== win.id) return
+      mainWindow = null
+      deps.dockIcon?.sync(false)
+    })
+    if (dockIconJustShown) {
+      // Switching back from an accessory app to a regular one can finish after the caller's
+      // own activate, leaving the window behind the frontmost app; activate once more.
+      setTimeout(() => {
+        if (mainWindow?.id === win.id) win.activate()
+      }, 100)
+    }
     return win
   }
 
   let mainWindow: BrowserWindow | null = deps.openWindowOnLaunch
     ? createMainWindow()
     : null
+  // A launch with no window (from the command line) hides the Dock icon right after boot.
+  deps.dockIcon?.sync(hasWindow())
 
   function hasWindow(): boolean {
     return mainWindow !== null && Boolean(BrowserWindow.getById(mainWindow.id))

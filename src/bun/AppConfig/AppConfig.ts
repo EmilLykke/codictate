@@ -285,6 +285,7 @@ interface PersistedMainSettings {
   onboardingCompleted: boolean
   recordingIndicatorMode: RecordingIndicatorMode
   recordingIndicatorPosition: { x: number; y: number } | null
+  showDockIcon: boolean
   streamMode: boolean
   streamTranscriptionMode: StreamTranscriptionMode
   addPunctuation: boolean
@@ -334,6 +335,7 @@ export class AppConfig {
   private onboardingCompleted: boolean
   private recordingIndicatorMode: RecordingIndicatorMode
   private recordingIndicatorPosition: { x: number; y: number } | null
+  private showDockIcon: boolean
   private streamMode: boolean
   private streamTranscriptionMode: StreamTranscriptionMode
   private addPunctuation: boolean
@@ -436,6 +438,7 @@ export class AppConfig {
     this.onboardingCompleted = false
     this.recordingIndicatorMode = 'always'
     this.recordingIndicatorPosition = null
+    this.showDockIcon = true
     this.streamMode = false
     this.streamTranscriptionMode = 'vad'
     this.addPunctuation = false
@@ -476,6 +479,7 @@ export class AppConfig {
       onboardingCompleted: this.onboardingCompleted,
       recordingIndicatorMode: this.recordingIndicatorMode,
       recordingIndicatorPosition: this.recordingIndicatorPosition,
+      showDockIcon: this.showDockIcon,
       streamMode: this.streamMode,
       streamTranscriptionMode: this.streamTranscriptionMode,
       addPunctuation: this.addPunctuation,
@@ -566,6 +570,10 @@ export class AppConfig {
     }
     if (typeof raw.commandLineControl === 'boolean') {
       this.commandLineControl = raw.commandLineControl
+    }
+    // Configs from before this setting have no field: the Dock icon stays shown.
+    if (typeof raw.showDockIcon === 'boolean') {
+      this.showDockIcon = raw.showDockIcon
     }
     const persistedLanguage = persistedTranscriptionLanguageId(raw)
     if (persistedLanguage !== null) {
@@ -1111,6 +1119,7 @@ export class AppConfig {
       onboardingCompleted: this.onboardingCompleted,
       recordingIndicatorMode: this.recordingIndicatorMode,
       recordingIndicatorPosition: this.recordingIndicatorPosition,
+      showDockIcon: this.showDockIcon,
       streamMode: this.streamMode,
       streamTranscriptionMode: this.streamTranscriptionMode,
       addPunctuation: this.addPunctuation,
@@ -1702,6 +1711,12 @@ export class AppConfig {
       return false
     }
     if (
+      patch.showDockIcon !== undefined &&
+      typeof patch.showDockIcon !== 'boolean'
+    ) {
+      return false
+    }
+    if (
       patch.themePreference !== undefined &&
       patch.themePreference !== 'system' &&
       patch.themePreference !== 'light' &&
@@ -1760,6 +1775,9 @@ export class AppConfig {
     }
     if (patch.recordingIndicatorPosition !== undefined) {
       this.recordingIndicatorPosition = patch.recordingIndicatorPosition
+    }
+    if (patch.showDockIcon !== undefined) {
+      this.showDockIcon = patch.showDockIcon
     }
     if (patch.themePreference !== undefined) {
       this.themePreference = patch.themePreference
@@ -2038,6 +2056,10 @@ export class AppConfig {
 
   public getCommandLineControl(): boolean {
     return this.commandLineControl
+  }
+
+  public getShowDockIcon(): boolean {
+    return this.showDockIcon
   }
 
   public getMaxRecordingDurationSeconds(): number {

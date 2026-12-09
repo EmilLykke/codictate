@@ -262,6 +262,11 @@ export interface AppSettings {
    */
   recordingIndicatorPosition: { x: number; y: number } | null
   /**
+   * macOS: show the Dock icon at all times (default). When false, the Dock icon shows only
+   * while the main window exists. Ignored where `capabilities.supportsDockIcon` is false.
+   */
+  showDockIcon: boolean
+  /**
    * When true, use hands-free stream dictation (Live Transcription). Requires a Parakeet Speech
    * Model, selected; normal shortcut toggles the stream instead of push-to-talk recording.
    */
@@ -396,6 +401,7 @@ export interface GeneralSettingsPatch {
   onboardingCompleted?: boolean
   recordingIndicatorMode?: RecordingIndicatorMode
   recordingIndicatorPosition?: { x: number; y: number } | null
+  showDockIcon?: boolean
   themePreference?: ThemePreference
 }
 
