@@ -245,6 +245,10 @@ Body text is the host platform's UI font at a **16px** base, so use ordinary siz
 
 ## Agent skills
 
+### Adding a Speech Model
+
+A new Speech Model or Quantization ships through the `add-speech-model` skill (`.agents/skills/add-speech-model/SKILL.md`): the Mirror decision, both apps, verification, the Mac benchmark, the site and the blog post.
+
 ### Issue tracker
 
 Issues live as GitHub issues in `EmilLykke/codictate`, managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
