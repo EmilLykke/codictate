@@ -19,8 +19,7 @@
  * rejects it and leaves the running one alone.
  */
 
-import { createHash } from 'node:crypto'
-import { createWriteStream, mkdirSync, renameSync, rmSync } from 'node:fs'
+import { mkdirSync, renameSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import {
   isPunctuationModelInstalled,
@@ -30,9 +29,7 @@ import {
   punctuationModelFileUrl,
   type PunctuationModelFile,
 } from './punctuation-model-files'
-
-export const PUNCTUATION_MODEL_CHECKSUM_MISMATCH_MESSAGE =
-  'The downloaded file did not match the expected checksum. Try the download again.'
+import { downloadWithRetries } from '../whisper/file-download'
 
 export interface PunctuationModelInstallOptions {
   dir?: string
@@ -42,6 +39,8 @@ export interface PunctuationModelInstallOptions {
   signal?: AbortSignal
   /** Fraction of the pinned bytes received so far, 0 to 1. */
   onProgress?: (fraction: number) => void
+  /** The wait before each retry of a file cut short (`downloadWithRetries`). */
+  retryDelaysMs?: readonly number[]
 }
 
 /**
@@ -104,11 +103,14 @@ async function installUnlocked(
   const tempDir = `${dir}.tmp`
 
   const totalBytes = files.reduce((sum, file) => sum + file.bytes, 0)
-  let receivedBytes = 0
-  const received = (bytes: number) => {
-    receivedBytes += bytes
+  // The pinned bytes of the files already verified; a retry that starts a file over moves
+  // progress back to where that file began, not to zero.
+  let verifiedBytes = 0
+  const report = (fileBytes: number) => {
     if (totalBytes > 0) {
-      options.onProgress?.(Math.min(1, receivedBytes / totalBytes))
+      options.onProgress?.(
+        Math.min(1, (verifiedBytes + fileBytes) / totalBytes)
+      )
     }
   }
 
@@ -116,61 +118,30 @@ async function installUnlocked(
   mkdirSync(tempDir, { recursive: true })
   try {
     for (const file of files) {
-      await downloadVerified(
-        file,
-        urlFor(file),
-        join(tempDir, file.path),
-        fetchFile,
-        options.signal,
-        received
-      )
+      const url = urlFor(file)
+      const tempPath = join(tempDir, file.path)
+      mkdirSync(dirname(tempPath), { recursive: true })
+      // Retried and resumed when the network cuts it short, and checked against its pinned
+      // size and sha256 only once whole, as a Speech Model is.
+      await downloadWithRetries({
+        url,
+        tempPath,
+        fetch: fetchFile,
+        signal: options.signal ?? new AbortController().signal,
+        sha256: file.sha256,
+        expectedBytes: file.bytes,
+        onBytes: (received) => report(received),
+        httpErrorMessage: (status) =>
+          `Could not download the Danish punctuation model from ${PUNCTUATION_MODEL_MIRROR_REPO_ID} ` +
+          `(HTTP ${status} for ${url}). Check your connection and try again.`,
+        retryDelaysMs: options.retryDelaysMs,
+      })
+      verifiedBytes += file.bytes
     }
     rmSync(dir, { recursive: true, force: true })
     renameSync(tempDir, dir)
   } catch (err) {
     rmSync(tempDir, { recursive: true, force: true })
     throw err
-  }
-}
-
-async function downloadVerified(
-  file: PunctuationModelFile,
-  url: string,
-  destPath: string,
-  fetchFile: (url: string, init?: RequestInit) => Promise<Response>,
-  signal: AbortSignal | undefined,
-  received: (bytes: number) => void
-): Promise<void> {
-  const response = await fetchFile(url, { signal })
-  if (!response.ok || !response.body) {
-    throw new Error(
-      `Could not download the Danish punctuation model from ${PUNCTUATION_MODEL_MIRROR_REPO_ID} ` +
-        `(HTTP ${response.status} for ${url}). Check your connection and try again.`
-    )
-  }
-
-  mkdirSync(dirname(destPath), { recursive: true })
-  const out = createWriteStream(destPath)
-  const hash = createHash('sha256')
-  let bytes = 0
-  try {
-    const reader = response.body.getReader()
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
-      hash.update(value)
-      bytes += value.length
-      await new Promise<void>((resolve, reject) => {
-        out.write(value, (err) => (err ? reject(err) : resolve()))
-      })
-      received(value.length)
-    }
-  } finally {
-    await new Promise<void>((resolve) => out.end(() => resolve()))
-  }
-
-  const sha256 = hash.digest('hex')
-  if (bytes !== file.bytes || sha256 !== file.sha256) {
-    throw new Error(PUNCTUATION_MODEL_CHECKSUM_MISMATCH_MESSAGE)
   }
 }

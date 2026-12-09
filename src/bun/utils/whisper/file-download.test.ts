@@ -244,6 +244,46 @@ describe('a download cut short', () => {
   })
 })
 
+describe('a pinned size', () => {
+  /** Sends `body` with no Content-Length, as a chunked response does. */
+  const noLength = (body: string) => async () =>
+    new Response(
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(body))
+          controller.close()
+        },
+      })
+    )
+
+  test('with no Content-Length, a body short of the pinned size is a network failure', async () => {
+    const { opts } = options(noLength(BODY.slice(0, 4)), {
+      expectedBytes: BODY.length,
+    })
+    await expect(downloadWithRetries(opts)).rejects.toThrow(
+      DOWNLOAD_INTERRUPTED_MESSAGE
+    )
+  })
+
+  test('a whole response of another size than the pinned one is a checksum mismatch', async () => {
+    const { fetch, requests } = fakeServer(['full'], { body: 'abcdefg' })
+    const { opts } = options(fetch, { expectedBytes: BODY.length })
+    await expect(downloadWithRetries(opts)).rejects.toThrow(
+      CHECKSUM_MISMATCH_MESSAGE
+    )
+    expect(requests).toHaveLength(1)
+  })
+
+  test('progress counts against the pinned size when the response gives none', async () => {
+    const { opts, progress } = options(noLength(BODY), {
+      expectedBytes: BODY.length,
+    })
+    await downloadWithRetries(opts)
+    expect(written()).toBe(BODY)
+    expect(progress[progress.length - 1]).toEqual([6, 6])
+  })
+})
+
 describe('what is not retried', () => {
   test('a file of the full length that fails its sha256 is a checksum mismatch, first time', async () => {
     const { fetch, requests } = fakeServer(['full'], { body: 'abcdeF' })

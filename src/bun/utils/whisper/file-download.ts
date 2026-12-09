@@ -40,6 +40,12 @@ export interface FileDownloadOptions {
   signal: AbortSignal
   /** Lowercase hex. Without it the file is length-checked only. */
   sha256?: string
+  /**
+   * The file's pinned length, where the caller knows it. It stands in for a missing
+   * Content-Length when telling a body cut short from a whole one, and a whole response of
+   * another length is refused like a checksum mismatch, since its bytes differ from the pin.
+   */
+  expectedBytes?: number
   /** The bytes in the temporary file so far, and the file's length (0 when unknown). */
   onBytes: (received: number, total: number) => void
   /** The message for a status the server answered with instead of the file. */
@@ -104,6 +110,17 @@ export async function downloadWithRetries(
   }
 
   // Thrown before the caller's rename, so nothing that differs from the pin is installed.
+  if (
+    options.expectedBytes !== undefined &&
+    progress.received !== options.expectedBytes
+  ) {
+    options.log?.('size mismatch', {
+      url: options.url,
+      expected: options.expectedBytes,
+      actual: progress.received,
+    })
+    throw new Error(CHECKSUM_MISMATCH_MESSAGE)
+  }
   if (progress.hash && options.sha256) {
     const actual = progress.hash.digest('hex')
     if (actual !== options.sha256) {
@@ -167,9 +184,10 @@ async function fetchOnce(
         )
       }
       if (range.total > 0) progress.total = range.total
+      else progress.total ||= options.expectedBytes ?? 0
     } else if (response.ok && response.status !== 206) {
       if (progress.received > 0) restart(progress, options)
-      progress.total = fullLength(response)
+      progress.total = fullLength(response) || (options.expectedBytes ?? 0)
       progress.acceptsRanges = /\bbytes\b/i.test(
         response.headers.get('Accept-Ranges') ?? ''
       )

@@ -657,6 +657,7 @@ export class ModelManager {
       urlFor: this.punctuationModel.urlFor,
       fetch: this.fetchFile,
       signal: controller.signal,
+      retryDelaysMs: this.downloadRetryDelaysMs,
       onProgress: (fraction) =>
         onProgress(
           (ggufBytes + fraction * punctuationBytes) /

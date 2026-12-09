@@ -221,3 +221,67 @@ describe('installPunctuationModel', () => {
     expect(readdirSync(modelsDir)).toEqual([])
   })
 })
+
+describe('installPunctuationModel over a lossy network', () => {
+  /**
+   * Serves MIRROR with each file's full Content-Length, but cuts the first `cutShort`
+   * responses for config.json off after one byte, as a TLS record error mid-body does.
+   * Takes no Range requests, so each retry starts the file over.
+   */
+  function lossyFetch(cutShort: number) {
+    const requested: string[] = []
+    let configServed = 0
+    const fetch = async (url: string) => {
+      const path = url.replace('https://mirror.test/', '')
+      requested.push(path)
+      const body = MIRROR[path]
+      const cut = path === 'config.json' && ++configServed <= cutShort
+      const response = new Response(cut ? body.slice(0, 1) : body)
+      response.headers.set('Content-Length', String(body.length))
+      return response
+    }
+    return { fetch, requested }
+  }
+
+  test('a file cut short once is fetched again and the set installed', async () => {
+    const { fetch, requested } = lossyFetch(1)
+    const fractions: number[] = []
+    await installPunctuationModel({
+      dir,
+      files: TABLE,
+      urlFor,
+      fetch,
+      retryDelaysMs: [0, 0],
+      onProgress: (f) => fractions.push(f),
+    })
+
+    expect(isPunctuationModelInstalled(dir, TABLE)).toBe(true)
+    expect(requested).toEqual([
+      'pnc.int8.onnx',
+      'config.json',
+      'config.json',
+      'LICENSES/NOTICE',
+    ])
+    expect(fractions).toEqual([1 / 3, 4 / 9, 2 / 3, 1])
+    expect(readdirSync(modelsDir)).toEqual(['ekko-pnc'])
+  })
+
+  test('a file cut short every time is a network failure, not a checksum one, and leaves nothing', async () => {
+    const { fetch, requested } = lossyFetch(Infinity)
+    await expect(
+      installPunctuationModel({
+        dir,
+        files: TABLE,
+        urlFor,
+        fetch,
+        retryDelaysMs: [0, 0],
+      })
+    ).rejects.toThrow(
+      'The download was interrupted. Check your connection and try again.'
+    )
+
+    expect(requested.filter((path) => path === 'config.json')).toHaveLength(3)
+    expect(existsSync(dir)).toBe(false)
+    expect(readdirSync(modelsDir)).toEqual([])
+  })
+})
