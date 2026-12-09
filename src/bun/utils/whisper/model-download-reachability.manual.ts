@@ -22,6 +22,10 @@
  *
  * Run it after changing a download URL, a Mirror, the Speech Model list or the Punctuation
  * Model's pinned table, and before a release.
+ *
+ * What it checks lives in `model-download-reachability-targets.ts` (pinned sizes, the named
+ * exclusions), and `model-download-reachability-targets.test.ts` fails in `bun run test` when
+ * the catalog has a download this suite would not reach.
  */
 
 import { describe, test, expect } from 'bun:test'
@@ -40,39 +44,16 @@ import {
   PUNCTUATION_MODEL_FILES,
   punctuationModelFileUrl,
 } from '../punctuation/punctuation-model-files'
+import {
+  EKKO_V1_TINY_LICENCE_FILES,
+  EKKO_V1_TINY_PINNED_GGUF,
+  PINNED_GGUF_BYTES,
+  modelDownloadTargets,
+} from './model-download-reachability-targets'
 
-const DOWNLOADABLE_MODELS = SPEECH_MODELS.filter((m) => !m.bundled)
-
-/**
- * Exact sizes of the GGUFs pinned to a commit: the Parakeet Mirrors (macOS downloads), and the
- * upstream repos with no Mirror (ADR-0014): parakeet.cpp's and FluidVoice's for the browse-only
- * Parakeet Quantizations, and Cohere Transcribe's. This is where a rewritten upstream file
- * shows up.
- */
-const PINNED_GGUF_BYTES: Record<string, number> = {
-  'parakeet-tdt-0.6b-v3': 675200864,
-  'fluid-speech-pro-q4_k': 675201184,
-  'parakeet-tdt-0.6b-v3-f16': 1441046400,
-  'parakeet-tdt-0.6b-v3-q8_0': 940663680,
-  'parakeet-tdt-0.6b-v3-q6_k': 812700512,
-  'parakeet-tdt-0.6b-v3-q5_k': 741867360,
-  'fluid-speech-pro-f32': 2508529824,
-  'fluid-speech-pro-q8_0': 940663968,
-  'cohere-transcribe-2-f16': 4304633760,
-  'cohere-transcribe-2-q8_0': 2313732064,
-  'cohere-transcribe-2-q6_k': 1799415776,
-  'cohere-transcribe-2-q5_k': 1517371360,
-  'cohere-transcribe-2-q5_0': 1517371360,
-  'cohere-transcribe-2-q4_k-down-q5_k': 1314045920,
-  'cohere-transcribe-2-q4_k': 1251917792,
-  'cohere-transcribe-2-nano-f16': 918603776,
-  'cohere-transcribe-2-nano-q8_0': 504498240,
-  'cohere-transcribe-2-nano-q6_k': 397520960,
-  'cohere-transcribe-2-nano-q5_k': 338856000,
-  'cohere-transcribe-2-nano-q5_0': 338856000,
-  'cohere-transcribe-2-nano-q4_k': 283641920,
-}
-
+// Every test below is built from `modelDownloadTargets`, which
+// model-download-reachability-targets.test.ts checks against the catalog in `bun run test`:
+// a downloadable Speech Model this suite would miss fails there, by Model ID.
 describe('model downloads', () => {
   test('every Parakeet GGUF has a pinned size', () => {
     const parakeetIds = SPEECH_MODELS.filter(
@@ -81,41 +62,35 @@ describe('model downloads', () => {
     expect(parakeetIds.filter((id) => !(id in PINNED_GGUF_BYTES))).toEqual([])
   })
 
-  for (const model of DOWNLOADABLE_MODELS) {
+  for (const target of modelDownloadTargets()) {
     // Every single-file Speech Model, checked at the exact URL the app builds: the
     // whisper.cpp repo for stock Whisper, the Mirror for hviske, Edda, ekko and the Parakeet
     // GGUFs, and the pinned upstream commit for Cohere Transcribe and the browse-only
     // Parakeet Quantizations. This also catches a Mirror that lost a Quantization: the repo-level checks below
     // would still pass with four of five files present.
-    if (
-      model.engine === 'whisper_cpp' ||
-      model.engine === 'hviske' ||
-      model.engine === 'cohere' ||
-      model.engine === 'ekko' ||
-      model.engine === PARAKEET_ENGINE_ID
-    ) {
+    const singleFile = target.singleFile
+    if (singleFile) {
       test(
-        `${model.id}: single-file download is accessible`,
+        `${target.modelId}: single-file download is accessible`,
         async () => {
-          const url = singleFileModelDownloadUrl(model)
-          const res = await fetch(url, { method: 'HEAD' })
+          const res = await fetch(singleFile.url, { method: 'HEAD' })
           expect(res.status).toBe(200)
           const size = Number(res.headers.get('Content-Length') ?? '0')
           expect(size).toBeGreaterThan(0)
-          const pinnedBytes = PINNED_GGUF_BYTES[model.id]
-          if (pinnedBytes !== undefined) expect(size).toBe(pinnedBytes)
+          if (singleFile.pinnedBytes !== undefined) {
+            expect(size).toBe(singleFile.pinnedBytes)
+          }
         },
         { timeout: 15_000 }
       )
     }
 
-    if (model.huggingFaceRepoId) {
-      const repoId = model.huggingFaceRepoId
+    if (target.huggingFaceRepo) {
       // The pinned commit where there is one (every Mirror), `main` otherwise.
-      const revision = model.huggingFaceRevision
+      const { repoId, revision } = target.huggingFaceRepo
 
       test(
-        `${model.id}: HuggingFace repo is accessible and has files`,
+        `${target.modelId}: HuggingFace repo is accessible and has files`,
         async () => {
           const repo = { type: 'model' as const, name: repoId }
           const files: string[] = []
@@ -135,7 +110,7 @@ describe('model downloads', () => {
       )
 
       test(
-        `${model.id}: downloadFile returns a readable Blob`,
+        `${target.modelId}: downloadFile returns a readable Blob`,
         async () => {
           const repo = { type: 'model' as const, name: repoId }
           let firstFile: string | null = null
@@ -206,17 +181,11 @@ describe('ekko-v1-tiny Mirror', () => {
     import.meta.dir,
     '../../../../docs/licenses/ekko-v1-tiny'
   )
-  const licenceFiles = [
-    'NOTICE',
-    'MODEL_LICENSE.md',
-    'LICENSES/CC-BY-4.0.txt',
-    'LICENSES/CORAL-LICENSE',
-    'LICENSES/FTSPEECH-LICENSE.md',
-    'LICENSES/NVIDIA-OPEN-MODEL-LICENSE.pdf',
-  ]
 
   test('the catalog has the one ekko Speech Model, q5_0', () => {
-    expect(ekkoModels.map((m) => m.id)).toEqual(['ekko-v1-tiny-q5_0'])
+    expect(ekkoModels.map((m) => m.id)).toEqual([
+      EKKO_V1_TINY_PINNED_GGUF.modelId,
+    ])
   })
 
   test(
@@ -226,12 +195,14 @@ describe('ekko-v1-tiny Mirror', () => {
         method: 'HEAD',
       })
       expect(res.status).toBe(200)
-      expect(Number(res.headers.get('Content-Length') ?? '0')).toBe(134710976)
+      expect(Number(res.headers.get('Content-Length') ?? '0')).toBe(
+        EKKO_V1_TINY_PINNED_GGUF.bytes
+      )
     },
     { timeout: 15_000 }
   )
 
-  for (const path of licenceFiles) {
+  for (const path of EKKO_V1_TINY_LICENCE_FILES) {
     test(
       `serves ${path} at the size the app bundles`,
       async () => {
