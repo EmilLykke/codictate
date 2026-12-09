@@ -8,7 +8,7 @@ Canonical terms for Codictate. Glossary only: no implementation details, no plan
 
 **Command-Line Control** - the user's permission for the command line to start a Dictation or change what Codictate is doing. Separate from File Transcription and from reading Codictate's state, which never touch the microphone and need no permission.
 
-**Dictation Plan** - the fully resolved description of what a single Dictation will do: which Speech Engine and Speech Model run it, in which Transcription Language, whether Translate to English applies, and whether it is a Live Transcription. A Dictation Plan is either runnable or blocked. Codictate never adapts a Dictation to an unrunnable state - it keeps the state runnable instead - so a blocked plan means something changed outside the app, and it names the reason rather than starting a Dictation that cannot do what was asked.
+**Dictation Plan** - the fully resolved description of what a single Dictation will do: which Speech Engine and Speech Model run it, in which Transcription Language, whether Translate to English applies, and whether it is a Live Transcription. A Dictation Plan is either runnable or blocked. Codictate never adapts a Dictation to an unrunnable state - it keeps the state runnable instead - so a blocked plan means something changed outside the app or no Speech Model is installed, and it names the reason rather than starting a Dictation that cannot do what was asked.
 
 **Dictation Outcome** - what a finished Batch Dictation produced: the Raw Transcript, the text after Punctuation Restoration, the Dictionary and the Formatting Mode were applied, whether Punctuation Restoration ran, and a record of which Speech Engine and Transcription Language actually ran it. A Dictation Outcome is a value handed back to whatever started the Dictation; placing the text at the cursor is that caller's job, not the run's. Live Transcription produces no Dictation Outcome, because its Native Helper pastes the text itself and Codictate never sees it. See `docs/adr/0006-dictation-returns-an-outcome.md`.
 
@@ -61,6 +61,8 @@ _Avoid_: Cohere (alone), cohere_v2 (the backend's code name)
 **Speech Model** - the weights a Speech Engine loads, identified by a Model ID (`large-v3-turbo-q5_0`). Distinct from the Speech Engine that runs it and the Harness that executes it. In code and in the persisted config the selection is `speechModelId`; `whisperModelId` was its name until it held hviske and Parakeet ids too, and survives only as a key an old config file is still read from.
 
 **Quantization** - the precision variant of a Speech Model (`q4_k`, `q5_0`, `f16`). Different Quantizations of the same weights are separate Speech Models with separate Model IDs.
+
+**Installed Speech Model** - a Speech Model whose weights are on the user's disk. Every one was chosen by the user, the first on first launch, and every one can be removed; the user may have none. _Avoid_: bundled, built-in, default model.
 
 **Curated Speech Model** - a Speech Model Codictate offers in the main Settings list. Everything else is reachable only through the browse modal ("Browse all models" in Settings). Curation is a recommendation Codictate stands behind, not a capability difference.
 
