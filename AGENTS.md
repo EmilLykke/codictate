@@ -34,6 +34,8 @@ Supported platforms: macOS (Apple Silicon, macOS 13+) and Windows (x64, Windows 
 | `bun run build:native:cli` | Build the `codictate` command-line client (Rust, host target) |
 | `bun run check:native:cli` | Client fmt / clippy / test |
 
+`CODICTATE_DATA_ROOT=/abs/dir bun run start` (dev builds only, ignored on stable and canary) moves all app data, `Documents/Codictate` and the macOS command-line socket under that dir, for a fresh-install run; point the client at it with `CODICTATE_DATA_DIR=/abs/dir/codictate`.
+
 ## Tests and CI
 
 `bun run test` is `bun test` with no arguments: it discovers every `*.test.ts` in the repo. Those are hermetic tests - no process spawn, network, user state or webview - which is what lets them run on any platform. Durable filesystem adapters may use committed fixtures and isolated temporary directories; they must clean up the latter.
@@ -108,7 +110,7 @@ native/
   codictate-cli/                # macOS + Windows: the `codictate` command-line client (Rust)
 
 scripts/
-  pre-build.ts                  # Downloads vendor binaries + Whisper model
+  pre-build.ts                  # Downloads vendor binaries (no Speech Model ships, ADR-0015)
   post-build.ts                 # App bundle patching + codesign
   vendor-manifest.ts            # Pinned vendor releases + the file lists shipped from them
   onnxruntime-bundle.ts         # ONNX Runtime files shipped from onnxruntime-node, and where the bundle needs them

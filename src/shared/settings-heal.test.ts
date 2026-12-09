@@ -51,19 +51,31 @@ const ALL_REASONS: SettingsHealReason[] = [
 ]
 
 /**
- * `installed` lists the downloaded Speech Models. Bundled weights ship with the app and are
- * always present, exactly as `modelManager.isModelAvailable` reports them.
+ * `installed` lists the downloaded Speech Models, plus the default (Large V3 Turbo q5), which
+ * most cases below assume is there, as it is for most users. Nothing ships with the app any
+ * more (ADR-0015), so `exactly` below states the cases where it is not.
  */
 function availability(
   installed: string[],
   streamSupported = true,
   punctuationModelInstalled = false
 ): DictationAvailability {
-  return {
-    isModelAvailable: (id) =>
-      installed.includes(id) || (getSpeechModel(id)?.bundled ?? false),
+  return exactly([DEFAULT_MODEL_ID, ...installed], {
     streamSupported,
     punctuationModelInstalled,
+  })
+}
+
+/** Exactly the Speech Models in `installed`, the default only when it is listed. */
+function exactly(
+  installed: string[],
+  extra: Partial<DictationAvailability> = {}
+): DictationAvailability {
+  return {
+    isModelAvailable: (id) => installed.includes(id),
+    streamSupported: true,
+    punctuationModelInstalled: false,
+    ...extra,
   }
 }
 
@@ -134,7 +146,7 @@ describe('healDictationSettings - nothing to do', () => {
 })
 
 describe('healDictationSettings - the Speech Model selection', () => {
-  test('resets a selection whose weights are gone to the bundled default', () => {
+  test('moves a selection whose weights are gone to the default when it is installed', () => {
     const result = healDictationSettings(
       settings({ speechModelId: TRANSLATE_CAPABLE }),
       availability([])
@@ -147,7 +159,7 @@ describe('healDictationSettings - the Speech Model selection', () => {
     })
   })
 
-  test('resets an unknown Speech Model id to the bundled default', () => {
+  test('moves an unknown Speech Model id to the default when it is installed', () => {
     const result = healDictationSettings(
       settings({ speechModelId: 'not-a-model' }),
       availability(['not-a-model'])
@@ -167,13 +179,185 @@ describe('healDictationSettings - the Speech Model selection', () => {
     expect(result.announcements).toEqual([])
   })
 
-  test('the bundled default needs no install to survive the pass', () => {
+  test('the default needs its weights to survive the pass like any other (ADR-0015)', () => {
     const result = healDictationSettings(
       settings({ speechModelId: DEFAULT_MODEL_ID }),
-      availability([])
+      exactly([HVISKE])
+    )
+    expect(result.settings.speechModelId).toBe(HVISKE)
+    expect(result.announcements[0]).toMatchObject({
+      target: 'speech_model',
+      reason: 'speech_model_not_installed',
+      message: `Speech Model switched to ${getSpeechModel(HVISKE)!.label} because the Large V3 Turbo weights are no longer installed.`,
+    })
+  })
+
+  test('moves to the first Installed Speech Model in catalog order when the default is gone', () => {
+    const result = healDictationSettings(
+      settings({ speechModelId: TRANSLATE_CAPABLE }),
+      exactly([HVISKE, PARAKEET])
+    )
+    // Parakeet V3 comes first in the catalog.
+    expect(result.settings.speechModelId).toBe(PARAKEET)
+  })
+
+  test('removing the last Installed Speech Model leaves the selection empty, and says so', () => {
+    const result = healDictationSettings(
+      settings({ speechModelId: HVISKE }),
+      exactly([])
+    )
+    expect(result.settings.speechModelId).toBeNull()
+    expect(result.unchanged).toBe(false)
+    expect(result.announcements).toEqual([
+      {
+        target: 'speech_model',
+        reason: 'speech_model_not_installed',
+        message: `No Speech Model is selected because the ${getSpeechModel(HVISKE)!.label} weights are no longer installed, and no other Speech Model is. Choose one on the Models page.`,
+      },
+    ])
+  })
+
+  test('an empty selection with nothing installed is left alone, and silent', () => {
+    const input = settings({
+      speechModelId: null,
+      translateToEnglish: true,
+      streamMode: true,
+    })
+    const result = healDictationSettings(input, exactly([]))
+    expect(result.settings).toEqual(input)
+    expect(result.unchanged).toBe(true)
+    expect(result.announcements).toEqual([])
+    expect(isRunnableDictationSettings(input, exactly([]))).toBe(true)
+  })
+
+  test('an empty selection takes the Speech Model that was just installed, quietly', () => {
+    const result = healDictationSettings(
+      settings({ speechModelId: null }),
+      exactly([HVISKE])
+    )
+    expect(result.settings.speechModelId).toBe(HVISKE)
+    expect(result.announcements).toEqual([])
+  })
+})
+
+/**
+ * A selection naming a Speech Model whose weights are on their way: a user upgrading from a
+ * build that shipped Large V3 Turbo q5 inside the app, while the app downloads it (ADR-0015),
+ * or any selection whose download is running.
+ */
+describe('a selection whose download is pending', () => {
+  const downloading = (
+    installed: string[],
+    pending: string[],
+    notRunning: string[] = []
+  ): DictationAvailability =>
+    exactly(installed, {
+      isModelDownloadPending: (id) =>
+        !installed.includes(id) && pending.includes(id),
+      isModelDownloadNotRunning: (id) => notRunning.includes(id),
+    })
+
+  test('keeps the selection and announces nothing, with nothing else installed', () => {
+    const input = settings({ speechModelId: DEFAULT_MODEL_ID })
+    const result = healDictationSettings(
+      input,
+      downloading([], [DEFAULT_MODEL_ID])
+    )
+    expect(result.settings).toEqual(input)
+    expect(result.announcements).toEqual([])
+  })
+
+  test('keeps it while nothing runs the download yet, and over another Installed Speech Model', () => {
+    const input = settings({ speechModelId: DEFAULT_MODEL_ID })
+    const result = healDictationSettings(
+      input,
+      downloading([PARAKEET], [DEFAULT_MODEL_ID], [DEFAULT_MODEL_ID])
     )
     expect(result.settings.speechModelId).toBe(DEFAULT_MODEL_ID)
-    expect(result.announcements).toEqual([])
+  })
+
+  test('keeps Translate to English and Live Transcription switched as they were', () => {
+    const input = settings({
+      speechModelId: TRANSLATE_CAPABLE,
+      transcriptionLanguageId: 'da',
+      translateToEnglish: true,
+    })
+    const result = healDictationSettings(
+      input,
+      downloading([], [TRANSLATE_CAPABLE])
+    )
+    expect(result.settings).toEqual(input)
+    expect(
+      getDictationReadiness(input, downloading([], [TRANSLATE_CAPABLE]))
+        .translateToEnglish.reason
+    ).toBe('speech_model_downloading')
+  })
+
+  test('once the download is no longer pending, the selection heals like deleted weights', () => {
+    const result = healDictationSettings(
+      settings({ speechModelId: DEFAULT_MODEL_ID }),
+      downloading([], [])
+    )
+    expect(result.settings.speechModelId).toBeNull()
+  })
+
+  test('a downloading Speech Model can be selected, so onboarding can select it as it starts', () => {
+    const outcome = applyRunnableDictationPatch(
+      settings({ speechModelId: null }),
+      { speechModelId: HVISKE },
+      downloading([], [HVISKE])
+    )
+    expect(outcome.kind).toBe('accepted')
+  })
+
+  test("keeps the File Transcription's selection too", () => {
+    const file: FileTranscriptionSettings = {
+      speechModelId: DEFAULT_MODEL_ID,
+      transcriptionLanguageId: 'auto',
+      translateToEnglish: false,
+    }
+    const result = healFileTranscriptionSettings(
+      file,
+      { dictationSpeechModelId: PARAKEET, translateDefaultLanguageId: 'auto' },
+      downloading([PARAKEET], [DEFAULT_MODEL_ID])
+    )
+    expect(result.unchanged).toBe(true)
+  })
+})
+
+describe('applyRunnableDictationPatch - an empty selection', () => {
+  test('selecting an Installed Speech Model is accepted when nothing is selected', () => {
+    const current = settings({ speechModelId: null })
+    const outcome = applyRunnableDictationPatch(
+      current,
+      speechModelSelectionPatch(current, HVISKE),
+      exactly([HVISKE])
+    )
+    expect(outcome).toMatchObject({
+      kind: 'accepted',
+      settings: { speechModelId: HVISKE },
+      announcements: [],
+    })
+  })
+
+  test('selecting nothing is refused: removing weights is how the selection empties', () => {
+    expect(
+      applyRunnableDictationPatch(
+        settings(),
+        { speechModelId: null },
+        availability([])
+      ).kind
+    ).toBe('refused')
+  })
+
+  test('selecting a Speech Model that is not installed is still refused', () => {
+    expect(
+      applyRunnableDictationPatch(
+        settings({ speechModelId: null }),
+        { speechModelId: HVISKE },
+        exactly([])
+      ).kind
+    ).toBe('refused')
   })
 })
 
@@ -768,7 +952,44 @@ describe('healFileTranscriptionSettings', () => {
     })
   })
 
-  test("falls back to the Dictation's Speech Model, not the bundled default, and says so", () => {
+  test("goes empty with the Dictation's when no Speech Model is left, and says so", () => {
+    const result = healFileTranscriptionSettings(
+      file({ speechModelId: HVISKE }),
+      context({ dictationSpeechModelId: null }),
+      exactly([])
+    )
+    expect(result.settings.speechModelId).toBeNull()
+    expect(result.announcements).toEqual([
+      {
+        target: 'speech_model',
+        reason: 'speech_model_not_installed',
+        message: `File transcription has no Speech Model because the ${getSpeechModel(HVISKE)!.label} weights are no longer installed, and no other Speech Model is. Choose one on the Models page.`,
+      },
+    ])
+  })
+
+  test("an empty selection follows the Dictation's back, quietly", () => {
+    const result = healFileTranscriptionSettings(
+      file({ speechModelId: null }),
+      context({ dictationSpeechModelId: HVISKE }),
+      exactly([HVISKE])
+    )
+    expect(result.settings.speechModelId).toBe(HVISKE)
+    expect(result.announcements).toEqual([])
+  })
+
+  test('selecting nothing for files is refused', () => {
+    expect(
+      applyFileTranscriptionSettingsPatch(
+        file(),
+        { speechModelId: null },
+        context(),
+        availability([])
+      ).kind
+    ).toBe('refused')
+  })
+
+  test("falls back to the Dictation's Speech Model, not the default, and says so", () => {
     const input = file({ speechModelId: TRANSLATE_CAPABLE })
     const result = healFileTranscriptionSettings(
       input,

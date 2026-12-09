@@ -169,10 +169,7 @@ const ENGINE_CASES: {
   { speechModelId: 'large-v3-turbo-q5_0', engine: 'whisper', danish: false },
 ]
 
-/**
- * Installed and actually on disk: a source checkout reports the bundled Whisper weights
- * available whether or not the pre-build has downloaded them.
- */
+/** Installed and actually on disk. */
 const installed = (speechModelId: string) =>
   store.isModelAvailable(speechModelId) &&
   existsSync(store.getModelPath(speechModelId))

@@ -17,7 +17,6 @@ pub fn exit_code_for(code: &str) -> i32 {
         | "unknown_language"
         | "language_not_allowed"
         | "unknown_formatting_mode"
-        | "model_bundled"
         | "cannot_translate"
         | "captions_unavailable" => 2,
         "input_unreadable" | "no_audio" => 3,
@@ -116,7 +115,6 @@ mod tests {
             ("unknown_language", 2),
             ("language_not_allowed", 2),
             ("unknown_formatting_mode", 2),
-            ("model_bundled", 2),
             ("cannot_translate", 2),
             ("captions_unavailable", 2),
             ("input_unreadable", 3),

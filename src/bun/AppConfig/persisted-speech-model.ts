@@ -26,25 +26,49 @@ const SPEECH_MODEL_KEY = 'speechModelId'
 const LEGACY_SPEECH_MODEL_KEY = 'whisperModelId'
 
 /**
- * The selected Speech Model id from a raw persisted config, or `null` when the file names
- * none this build recognises - in which case the caller keeps its default.
+ * What a raw persisted config says about the selected Speech Model.
  *
- * An id that is not in the catalog is `null` rather than an error: weights can be dropped
- * from the catalog between versions, and the heal pass is what corrects the selection.
+ * - `selected`: it names an id this build recognises.
+ * - `none`: it says no Speech Model is selected (`speechModelId: null`, written since no Speech
+ *   Model ships with the app, ADR-0015).
+ * - `missing`: it has neither key. Only a build that shipped Large V3 Turbo q5 inside the app
+ *   wrote such a file, relying on the default; the caller selects that default so it is
+ *   downloaded at launch.
+ * - `unrecognised`: a key is there but holds no id this build knows - weights dropped from
+ *   the catalog between versions, or a corrupt value. Not an error and not the default: the
+ *   caller selects nothing, and the heal pass picks an Installed Speech Model or leaves the
+ *   selection empty.
  */
-export function persistedSpeechModelId(
+export type PersistedSpeechModel =
+  | { readonly kind: 'selected'; readonly id: string }
+  | { readonly kind: 'none' }
+  | { readonly kind: 'missing' }
+  | { readonly kind: 'unrecognised' }
+
+/**
+ * Reads the selected Speech Model out of a raw persisted config; see `PersistedSpeechModel`.
+ *
+ * The current key wins when it holds a string; otherwise the legacy one is read. Only the
+ * current key can say "none": the legacy key was never written empty.
+ */
+export function persistedSpeechModel(
   raw: Record<string, unknown>
-): string | null {
+): PersistedSpeechModel {
+  const hasCurrent = SPEECH_MODEL_KEY in raw
+  const hasLegacy = LEGACY_SPEECH_MODEL_KEY in raw
+  if (!hasCurrent && !hasLegacy) return { kind: 'missing' }
   const current = raw[SPEECH_MODEL_KEY]
+  if (current === null) return { kind: 'none' }
   const legacy = raw[LEGACY_SPEECH_MODEL_KEY]
   const found =
     typeof current === 'string'
       ? current
       : typeof legacy === 'string'
         ? legacy
-        : null
-  if (found === null) return null
-  return isValidSpeechModelId(found) ? found : null
+        : undefined
+  return found !== undefined && isValidSpeechModelId(found)
+    ? { kind: 'selected', id: found }
+    : { kind: 'unrecognised' }
 }
 
 /**

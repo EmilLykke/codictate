@@ -111,16 +111,6 @@ export const PINNED_SIZE_BY_ENGINE: Record<
 }
 
 /**
- * Speech Models shipped inside the app rather than downloaded, so the suite has nothing to
- * fetch for them. Named, not inferred from `bundled`, so a Speech Model that starts or stops
- * being bundled has to be moved here on purpose.
- */
-export const BUNDLED_SPEECH_MODELS: Readonly<Record<string, string>> = {
-  'large-v3-turbo-q5_0':
-    'Shipped in the app as native-helpers/ggml-large-v3-turbo-q5_0.bin; ModelManager.downloadModel never fetches a bundled Speech Model.',
-}
-
-/**
  * Windows downloads the suite does not check. On Windows a Parakeet Speech Model installs
  * parakeet-rs's ONNX files instead of its GGUF (`parakeetUsesOnnx` in model-manager.ts), so
  * every Parakeet Speech Model offered on Windows must be named here until the suite checks
@@ -143,31 +133,29 @@ export interface ModelDownloadTarget {
 }
 
 /**
- * The manual suite's Speech Model checks, in catalog order: one entry per Speech Model that is
- * not bundled. `pinnedBytes` comes from `PINNED_GGUF_BYTES` only; ekko's GGUF size is checked
+ * The manual suite's Speech Model checks, in catalog order: one entry per Speech Model, since
+ * every one is downloaded (ADR-0015: none ships with the app). `pinnedBytes` comes from `PINNED_GGUF_BYTES` only; ekko's GGUF size is checked
  * in its own block.
  */
 export function modelDownloadTargets(
   catalog: readonly SpeechModel[] = SPEECH_MODELS
 ): ModelDownloadTarget[] {
-  return catalog
-    .filter((m) => !m.bundled)
-    .map((model) => {
-      const target: ModelDownloadTarget = { modelId: model.id }
-      if (SINGLE_FILE_CHECK_ENGINES.includes(model.engine)) {
-        target.singleFile = {
-          url: singleFileModelDownloadUrl(model),
-          pinnedBytes: PINNED_GGUF_BYTES[model.id],
-        }
+  return catalog.map((model) => {
+    const target: ModelDownloadTarget = { modelId: model.id }
+    if (SINGLE_FILE_CHECK_ENGINES.includes(model.engine)) {
+      target.singleFile = {
+        url: singleFileModelDownloadUrl(model),
+        pinnedBytes: PINNED_GGUF_BYTES[model.id],
       }
-      if (model.huggingFaceRepoId) {
-        target.huggingFaceRepo = {
-          repoId: model.huggingFaceRepoId,
-          revision: model.huggingFaceRevision,
-        }
+    }
+    if (model.huggingFaceRepoId) {
+      target.huggingFaceRepo = {
+        repoId: model.huggingFaceRepoId,
+        revision: model.huggingFaceRevision,
       }
-      return target
-    })
+    }
+    return target
+  })
 }
 
 /** A download in the catalog the manual suite does not check, by Model ID. */
@@ -202,16 +190,6 @@ export function reachabilityCoverageGaps(
 
   for (const model of catalog) {
     const gap = (text: string) => gaps.push({ modelId: model.id, gap: text })
-
-    if (model.bundled) {
-      if (!(model.id in BUNDLED_SPEECH_MODELS)) {
-        gap('bundled, so never checked, but not named in BUNDLED_SPEECH_MODELS')
-      }
-      continue
-    }
-    if (model.id in BUNDLED_SPEECH_MODELS) {
-      gap('named in BUNDLED_SPEECH_MODELS but not bundled: it downloads')
-    }
 
     const target = byId.get(model.id)
     const url = singleFileModelDownloadUrl(model)
@@ -260,7 +238,6 @@ export function reachabilityCoverageGaps(
   }
 
   const staleNames = [
-    ...Object.keys(BUNDLED_SPEECH_MODELS),
     ...Object.keys(UNCHECKED_WINDOWS_ONNX_DOWNLOADS),
     ...Object.keys(PINNED_GGUF_BYTES),
     EKKO_V1_TINY_PINNED_GGUF.modelId,

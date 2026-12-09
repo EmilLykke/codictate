@@ -140,8 +140,10 @@ export function MainContainer({
   const [modelAvailability, setModelAvailability] = useState<
     Record<string, boolean>
   >(() => {
+    // No Speech Model ships with the app (ADR-0015): nothing is installed until the
+    // settings say so.
     const defaults = Object.fromEntries(
-      SPEECH_MODELS.map((m) => [m.id, m.bundled ?? false]),
+      SPEECH_MODELS.map((m) => [m.id, false]),
     );
     return { ...defaults, ...settings.modelAvailability };
   });

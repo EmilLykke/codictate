@@ -161,7 +161,7 @@ export function PermissionScreen({
               className="mt-5 flex flex-col items-center gap-1"
             >
               <div className="text-[15px] text-accent-emerald/70 font-medium">
-                All set — ready to dictate
+                All set. Ready to dictate.
               </div>
             </motion.div>
           )}

@@ -75,7 +75,11 @@ export function fileTranscriptionFailure(
 
 /** What one request runs with, fixed when it is queued. */
 export interface FileTranscriptionSelection {
-  speechModelId: string
+  /**
+   * `null` when no Speech Model is selected and the request names none: none is installed
+   * (ADR-0015), and the plan is blocked with `no_speech_model_installed`.
+   */
+  speechModelId: string | null
   /** Already coerced for the Speech Model, as a settings write would leave it. */
   transcriptionLanguageId: string
   /** The request's own choice, or the File Transcription Settings' one. */
@@ -107,10 +111,15 @@ function languageLabel(id: string): string {
  * `language_not_allowed` is the guard for a catalog entry that would break that.
  */
 export function selectSpeechModelAndLanguage(
-  defaults: { speechModelId: string; transcriptionLanguageId: string },
+  defaults: { speechModelId: string | null; transcriptionLanguageId: string },
   request: Pick<FileTranscriptionRequest, 'speechModelId' | 'languageId'>
 ):
-  | { status: 'ok'; speechModelId: string; transcriptionLanguageId: string }
+  | {
+      status: 'ok'
+      /** `null`: nothing selected and nothing asked for, so the plan blocks it. */
+      speechModelId: string | null
+      transcriptionLanguageId: string
+    }
   | FileTranscriptionFailure {
   const modelOverride = override(request.speechModelId)
   if (modelOverride !== null && getSpeechModel(modelOverride) === undefined) {
@@ -120,6 +129,22 @@ export function selectSpeechModelAndLanguage(
     )
   }
   const speechModelId = modelOverride ?? defaults.speechModelId
+  const rawLanguage = override(request.languageId)?.toLowerCase() ?? null
+  if (speechModelId === null) {
+    // No Speech Model installed (ADR-0015): the plan says so, through the blocked path every
+    // other reason takes. A language override is still checked, so a typo is not hidden.
+    if (rawLanguage !== null && !isValidTranscriptionLanguageId(rawLanguage)) {
+      return fileTranscriptionFailure(
+        'unknown_language',
+        `There is no Transcription Language called "${rawLanguage}". Run codictate languages list to see them.`
+      )
+    }
+    return {
+      status: 'ok',
+      speechModelId: null,
+      transcriptionLanguageId: rawLanguage ?? defaults.transcriptionLanguageId,
+    }
+  }
   if (getSpeechModel(speechModelId) === undefined) {
     // The setting is validated on every load and write, so this is a broken installation.
     return fileTranscriptionFailure(
@@ -128,7 +153,6 @@ export function selectSpeechModelAndLanguage(
     )
   }
 
-  const rawLanguage = override(request.languageId)?.toLowerCase() ?? null
   if (rawLanguage !== null && !isValidTranscriptionLanguageId(rawLanguage)) {
     return fileTranscriptionFailure(
       'unknown_language',
@@ -254,12 +278,22 @@ function blockedFailure(
   selection: FileTranscriptionSelection,
   plan: BlockedDictationPlan
 ): FileTranscriptionFailure {
-  const label = modelLabel(selection.speechModelId)
+  const id = selection.speechModelId ?? ''
+  const label = selection.speechModelId === null ? '' : modelLabel(id)
   switch (plan.reason) {
+    case 'no_speech_model_installed':
+      return fileTranscriptionFailure('model_not_installed', plan.message)
+    case 'speech_model_downloading':
+      return fileTranscriptionFailure(
+        'model_not_installed',
+        plan.downloadNotRunning
+          ? `The ${label} weights are not downloaded yet. Press Download on ${label} on the Models page, or choose another Speech Model.`
+          : `The ${label} weights are still downloading. Follow the download on the Models page, or choose another Speech Model.`
+      )
     case 'speech_model_not_installed':
       return fileTranscriptionFailure(
         'model_not_installed',
-        `Speech Model ${selection.speechModelId} is not installed. Download it in Codictate's Settings, or run codictate models download ${selection.speechModelId}.`
+        `Speech Model ${id} is not installed. Download it in Codictate's Settings, or run codictate models download ${id}.`
       )
     case 'speech_model_update_pending':
       return fileTranscriptionFailure(
@@ -284,9 +318,20 @@ function blockedFailure(
         'cannot_translate',
         'Translate to English needs a Transcription Language. Choose one instead of Auto-detect.'
       )
-    default:
-      // Live Transcription reasons: unreachable for a batch plan.
+    case 'live_transcription_unsupported_platform':
+    case 'parakeet_not_installed':
+    case 'model_cannot_stream':
+    case 'language_not_supported_by_parakeet':
+    case 'parakeet_helper_missing':
+      // Live Transcription and pre-spawn reasons: unreachable for a batch plan.
       return fileTranscriptionFailure('internal', plan.message)
+    default: {
+      const unhandled: never = plan.reason
+      return fileTranscriptionFailure(
+        'internal',
+        `Unhandled blocked reason: ${String(unhandled)}`
+      )
+    }
   }
 }
 

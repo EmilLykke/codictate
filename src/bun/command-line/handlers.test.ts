@@ -50,6 +50,7 @@ import type {
 import {
   blockedDictationPlan,
   buildDictationPlan,
+  type DictationAvailability,
   type RunnableDictationPlan,
 } from '../../shared/dictation-plan'
 
@@ -57,7 +58,7 @@ const HVISKE_ID = SPEECH_MODELS.find((m) => m.engine === 'hviske')!.id
 const EDDA_ID = 'edda-v0.2-q5_0'
 const SMALL_ID = 'small-q5_1'
 const PARAKEET_ID = 'parakeet-tdt-0.6b-v3'
-const NON_CURATED_ID = SPEECH_MODELS.find((m) => !m.curated && !m.bundled)!.id
+const NON_CURATED_ID = SPEECH_MODELS.find((m) => !m.curated)!.id
 
 class FakeJob implements FileTranscriptionJob {
   readonly id = 'job-1'
@@ -178,9 +179,7 @@ function fakeDeps(overrides: Partial<CommandLineDeps> = {}) {
     notify: (n) => notifications.push(n),
     getSpeechModelId: () => DEFAULT_MODEL_ID,
     getTranscriptionLanguageId: () => 'auto',
-    isModelAvailable: (id) =>
-      SPEECH_MODELS.find((m) => m.id === id)?.bundled === true ||
-      id === NON_CURATED_ID,
+    isModelAvailable: (id) => id === DEFAULT_MODEL_ID || id === NON_CURATED_ID,
     fileTranscriptions: {
       enqueue: (request) => {
         enqueued.push(request)
@@ -336,9 +335,9 @@ describe('models.list', () => {
     if (result.type !== 'result') throw new Error('expected a result')
     const ids = result.models.map((m) => m.id)
     expect(ids).toEqual(
-      SPEECH_MODELS.filter(
-        (m) => m.curated || m.bundled || m.id === NON_CURATED_ID
-      ).map((m) => m.id)
+      SPEECH_MODELS.filter((m) => m.curated || m.id === NON_CURATED_ID).map(
+        (m) => m.id
+      )
     )
     for (const curated of CURATED_SPEECH_MODELS)
       expect(ids).toContain(curated.id)
@@ -348,11 +347,9 @@ describe('models.list', () => {
     expect(extra).toMatchObject({
       installed: true,
       curated: false,
-      bundled: false,
     })
     expect(Object.keys(extra).sort()).toEqual(
       [
-        'bundled',
         'curated',
         'downloadSizeMB',
         'engine',
@@ -1345,9 +1342,10 @@ describe('stop', () => {
 
 // ── models use / download / remove, languages use ────────────────────────
 
-const BUNDLED_ID = SPEECH_MODELS.find((m) => m.bundled)!.id
+/** Installed in the fakes, like any downloaded Speech Model: nothing ships with the app. */
+const DEFAULT_ID = DEFAULT_MODEL_ID
 const NOT_INSTALLED_ID = SPEECH_MODELS.find(
-  (m) => !m.bundled && m.id !== NON_CURATED_ID
+  (m) => m.id !== DEFAULT_ID && m.id !== NON_CURATED_ID
 )!.id
 
 describe('settings and weights commands need Command-Line Control', () => {
@@ -1444,7 +1442,7 @@ describe('models.use', () => {
 })
 
 describe('models.download', () => {
-  test('unknown is refused; installed or bundled answers at once', async () => {
+  test('unknown is refused; installed answers at once, the default included', async () => {
     const f = allowed()
     const h = createCommandHandlers(f.deps)
     expect(
@@ -1453,7 +1451,7 @@ describe('models.download', () => {
         context().ctx
       )
     ).toMatchObject({ code: 'unknown_model' })
-    for (const id of [BUNDLED_ID, NON_CURATED_ID]) {
+    for (const id of [DEFAULT_ID, NON_CURATED_ID]) {
       expect(
         await h['models.download'](
           req('models.download', { id }),
@@ -1560,7 +1558,7 @@ describe('createDownloadEventThrottle', () => {
 })
 
 describe('models.remove', () => {
-  test('unknown, bundled and not installed', async () => {
+  test('unknown and not installed', async () => {
     const f = allowed()
     const h = createCommandHandlers(f.deps)
     expect(
@@ -1571,17 +1569,22 @@ describe('models.remove', () => {
     ).toMatchObject({ code: 'unknown_model' })
     expect(
       await h['models.remove'](
-        req('models.remove', { id: BUNDLED_ID }),
-        context().ctx
-      )
-    ).toMatchObject({ code: 'model_bundled' })
-    expect(
-      await h['models.remove'](
         req('models.remove', { id: NOT_INSTALLED_ID }),
         context().ctx
       )
     ).toEqual({ type: 'result', speechModelId: NOT_INSTALLED_ID })
     expect(f.models.removes).toEqual([])
+  })
+
+  test('the default is removed like any other, with no warning (ADR-0015)', async () => {
+    const f = allowed()
+    expect(
+      await createCommandHandlers(f.deps)['models.remove'](
+        req('models.remove', { id: DEFAULT_ID }),
+        context().ctx
+      )
+    ).toEqual({ type: 'result', speechModelId: DEFAULT_ID })
+    expect(f.models.removes).toEqual([DEFAULT_ID])
   })
 
   test('removes through the shared path; a failed delete is internal', async () => {
@@ -1690,5 +1693,101 @@ describe('blockedPlanError for a Speech Model whose update is pending', () => {
     expect(idle.message).toContain('Press Update on Parakeet V3')
     expect(idle.message).toContain(`codictate models download ${PARAKEET_ID}`)
     expect(idle.message).not.toContain('\u2014')
+  })
+})
+
+/** No Speech Model ships with the app (ADR-0015): zero installed is a state callers can see. */
+describe('no Speech Model installed', () => {
+  const blocked = (
+    speechModelId: string | null,
+    availability: Partial<DictationAvailability> = {}
+  ) => {
+    const built = buildDictationPlan(
+      {
+        speechModelId,
+        transcriptionLanguageId: 'auto',
+        translateDefaultLanguageId: 'auto',
+        translateToEnglish: false,
+        streamMode: false,
+        addPunctuation: false,
+      },
+      {
+        isModelAvailable: () => false,
+        streamSupported: true,
+        punctuationModelInstalled: false,
+        ...availability,
+      }
+    )
+    if (built.status !== 'blocked') throw new Error('expected a blocked plan')
+    return built
+  }
+
+  test('status reports no Speech Model', async () => {
+    const f = fakeDeps({ getSpeechModelId: () => null })
+    const result = await createCommandHandlers(f.deps).status(
+      req('status', {}),
+      context().ctx
+    )
+    expect(result).toMatchObject({ type: 'result', speechModel: null })
+  })
+
+  test('languages list allows every language with no Speech Model to refuse one', async () => {
+    const f = fakeDeps({ getSpeechModelId: () => null })
+    const result = await createCommandHandlers(f.deps)['languages.list'](
+      req('languages.list', {}),
+      context().ctx
+    )
+    if (result.type !== 'result') throw new Error('expected a result')
+    expect(result.languages.every((l) => l.allowed)).toBe(true)
+  })
+
+  test('a blocked Dictation is model_not_installed, exit 4', () => {
+    const error = blockedPlanError(blocked(null), null)
+    expect(error.code).toBe('model_not_installed')
+    expect(error.message).toContain('No Speech Model is installed')
+    expect(error.message).not.toContain('—')
+  })
+
+  test('transcribe with no Speech Model still queues, for the plan to block it', async () => {
+    const f = fakeDeps({
+      fileSettings: {
+        getFileTranscriptionSettings: () => ({
+          speechModelId: null,
+          transcriptionLanguageId: 'auto',
+          translateToEnglish: false,
+        }),
+      },
+    })
+    void createCommandHandlers(f.deps).transcribe(
+      req('transcribe', {
+        file: '/abs/a.wav',
+        speechModelId: null,
+        languageId: null,
+        translate: null,
+        format: 'srt',
+        wordsPerCaption: null,
+      }),
+      context().ctx
+    )
+    await Promise.resolve()
+    expect(f.enqueued).toHaveLength(1)
+  })
+
+  test('a selection waiting for its download says so, or points at Download', () => {
+    const running = blockedPlanError(
+      blocked(DEFAULT_MODEL_ID, {
+        isModelDownloadPending: (id) => id === DEFAULT_MODEL_ID,
+      }),
+      DEFAULT_MODEL_ID
+    )
+    expect(running.message).toContain('still downloading')
+    const idle = blockedPlanError(
+      blocked(DEFAULT_MODEL_ID, {
+        isModelDownloadPending: (id) => id === DEFAULT_MODEL_ID,
+        isModelDownloadNotRunning: (id) => id === DEFAULT_MODEL_ID,
+      }),
+      DEFAULT_MODEL_ID
+    )
+    expect(idle.message).toContain('Press Download on Large V3 Turbo')
   })
 })

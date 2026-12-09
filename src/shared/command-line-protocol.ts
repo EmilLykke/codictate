@@ -208,12 +208,13 @@ export interface StatusResult {
   microphone: MicrophoneState
   commandLineControl: boolean
   dictation: { active: boolean; startedBy: DictationStartedBy | null }
+  /** `null` when no Speech Model is selected, which is when none is installed. */
   speechModel: {
     id: string
     label: string
     engine: PublicEngineName
     installed: boolean
-  }
+  } | null
   transcriptionLanguage: { id: string; label: string }
   fileTranscriptions: { running: number; queued: number }
 }
@@ -226,7 +227,6 @@ export interface ListedSpeechModel {
   installed: boolean
   selected: boolean
   curated: boolean
-  bundled: boolean
 }
 
 export interface ModelsListResult {
@@ -292,7 +292,6 @@ export const EXIT_CODE_BY_ERROR = {
   unknown_language: 2,
   language_not_allowed: 2,
   unknown_formatting_mode: 2,
-  model_bundled: 2,
   cannot_translate: 2,
   captions_unavailable: 2,
   input_unreadable: 3,

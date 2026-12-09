@@ -16,10 +16,11 @@
 import { homedir, tmpdir } from 'os'
 import { join } from 'path'
 import type { PlatformProvider, PermissionType } from '../types'
-import { FORMATTER_MODEL_PATH } from '../runtime'
+import { DEV_DATA_ROOT, FORMATTER_MODEL_PATH } from '../runtime'
 
 export class LinuxPlatformProvider implements PlatformProvider {
   getDataDir(): string {
+    if (DEV_DATA_ROOT !== null) return join(DEV_DATA_ROOT, 'codictate')
     const xdg = process.env.XDG_CONFIG_HOME
     const base = xdg && xdg.startsWith('/') ? xdg : join(homedir(), '.config')
     return join(base, 'codictate')

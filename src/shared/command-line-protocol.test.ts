@@ -271,7 +271,6 @@ describe('error codes', () => {
       unknown_language: 2,
       language_not_allowed: 2,
       unknown_formatting_mode: 2,
-      model_bundled: 2,
       cannot_translate: 2,
       captions_unavailable: 2,
       input_unreadable: 3,
@@ -477,6 +476,49 @@ describe('docs/CLI.md examples fit the protocol types', () => {
     )
   })
 
+  test('status result with no Speech Model installed', () => {
+    const typed: StatusResult = {
+      type: 'result',
+      contractVersion: 1,
+      app: {
+        version: '0.0.62',
+        channel: 'stable',
+        identifier: 'app.codictate',
+      },
+      onboardingCompleted: true,
+      microphone: 'granted',
+      commandLineControl: false,
+      dictation: { active: false, startedBy: null },
+      speechModel: null,
+      transcriptionLanguage: { id: 'auto', label: 'Automatic' },
+      fileTranscriptions: { running: 0, queued: 0 },
+    }
+    roundTrips(
+      `{"type":"result","contractVersion":1,
+ "app":{"version":"0.0.62","channel":"stable","identifier":"app.codictate"},
+ "onboardingCompleted":true,"microphone":"granted","commandLineControl":false,
+ "dictation":{"active":false,"startedBy":null},
+ "speechModel":null,
+ "transcriptionLanguage":{"id":"auto","label":"Automatic"},
+ "fileTranscriptions":{"running":0,"queued":0}}`,
+      typed
+    )
+  })
+
+  test('the models list result has no bundled field (ADR-0015)', () => {
+    const listed: ModelsListResult['models'][number] = {
+      id: 'large-v3-turbo-q5_0',
+      label: 'Large V3 Turbo',
+      engine: 'whisper',
+      downloadSizeMB: 574,
+      installed: true,
+      selected: true,
+      curated: true,
+    }
+    expect(Object.keys(listed)).not.toContain('bundled')
+    expect(Object.keys(EXIT_CODE_BY_ERROR)).not.toContain('model_bundled')
+  })
+
   test('models list result', () => {
     const typed: ModelsListResult = {
       type: 'result',
@@ -489,13 +531,12 @@ describe('docs/CLI.md examples fit the protocol types', () => {
           installed: true,
           selected: true,
           curated: true,
-          bundled: true,
         },
       ],
     }
     roundTrips(
       `{"type":"result","models":[{"id":"large-v3-turbo-q5_0","label":"Large V3 Turbo","engine":"whisper",
-  "downloadSizeMB":574,"installed":true,"selected":true,"curated":true,"bundled":true}]}`,
+  "downloadSizeMB":574,"installed":true,"selected":true,"curated":true}]}`,
       typed
     )
   })

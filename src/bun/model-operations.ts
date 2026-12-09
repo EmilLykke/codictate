@@ -8,7 +8,8 @@
  * pass (ADR-0005): an availability change is what it corrects.
  *
  * The app asks too (`'app'`): at boot, for the new weights of a selected Speech Model whose
- * update is pending (`speechModelUpdatesToDownloadAtLaunch`). Its download runs like the
+ * update is pending (`speechModelUpdatesToDownloadAtLaunch`), and for the weights of a
+ * selection an older build shipped inside the app (`selectedSpeechModelsToDownloadAtLaunch`). Its download runs like the
  * window's (progress on the Models page, the window's Cancel stops it, nobody else's release
  * does) but never selects anything when it lands. The window's Update of a pending update is
  * the app's download too, so it selects nothing either.
@@ -77,6 +78,42 @@ export function speechModelUpdatesToDownloadAtLaunch(
   selectedSpeechModelIds: readonly string[]
 ): string[] {
   return awaitingUpdate.filter((id) => selectedSpeechModelIds.includes(id))
+}
+
+/**
+ * The Speech Model older builds shipped inside the app (ADR-0015), which their users have
+ * selected with no download of their own. Only for recognising such a selection at launch:
+ * nothing else treats it differently.
+ */
+export const FORMERLY_SHIPPED_SPEECH_MODEL_ID = 'large-v3-turbo-q5_0'
+
+/**
+ * The missing weights boot downloads for a selection: the Speech Model older builds shipped
+ * inside the app, selected for Dictation or for File Transcription, and not installed. That
+ * is a user upgrading from such a build, whose weights went with the old app (ADR-0015).
+ * Asked before the boot heal pass, which then keeps the selection while the download runs.
+ *
+ * Never on a fresh install (onboarding not finished), where onboarding makes the choice and
+ * downloads it, and never for any other missing Speech Model: weights deleted behind the
+ * app's back are healed away as ever (ADR-0005), not fetched again. A Speech Model whose
+ * update is pending has its own launch download (`speechModelUpdatesToDownloadAtLaunch`).
+ */
+export function selectedSpeechModelsToDownloadAtLaunch(
+  selectedSpeechModelIds: readonly string[],
+  state: {
+    onboardingCompleted: boolean
+    isModelAvailable(speechModelId: string): boolean
+    isModelUpdatePending?(speechModelId: string): boolean
+  }
+): string[] {
+  if (!state.onboardingCompleted) return []
+  return selectedSpeechModelIds.filter(
+    (id, index) =>
+      id === FORMERLY_SHIPPED_SPEECH_MODEL_ID &&
+      selectedSpeechModelIds.indexOf(id) === index &&
+      !state.isModelAvailable(id) &&
+      state.isModelUpdatePending?.(id) !== true
+  )
 }
 
 export interface ModelOperationsDeps {
@@ -178,9 +215,13 @@ export function createModelOperations(
       runInStore()
     }
 
+    // Whether the store reported the end. The window's only way to learn a download ended is
+    // a done event, so a store that throws instead gets one pushed for it below.
+    let reportedDone = false
     const runInStore = () =>
       deps.store
         .downloadModel(modelId, (fraction, done, error) => {
+          if (done) reportedDone = true
           deps.pushProgress({
             modelId,
             progressFraction: fraction,
@@ -196,7 +237,17 @@ export function createModelOperations(
         })
         .catch((err: unknown) => {
           deps.log('model download threw', { modelId, err: String(err) })
-          void finish(err instanceof Error ? err.message : 'Download failed')
+          if (reportedDone) return
+          reportedDone = true
+          const message = err instanceof Error ? err.message : 'Download failed'
+          deps.pushProgress({
+            modelId,
+            progressFraction: 0,
+            done: true,
+            error: message,
+            requestedByWindow: entry.requestedByWindow,
+          })
+          void finish(message)
         })
         .finally(storeSettled)
 

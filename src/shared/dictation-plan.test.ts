@@ -20,6 +20,7 @@
 import { describe, expect, test } from 'bun:test'
 import {
   DEFAULT_TRANSLATE_DOWNLOAD_MODEL_ID,
+  NO_SPEECH_MODEL_INSTALLED_MESSAGE,
   TRANSLATE_CAPABLE_MODEL_IDS,
   blockedDictationPlan,
   blockedPlanHealsSettings,
@@ -58,10 +59,17 @@ const installed =
   (id: string) =>
     ids.includes(id)
 
-/** An availability snapshot listing the downloaded Speech Models; bundled weights always count. */
-const available = (...ids: string[]): DictationAvailability => ({
-  isModelAvailable: (id) =>
-    ids.includes(id) || (getSpeechModel(id)?.bundled ?? false),
+/**
+ * An availability snapshot listing the downloaded Speech Models, plus the default (Large V3
+ * Turbo q5), which most cases below assume is there. Nothing ships with the app any more
+ * (ADR-0015), so `exactly` states the cases where it is not.
+ */
+const available = (...ids: string[]): DictationAvailability =>
+  exactly(TRANSCRIBE_ONLY, ...ids)
+
+/** Exactly these Speech Models installed, the default only when it is listed. */
+const exactly = (...ids: string[]): DictationAvailability => ({
+  isModelAvailable: (id) => ids.includes(id),
   streamSupported: true,
   punctuationModelInstalled: false,
 })
@@ -1072,6 +1080,14 @@ describe('buildDictationPlan - the blocked reasons', () => {
         planInput({ speechModelId: PARAKEET }),
         { ...available(), isModelUpdatePending: (id) => id === PARAKEET },
       ],
+      [planInput({ speechModelId: null }), exactly()],
+      [
+        planInput({ speechModelId: TRANSLATE_CAPABLE }),
+        {
+          ...exactly(),
+          isModelDownloadPending: (id) => id === TRANSLATE_CAPABLE,
+        },
+      ],
     ]
 
     const messages = new Map<DictationBlockedReason, string>()
@@ -1081,7 +1097,7 @@ describe('buildDictationPlan - the blocked reasons', () => {
         throw new Error('case is unexpectedly runnable')
       messages.set(plan.reason, plan.message)
     }
-    // The tenth reason is the pre-spawn race check, which no settings snapshot can reach.
+    // The twelfth reason is the pre-spawn race check, which no settings snapshot can reach.
     messages.set(
       'parakeet_helper_missing',
       blockedDictationPlan('live', 'parakeet_helper_missing', PARAKEET).message
@@ -1092,10 +1108,12 @@ describe('buildDictationPlan - the blocked reasons', () => {
       'live_transcription_unsupported_platform',
       'model_cannot_stream',
       'model_cannot_translate',
+      'no_speech_model_installed',
       'no_translate_source_language',
       'parakeet_helper_missing',
       'parakeet_not_installed',
       'punctuation_model_not_installed',
+      'speech_model_downloading',
       'speech_model_not_installed',
       'speech_model_update_pending',
     ])
@@ -1501,5 +1519,153 @@ describe('buildDictationPlan - Cohere Transcribe', () => {
     ).liveTranscription
     expect(live.ready).toBe(false)
     expect(live.reason).toBe('model_cannot_stream')
+  })
+})
+
+/**
+ * No Speech Model ships with the app (ADR-0015), so zero Installed Speech Models is a valid
+ * state and the selection is empty. Every run is blocked with the same reason and sentence.
+ */
+describe('no Speech Model installed', () => {
+  test('a Batch Dictation and a Live Transcription are blocked with no_speech_model_installed', () => {
+    for (const streamMode of [false, true]) {
+      const plan = buildDictationPlan(
+        planInput({ speechModelId: null, streamMode }),
+        exactly()
+      )
+      expect(plan).toEqual({
+        status: 'blocked',
+        mode: streamMode ? 'live' : 'batch',
+        reason: 'no_speech_model_installed',
+        message: 'No Speech Model installed. Choose one on the Models page.',
+      })
+    }
+  })
+
+  test('the reason comes before the toggles: Translate and Live Transcription on change nothing', () => {
+    const plan = buildDictationPlan(
+      planInput({
+        speechModelId: null,
+        translateToEnglish: true,
+        transcriptionLanguageId: 'da',
+        addPunctuation: true,
+      }),
+      exactly()
+    )
+    expect(plan.status === 'blocked' && plan.reason).toBe(
+      'no_speech_model_installed'
+    )
+  })
+
+  test('readiness reports it for the Speech Model and for every capability that needs one', () => {
+    const readiness = getDictationReadiness(
+      input({ speechModelId: null }),
+      exactly()
+    )
+    for (const capability of [
+      readiness.speechModel,
+      readiness.translateToEnglish,
+      readiness.liveTranscription,
+    ]) {
+      expect(capability).toEqual({
+        ready: false,
+        reason: 'no_speech_model_installed',
+        message: NO_SPEECH_MODEL_INSTALLED_MESSAGE,
+        downloadModelId: null,
+      })
+    }
+    expect(readiness.addPunctuation.reason).toBe('not_offered_for_speech_model')
+  })
+
+  test('removing the selection behind the app with nothing else installed says to choose one', () => {
+    const plan = buildDictationPlan(
+      planInput({ speechModelId: HVISKE }),
+      exactly()
+    )
+    expect(plan).toMatchObject({
+      status: 'blocked',
+      reason: 'speech_model_not_installed',
+      message: `Dictation stopped because the ${getSpeechModel(HVISKE)!.label} weights are no longer installed, and no other Speech Model is. Choose one on the Models page.`,
+    })
+  })
+
+  test('readiness says the Speech Model is installed when it is', () => {
+    const readiness = getDictationReadiness(input(), available())
+    expect(readiness.speechModel).toMatchObject({
+      ready: true,
+      reason: null,
+    })
+  })
+})
+
+/**
+ * A selection whose weights are on their way: a user upgrading from a build that shipped Large
+ * V3 Turbo q5 inside the app, while the app downloads it at launch, or any selection whose
+ * download is running.
+ */
+describe('a selection whose download is pending', () => {
+  const pending = (notRunning: boolean): DictationAvailability => ({
+    ...exactly(),
+    isModelDownloadPending: (id) => id === TRANSCRIBE_ONLY,
+    isModelDownloadNotRunning: (id) => notRunning && id === TRANSCRIBE_ONLY,
+  })
+
+  test('blocks a press while the download runs, pointing at it', () => {
+    const plan = buildDictationPlan(planInput(), pending(false))
+    expect(plan).toEqual({
+      status: 'blocked',
+      mode: 'batch',
+      reason: 'speech_model_downloading',
+      message:
+        'Dictation cannot start until the Large V3 Turbo weights are downloaded. Follow the download on the Models page, or pick another Speech Model there.',
+    })
+  })
+
+  test('says to press Download once nothing runs it', () => {
+    const plan = buildDictationPlan(planInput(), pending(true))
+    expect(plan).toEqual({
+      status: 'blocked',
+      mode: 'batch',
+      reason: 'speech_model_downloading',
+      message:
+        'Dictation cannot start until the Large V3 Turbo weights are downloaded. Press Download on Large V3 Turbo on the Models page, or pick another Speech Model there.',
+      downloadNotRunning: true,
+    })
+  })
+
+  test('readiness says the same, and offers the download only when nothing runs it', () => {
+    const running = getDictationReadiness(input(), pending(false)).speechModel
+    expect(running).toMatchObject({
+      ready: false,
+      reason: 'speech_model_downloading',
+      downloadModelId: null,
+    })
+    expect(running.message).toContain('Follow the download')
+    const idle = getDictationReadiness(input(), pending(true)).speechModel
+    expect(idle).toMatchObject({
+      ready: false,
+      reason: 'speech_model_downloading',
+      downloadModelId: TRANSCRIBE_ONLY,
+    })
+    expect(idle.message).toContain('Press Download on Large V3 Turbo')
+  })
+
+  test('runs once the weights are installed', () => {
+    const plan = buildDictationPlan(planInput(), {
+      ...available(),
+      isModelDownloadPending: () => false,
+    })
+    expect(plan.status).toBe('runnable')
+  })
+
+  test('an update pending outranks a download pending, as the update is the older state', () => {
+    const plan = buildDictationPlan(planInput({ speechModelId: PARAKEET }), {
+      ...exactly(),
+      isModelUpdatePending: (id) => id === PARAKEET,
+      isModelDownloadPending: (id) => id === PARAKEET,
+    })
+    expect(plan.status === 'blocked' && plan.reason).toBe(
+      'speech_model_update_pending'
+    )
   })
 })

@@ -40,11 +40,11 @@ import { SPEECH_MODELS } from '../shared/speech-models'
 
 export const queryClient = new QueryClient()
 
-// Seed model availability — bundled models are always available.
-// Non-bundled entries will be updated by updateModelAvailability messages from the backend.
+// Seed model availability: nothing is installed until the backend says so. No Speech Model
+// ships with the app (ADR-0015); updateModelAvailability messages fill this in.
 queryClient.setQueryData(
   ['modelAvailability'],
-  Object.fromEntries(SPEECH_MODELS.map((m) => [m.id, m.bundled ?? false]))
+  Object.fromEntries(SPEECH_MODELS.map((m) => [m.id, false]))
 )
 
 // rpc is not exported — the inferred type references an internal electrobun path

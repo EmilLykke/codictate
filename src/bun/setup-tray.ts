@@ -167,7 +167,7 @@ export const setupTray = (
     action: 'open',
   })
 
-  const buildModelMenuItems = (selectedModelId: string) =>
+  const buildModelMenuItems = (selectedModelId: string | null) =>
     SPEECH_MODELS.filter((model) =>
       modelManager.isModelAvailable(model.id)
     ).map((model) => ({
@@ -189,9 +189,12 @@ export const setupTray = (
     buildDeviceMenuItems(currentDevices, selectedDevice).find((d) => d.checked)
       ?.label ?? 'System default'
 
+  /** "None" when no Speech Model is installed, so none is selected (ADR-0015). */
   const selectedModelLabel = () =>
     buildModelMenuItems(appConfig.getSpeechModelId()).find((m) => m.checked)
-      ?.label ?? appConfig.getSpeechModelId()
+      ?.label ??
+    appConfig.getSpeechModelId() ??
+    'None'
 
   const selectedLanguageLabel = () =>
     buildTranscriptionLanguageMenuItems(

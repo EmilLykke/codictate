@@ -14,62 +14,86 @@ import {
   DEFAULT_STREAM_CAPABLE_MODEL_ID,
 } from '../../shared/speech-models'
 import {
-  persistedSpeechModelId,
+  persistedSpeechModel,
+  type PersistedSpeechModel,
   persistedTranscriptionLanguageId,
 } from './persisted-speech-model'
 
 const HVISKE = 'hviske-v5-tiny-f16'
 
-describe('persistedSpeechModelId', () => {
+const selected = (id: string): PersistedSpeechModel => ({
+  kind: 'selected',
+  id,
+})
+
+describe('persistedSpeechModel', () => {
   test('reads the current key', () => {
-    expect(persistedSpeechModelId({ speechModelId: DEFAULT_MODEL_ID })).toBe(
-      DEFAULT_MODEL_ID
+    expect(persistedSpeechModel({ speechModelId: DEFAULT_MODEL_ID })).toEqual(
+      selected(DEFAULT_MODEL_ID)
     )
   })
 
   test('falls back to the pre-rename key, which is what every existing config has', () => {
-    expect(persistedSpeechModelId({ whisperModelId: DEFAULT_MODEL_ID })).toBe(
-      DEFAULT_MODEL_ID
+    expect(persistedSpeechModel({ whisperModelId: DEFAULT_MODEL_ID })).toEqual(
+      selected(DEFAULT_MODEL_ID)
     )
   })
 
   test('carries a Parakeet selection across the rename, not just a whisper one', () => {
     expect(
-      persistedSpeechModelId({
+      persistedSpeechModel({
         whisperModelId: DEFAULT_STREAM_CAPABLE_MODEL_ID,
       })
-    ).toBe(DEFAULT_STREAM_CAPABLE_MODEL_ID)
+    ).toEqual(selected(DEFAULT_STREAM_CAPABLE_MODEL_ID))
   })
 
   test('carries an hviske selection across the rename', () => {
-    expect(persistedSpeechModelId({ whisperModelId: HVISKE })).toBe(HVISKE)
+    expect(persistedSpeechModel({ whisperModelId: HVISKE })).toEqual(
+      selected(HVISKE)
+    )
   })
 
   test('prefers the current key when a file somehow holds both', () => {
     expect(
-      persistedSpeechModelId({
+      persistedSpeechModel({
         speechModelId: DEFAULT_STREAM_CAPABLE_MODEL_ID,
         whisperModelId: DEFAULT_MODEL_ID,
       })
-    ).toBe(DEFAULT_STREAM_CAPABLE_MODEL_ID)
+    ).toEqual(selected(DEFAULT_STREAM_CAPABLE_MODEL_ID))
   })
 
-  test('null when the file names neither key, so the caller keeps its default', () => {
-    expect(persistedSpeechModelId({})).toBeNull()
+  test('missing when the file names neither key: a bundled build relied on the default', () => {
+    expect(persistedSpeechModel({})).toEqual({ kind: 'missing' })
+    expect(persistedSpeechModel({ onboardingCompleted: true })).toEqual({
+      kind: 'missing',
+    })
   })
 
-  test('null for an id no longer in the catalog, under either key', () => {
+  test('unrecognised, not missing, for an id no longer in the catalog, under either key', () => {
+    expect(persistedSpeechModel({ speechModelId: 'retired-model' })).toEqual({
+      kind: 'unrecognised',
+    })
+    expect(persistedSpeechModel({ whisperModelId: 'retired-model' })).toEqual({
+      kind: 'unrecognised',
+    })
+  })
+
+  test('unrecognised for a non-string, so a corrupt file cannot install a selection', () => {
+    expect(persistedSpeechModel({ speechModelId: 42 })).toEqual({
+      kind: 'unrecognised',
+    })
+    expect(persistedSpeechModel({ whisperModelId: null })).toEqual({
+      kind: 'unrecognised',
+    })
+  })
+
+  test('none when the current key says no Speech Model is selected (ADR-0015)', () => {
+    expect(persistedSpeechModel({ speechModelId: null })).toEqual({
+      kind: 'none',
+    })
     expect(
-      persistedSpeechModelId({ speechModelId: 'retired-model' })
-    ).toBeNull()
-    expect(
-      persistedSpeechModelId({ whisperModelId: 'retired-model' })
-    ).toBeNull()
-  })
-
-  test('null for a non-string, so a corrupt file cannot install a selection', () => {
-    expect(persistedSpeechModelId({ speechModelId: 42 })).toBeNull()
-    expect(persistedSpeechModelId({ whisperModelId: null })).toBeNull()
+      persistedSpeechModel({ speechModelId: null, whisperModelId: HVISKE })
+    ).toEqual({ kind: 'none' })
   })
 })
 

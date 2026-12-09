@@ -2512,7 +2512,7 @@ async function startNewRun(flags: ReturnType<typeof parseArgs>): Promise<void> {
       if (deleted) {
         console.log(`  [${modelId}] offloaded (deleted from disk)`);
       } else {
-        console.log(`  [${modelId}] offload skipped (bundled or not found)`);
+        console.log(`  [${modelId}] offload skipped (not found)`);
       }
     }
   }

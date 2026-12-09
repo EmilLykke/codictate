@@ -582,11 +582,7 @@ beforeEach(() => {
     transcriptionLanguageId: 'auto',
     translateToEnglish: false,
   }
-  state.installed = new Set([
-    ...SPEECH_MODELS.filter((m) => m.bundled).map((m) => m.id),
-    SMALL_ID,
-    HVISKE_ID,
-  ])
+  state.installed = new Set([DEFAULT_MODEL_ID, SMALL_ID, HVISKE_ID])
   state.addPunctuation = false
   state.punctuationModelInstalled = true
   state.notifications = []
@@ -1729,7 +1725,6 @@ describe.skipIf(process.platform === 'win32')(
           installed: true,
           selected: true,
           curated: true,
-          bundled: true,
         })
       })
 
@@ -1826,20 +1821,16 @@ describe.skipIf(process.platform === 'win32')(
         expect(state.installed.has(DOWNLOADABLE_ID)).toBe(false)
       })
 
-      test('remove: a bundled Speech Model is refused with exit 2, an installed one is "Removed <id>"', async () => {
+      test('remove: every installed Speech Model is "Removed <id>", the default included (ADR-0015)', async () => {
         state.commandLineControl = true
-        const bundled = await codictate([
+        const removedDefault = await codictate([
           'models',
           'remove',
           DEFAULT_MODEL_ID,
-          '--json',
         ])
-        expect(bundled.code).toBe(2)
-        expect(events(bundled.stdout)).toEqual([
-          expect.objectContaining({ type: 'error', code: 'model_bundled' }),
-        ])
-        expectOneErrorLine(bundled.stderr)
-        expect(state.installed.has(DEFAULT_MODEL_ID)).toBe(true)
+        expectQuietSuccess(removedDefault)
+        expect(removedDefault.stdout).toBe(`Removed ${DEFAULT_MODEL_ID}\n`)
+        expect(state.installed.has(DEFAULT_MODEL_ID)).toBe(false)
 
         const ran = await codictate(['models', 'remove', SMALL_ID])
         expectQuietSuccess(ran)

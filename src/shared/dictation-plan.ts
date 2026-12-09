@@ -24,6 +24,7 @@
 
 import type { CrispasrBackendId } from './asr-harness'
 import {
+  DEFAULT_MODEL_ID,
   DEFAULT_STREAM_CAPABLE_MODEL_ID,
   EKKO_ENGINE_ID,
   PARAKEET_ENGINE_ID,
@@ -77,6 +78,23 @@ export interface DictationAvailability {
    * a download is running.
    */
   isModelUpdateNotDownloading?: (speechModelId: string) => boolean
+  /**
+   * A Speech Model whose weights are not installed and are on their way: a download of them is
+   * running, or the app owes one at launch (`modelManager.isModelDownloadPending`). The second
+   * is a user upgrading from a build that shipped Large V3 Turbo q5 inside the app (ADR-0015):
+   * their selection still names it and its weights are gone. Not installed, so no Dictation
+   * runs on it (`speech_model_downloading`), but the heal pass counts it as installed
+   * (`countingAwaitedWeightsAsInstalled`), so the selection is not switched away or emptied
+   * while its weights download. Absent means none.
+   */
+  isModelDownloadPending?: (speechModelId: string) => boolean
+  /**
+   * A pending download (`isModelDownloadPending`) that nothing is running now: the app's launch
+   * download ended without installing the weights (failed, or cancelled), or has not started
+   * yet. The user starts it with Download on the Models page. Absent means a download is
+   * running.
+   */
+  isModelDownloadNotRunning?: (speechModelId: string) => boolean
   streamSupported: boolean
   /**
    * The Punctuation Model (ekko-pnc) is fully on disk with its pinned hashes. A plain fact
@@ -133,19 +151,26 @@ export function isStreamCapableModelId(id: string): boolean {
 }
 
 /**
- * The availability the heal pass judges settings by: a Speech Model whose update is pending
- * counts as installed, so a selection waiting for its new weights is not switched away.
- * Readiness judges by it too, then reports the wait itself (`speech_model_update_pending`);
- * the Dictation Plan blocks a press with the same reason until the download lands.
+ * The availability the heal pass judges settings by: a Speech Model whose update is pending,
+ * or whose download is (`isModelDownloadPending`), counts as installed, so a selection waiting
+ * for its weights is not switched away. Readiness judges by it too, then reports the wait
+ * itself (`speech_model_update_pending`, `speech_model_downloading`); the Dictation Plan
+ * blocks a press with the same reason until the download lands.
  */
-export function countingPendingUpdatesAsInstalled(
+export function countingAwaitedWeightsAsInstalled(
   availability: DictationAvailability
 ): DictationAvailability {
-  const pending = availability.isModelUpdatePending
-  if (pending === undefined) return availability
+  const updatePending = availability.isModelUpdatePending
+  const downloadPending = availability.isModelDownloadPending
+  if (updatePending === undefined && downloadPending === undefined) {
+    return availability
+  }
   return {
     ...availability,
-    isModelAvailable: (id) => availability.isModelAvailable(id) || pending(id),
+    isModelAvailable: (id) =>
+      availability.isModelAvailable(id) ||
+      updatePending?.(id) === true ||
+      downloadPending?.(id) === true,
   }
 }
 
@@ -173,6 +198,35 @@ function updateNotDownloading(
   return availability.isModelUpdateNotDownloading?.(speechModelId) === true
 }
 
+/**
+ * Whether this Speech Model's weights are on their way and not installed yet, by the
+ * availability as given: false under `countingAwaitedWeightsAsInstalled`, as
+ * `speechModelUpdatePending` is. Asked about the selection.
+ */
+export function speechModelDownloadPending(
+  speechModelId: string,
+  availability: DictationAvailability
+): boolean {
+  return (
+    !availability.isModelAvailable(speechModelId) &&
+    availability.isModelDownloadPending?.(speechModelId) === true
+  )
+}
+
+function downloadNotRunning(
+  speechModelId: string,
+  availability: DictationAvailability
+): boolean {
+  return availability.isModelDownloadNotRunning?.(speechModelId) === true
+}
+
+/**
+ * The sentence for a Dictation, File Transcription or readiness with no Speech Model to run:
+ * none is installed, so none is selected (ADR-0015).
+ */
+export const NO_SPEECH_MODEL_INSTALLED_MESSAGE =
+  'No Speech Model installed. Choose one on the Models page.'
+
 /** Whether any Speech Model that can run Live Transcription is installed. */
 function anyStreamCapableModelAvailable(
   availability: DictationAvailability
@@ -192,6 +246,19 @@ export function modelLabel(speechModelId: string): string {
   return getSpeechModel(speechModelId)?.label ?? speechModelId
 }
 
+/**
+ * The Speech Model a selection moves to when its own weights are gone: the default when it is
+ * installed, else the first installed one in catalog order, else `null`, since zero Installed
+ * Speech Models is a valid state (ADR-0015). Judged by what is installed now, so a Speech
+ * Model waiting on its update or its download is never moved to.
+ */
+export function installedSpeechModelToSelect(
+  isModelAvailable: (speechModelId: string) => boolean
+): string | null {
+  if (isModelAvailable(DEFAULT_MODEL_ID)) return DEFAULT_MODEL_ID
+  return SPEECH_MODELS.find((m) => isModelAvailable(m.id))?.id ?? null
+}
+
 /** What Live Transcription needs, as the sentences below say it. */
 const PARAKEET_SPEECH_MODEL = 'a Parakeet Speech Model'
 
@@ -205,7 +272,8 @@ const PARAKEET_SPEECH_MODEL = 'a Parakeet Speech Model'
  * not "is this on", and mixing the two is how a component ends up deciding for itself.
  */
 export interface DictationReadinessInput {
-  speechModelId: string
+  /** `null` when no Speech Model is selected, which is when none is installed. */
+  speechModelId: string | null
   transcriptionLanguageId: string
   translateDefaultLanguageId: string
 }
@@ -225,6 +293,10 @@ export type TranslateReadinessReason =
   | 'needs_source_language'
   /** The selection's new weights are still to be downloaded (`DictationAvailability.isModelUpdatePending`). */
   | 'speech_model_update_pending'
+  /** The selection's weights are on their way (`DictationAvailability.isModelDownloadPending`). */
+  | 'speech_model_downloading'
+  /** No Speech Model is selected, because none is installed (ADR-0015). */
+  | 'no_speech_model_installed'
 
 /** Why Live Transcription cannot run. Closed union, same contract. */
 export type StreamModeReadinessReason =
@@ -249,6 +321,10 @@ export type StreamModeReadinessReason =
    * the switch are kept for when the download lands.
    */
   | 'speech_model_update_pending'
+  /** The selection's weights are on their way (`DictationAvailability.isModelDownloadPending`). Never healed either. */
+  | 'speech_model_downloading'
+  /** No Speech Model is selected, because none is installed (ADR-0015). Never healed: choosing one is. */
+  | 'no_speech_model_installed'
 
 /**
  * One capability, decided. Plain data: it rides the settings payload across the Electrobun
@@ -297,6 +373,25 @@ export type AddPunctuationReadinessReason =
   /** hviske is selected for one of them, and the Punctuation Model is not fully on disk. */
   | 'punctuation_model_not_installed'
 
+/**
+ * Why a Dictation with the selected Speech Model cannot run, whatever the toggles say. Closed
+ * union, same contract.
+ */
+export type SpeechModelReadinessReason =
+  /** No Speech Model is selected, because none is installed (ADR-0015). */
+  | 'no_speech_model_installed'
+  /** The selection's new weights are still to be downloaded (`DictationAvailability.isModelUpdatePending`). */
+  | 'speech_model_update_pending'
+  /** The selection's weights are on their way (`DictationAvailability.isModelDownloadPending`). */
+  | 'speech_model_downloading'
+  /**
+   * The selection's weights are not on disk and nothing is bringing them: gone behind the
+   * app's back, which the next heal pass corrects.
+   */
+  | 'speech_model_not_installed'
+
+export type SpeechModelReadiness =
+  CapabilityReadiness<SpeechModelReadinessReason>
 export type TranslateReadiness = CapabilityReadiness<TranslateReadinessReason>
 export type StreamModeReadiness = CapabilityReadiness<StreamModeReadinessReason>
 export type AddPunctuationReadiness =
@@ -304,6 +399,12 @@ export type AddPunctuationReadiness =
 
 /** What the webview is shipped, and the whole of what it knows about what can run. */
 export interface DictationReadiness {
+  /**
+   * Can a Dictation run on the selected Speech Model at all: one is selected, and its weights
+   * are installed. Not ready while none is installed (`no_speech_model_installed`), and while
+   * the selection's weights are still to come.
+   */
+  speechModel: SpeechModelReadiness
   translateToEnglish: TranslateReadiness
   liveTranscription: StreamModeReadiness
   /**
@@ -313,11 +414,27 @@ export interface DictationReadiness {
   addPunctuation: AddPunctuationReadiness
 }
 
+/**
+ * Any capability's answer while no Speech Model is selected. Generic over the reason union so
+ * each capability's own union has to name `no_speech_model_installed`.
+ */
+function noSpeechModelReadiness<Reason extends string>(): CapabilityReadiness<
+  Reason | 'no_speech_model_installed'
+> {
+  return {
+    ready: false,
+    reason: 'no_speech_model_installed',
+    message: NO_SPEECH_MODEL_INSTALLED_MESSAGE,
+    downloadModelId: null,
+  }
+}
+
 function translateReadiness(
   input: DictationReadinessInput,
   availability: DictationAvailability
 ): TranslateReadiness {
   const selected = input.speechModelId
+  if (selected === null) return noSpeechModelReadiness()
   const selectedLabel = modelLabel(selected)
 
   // A single-language selection before the general capability check, because "Danish
@@ -396,6 +513,8 @@ function streamModeReadiness(
     }
   }
 
+  if (input.speechModelId === null) return noSpeechModelReadiness()
+
   if (!anyStreamCapableModelAvailable(availability)) {
     return {
       ready: false,
@@ -441,8 +560,8 @@ function streamModeReadiness(
  * as good as what the Punctuation Model adds (#85), and every other Speech Model, Cohere
  * Transcribe included, punctuates itself. The ekko Speech Engine (#87) restores punctuation with no switch at all.
  */
-export function offersAddPunctuation(speechModelId: string): boolean {
-  return isHviskeSpeechModelId(speechModelId)
+export function offersAddPunctuation(speechModelId: string | null): boolean {
+  return speechModelId !== null && isHviskeSpeechModelId(speechModelId)
 }
 
 function addPunctuationReadiness(
@@ -450,10 +569,14 @@ function addPunctuationReadiness(
   availability: DictationAvailability
 ): AddPunctuationReadiness {
   if (!selections.some((s) => offersAddPunctuation(s.speechModelId))) {
+    const dictationSpeechModelId = selections[0].speechModelId
+    const dictationEngine =
+      dictationSpeechModelId === null
+        ? undefined
+        : getSpeechModel(dictationSpeechModelId)?.engine
     if (
       ENGINES_ALWAYS_RESTORING_PUNCTUATION.some(
-        (engine) =>
-          getSpeechModel(selections[0].speechModelId)?.engine === engine
+        (engine) => dictationEngine === engine
       )
     ) {
       return {
@@ -466,9 +589,11 @@ function addPunctuationReadiness(
     return {
       ready: false,
       reason: 'not_offered_for_speech_model',
-      message: isEddaSpeechModelId(selections[0].speechModelId)
-        ? 'Available for hviske models. Edda punctuates on its own.'
-        : 'Available for hviske models.',
+      message:
+        dictationSpeechModelId !== null &&
+        isEddaSpeechModelId(dictationSpeechModelId)
+          ? 'Available for hviske models. Edda punctuates on its own.'
+          : 'Available for hviske models.',
       downloadModelId: null,
     }
   }
@@ -512,20 +637,48 @@ export function getDictationReadiness(
   ] = [input]
 ): DictationReadiness {
   // "Can this run once its weights are here" first, which a Speech Model waiting on its
-  // update answers yes to; then a capability that would be ready says what a press would
-  // (`speech_model_update_pending`), so the window never shows ready while every press fails.
-  const judged = countingPendingUpdatesAsInstalled(availability)
+  // update or its download answers yes to; then a capability that would be ready says what a
+  // press would (`speech_model_update_pending`, `speech_model_downloading`), so the window
+  // never shows ready while every press fails.
+  const judged = countingAwaitedWeightsAsInstalled(availability)
   const translate = translateReadiness(input, judged)
   const live = streamModeReadiness(input, judged)
-  if (!speechModelUpdatePending(input.speechModelId, availability)) {
+  // The Punctuation Model's own question: no Speech Model download changes it.
+  const addPunctuation = addPunctuationReadiness(
+    addPunctuationSelections,
+    judged
+  )
+  const selected = input.speechModelId
+  if (selected === null) {
     return {
+      speechModel: noSpeechModelReadiness(),
       translateToEnglish: translate,
       liveTranscription: live,
-      addPunctuation: addPunctuationReadiness(addPunctuationSelections, judged),
+      addPunctuation,
     }
   }
-  const label = modelLabel(input.speechModelId)
-  const idle = updateNotDownloading(input.speechModelId, availability)
+  const label = modelLabel(selected)
+  const wait = selectionWait(selected, availability)
+  if (wait === null) {
+    return {
+      speechModel: availability.isModelAvailable(selected)
+        ? {
+            ready: true,
+            reason: null,
+            message: `${label} is installed.`,
+            downloadModelId: null,
+          }
+        : {
+            ready: false,
+            reason: 'speech_model_not_installed',
+            message: `The ${label} weights are not installed. Choose a Speech Model on the Models page.`,
+            downloadModelId: null,
+          },
+      translateToEnglish: translate,
+      liveTranscription: live,
+      addPunctuation,
+    }
+  }
   const waiting = <Reason extends string>(
     readiness: CapabilityReadiness<Reason>,
     reason: Reason,
@@ -535,41 +688,73 @@ export function getDictationReadiness(
       ? {
           ready: false,
           reason,
-          message: updatePendingCapabilityMessage(capability, label, idle),
+          message: awaitedWeightsCapabilityMessage(capability, label, wait),
           // Nothing is fetching the weights, so the way forward is to start their download
           // (an update's download selects nothing); while it runs, there is nothing to start.
-          downloadModelId: idle ? input.speechModelId : null,
+          downloadModelId: wait.notRunning ? selected : null,
         }
       : readiness
   return {
-    translateToEnglish: waiting(
-      translate,
-      'speech_model_update_pending',
-      'Translate to English'
-    ),
-    liveTranscription: waiting(
-      live,
-      'speech_model_update_pending',
-      'Live transcription'
-    ),
-    // The Punctuation Model's own question: no Speech Model update changes it.
-    addPunctuation: addPunctuationReadiness(addPunctuationSelections, judged),
+    speechModel: {
+      ready: false,
+      reason: wait.reason,
+      message: awaitedWeightsCapabilityMessage('Dictation', label, wait),
+      downloadModelId: wait.notRunning ? selected : null,
+    },
+    translateToEnglish: waiting(translate, wait.reason, 'Translate to English'),
+    liveTranscription: waiting(live, wait.reason, 'Live transcription'),
+    addPunctuation,
   }
 }
 
 /**
- * Readiness's sentence for a capability that waits on the selection's update, in the two
- * states of the download: running, or not running (ended without installing, or never
- * started), when the Models page shows Update.
+ * What the selection waits for, if anything: its update's new weights, or its weights' first
+ * download (a selection that names a Speech Model on its way), and whether anything is
+ * fetching them now.
  */
-function updatePendingCapabilityMessage(
+interface SelectionWait {
+  reason: 'speech_model_update_pending' | 'speech_model_downloading'
+  notRunning: boolean
+}
+
+function selectionWait(
+  speechModelId: string,
+  availability: DictationAvailability
+): SelectionWait | null {
+  if (speechModelUpdatePending(speechModelId, availability)) {
+    return {
+      reason: 'speech_model_update_pending',
+      notRunning: updateNotDownloading(speechModelId, availability),
+    }
+  }
+  if (speechModelDownloadPending(speechModelId, availability)) {
+    return {
+      reason: 'speech_model_downloading',
+      notRunning: downloadNotRunning(speechModelId, availability),
+    }
+  }
+  return null
+}
+
+/**
+ * Readiness's sentence for a capability that waits on the selection's weights, in the two
+ * states of the download: running, or not running (ended without installing, or never
+ * started), when the Models page shows Update for an update and Download for a first download.
+ */
+function awaitedWeightsCapabilityMessage(
   capability: string,
   label: string,
-  notDownloading: boolean
+  wait: SelectionWait
 ): string {
-  return notDownloading
-    ? `${capability} cannot start until the new ${label} weights are downloaded. Press Update on ${label} on the Models page.`
-    : `${capability} cannot start until the new ${label} weights are downloaded. Follow the download on the Models page.`
+  const weights =
+    wait.reason === 'speech_model_update_pending'
+      ? `the new ${label} weights`
+      : `the ${label} weights`
+  const button =
+    wait.reason === 'speech_model_update_pending' ? 'Update' : 'Download'
+  return wait.notRunning
+    ? `${capability} cannot start until ${weights} are downloaded. Press ${button} on ${label} on the Models page.`
+    : `${capability} cannot start until ${weights} are downloaded. Follow the download on the Models page.`
 }
 
 // ── The Dictation Plan ──────────────────────────────────────────────────────────
@@ -596,7 +781,8 @@ export type DictationMode = 'batch' | 'live'
  * module importing the one that imports it.
  */
 export interface DictationPlanInput {
-  speechModelId: string
+  /** `null` when no Speech Model is selected, which is when none is installed (ADR-0015). */
+  speechModelId: string | null
   transcriptionLanguageId: string
   translateDefaultLanguageId: string
   translateToEnglish: boolean
@@ -613,13 +799,25 @@ export interface DictationPlanInput {
  * bucket, because `BLOCKED_MESSAGES` below is an exhaustive `Record` over it and `tsc`
  * refuses to compile a member without a sentence.
  *
- * Eight of the ten share their names with `SettingsHealReason`, on purpose - a blocked
+ * Eight of the twelve share their names with `SettingsHealReason`, on purpose - a blocked
  * plan and the heal that follows it are the same fact in two tenses ("this cannot run" and
  * "this was switched off"), so they should not need a translation table between them.
  */
 export type DictationBlockedReason =
+  /**
+   * No Speech Model is selected, because none is installed (ADR-0015). Nothing to heal: the
+   * user chooses one on the Models page.
+   */
+  | 'no_speech_model_installed'
   /** The selected Speech Model's weights are not on disk, or the id is not in the catalog. */
   | 'speech_model_not_installed'
+  /**
+   * The selected Speech Model's weights are on their way and not installed yet
+   * (`DictationAvailability.isModelDownloadPending`): a user upgrading from a build that
+   * shipped Large V3 Turbo q5 inside the app, whose selection still names it, while the launch
+   * download runs. Not healed: the selection is kept, and the press says what it waits for.
+   */
+  | 'speech_model_downloading'
   /**
    * The selected Speech Model's new weights are still to be downloaded, and its old ones no
    * longer load (`DictationAvailability.isModelUpdatePending`). Not healed: the selection is
@@ -703,6 +901,13 @@ export interface BlockedDictationPlan {
    * sentence for the reason tells the user to press Update on the Models page.
    */
   updateNotDownloading?: true
+  /**
+   * Only with `speech_model_downloading`: nothing is fetching the weights now, because their
+   * download ended without installing them or has not started
+   * (`DictationAvailability.isModelDownloadNotRunning`). Every surface that writes its own
+   * sentence for the reason tells the user to press Download on the Models page.
+   */
+  downloadNotRunning?: true
 }
 
 export type DictationPlan = RunnableDictationPlan | BlockedDictationPlan
@@ -716,10 +921,13 @@ const BLOCKED_MESSAGES: Record<
   DictationBlockedReason,
   (speechModelLabel: string) => string
 > = {
+  no_speech_model_installed: () => NO_SPEECH_MODEL_INSTALLED_MESSAGE,
   speech_model_not_installed: (label) =>
     `Dictation stopped because the ${label} weights are no longer installed. The Speech Model selection has been reset, so the next press works.`,
   speech_model_update_pending: (label) =>
     `Dictation cannot start until the new ${label} weights are downloaded. Follow the download on the Models page, or pick another Speech Model there.`,
+  speech_model_downloading: (label) =>
+    `Dictation cannot start until the ${label} weights are downloaded. Follow the download on the Models page, or pick another Speech Model there.`,
   model_cannot_translate: (label) =>
     `Dictation stopped because Translate to English is on and ${label} cannot translate. Translate to English has been turned off, so the next press works.`,
   no_translate_source_language: () =>
@@ -799,13 +1007,39 @@ export function blockedPlanHealsSettings(
 export function blockedDictationPlan(
   mode: DictationMode,
   reason: DictationBlockedReason,
-  speechModelId: string
+  speechModelId: string | null
 ): BlockedDictationPlan {
   return {
     status: 'blocked',
     mode,
     reason,
-    message: BLOCKED_MESSAGES[reason](modelLabel(speechModelId)),
+    message: BLOCKED_MESSAGES[reason](
+      speechModelId === null ? '' : modelLabel(speechModelId)
+    ),
+  }
+}
+
+/**
+ * `speech_model_not_installed`, in the words that will be true once the heal pass it triggers
+ * has run: the selection moves to another Installed Speech Model, or is left empty when there
+ * is none (ADR-0015).
+ */
+function selectionGone(
+  mode: DictationMode,
+  speechModelId: string,
+  availability: DictationAvailability
+): BlockedDictationPlan {
+  const plan = blockedDictationPlan(
+    mode,
+    'speech_model_not_installed',
+    speechModelId
+  )
+  if (installedSpeechModelToSelect(availability.isModelAvailable) !== null) {
+    return plan
+  }
+  return {
+    ...plan,
+    message: `Dictation stopped because the ${modelLabel(speechModelId)} weights are no longer installed, and no other Speech Model is. Choose one on the Models page.`,
   }
 }
 
@@ -853,8 +1087,12 @@ export function buildDictationPlan(
   const blocked = (reason: DictationBlockedReason) =>
     blockedDictationPlan(mode, reason, selected)
 
-  // Before everything else, in both modes: a Speech Model waiting on its update reads as
-  // installed to the heal pass and readiness, so nothing below would name the real reason.
+  // Nothing selected: nothing is installed, and nothing below has a Speech Model to judge.
+  if (selected === null) return blocked('no_speech_model_installed')
+
+  // Before everything else, in both modes: a Speech Model waiting on its update or its
+  // download reads as installed to the heal pass and readiness, so nothing below would name
+  // the real reason.
   if (speechModelUpdatePending(selected, availability)) {
     if (!updateNotDownloading(selected, availability)) {
       return blocked('speech_model_update_pending')
@@ -864,6 +1102,17 @@ export function buildDictationPlan(
       ...blocked('speech_model_update_pending'),
       message: `Dictation cannot start until the new ${label} weights are downloaded. Press Update on ${label} on the Models page, or pick another Speech Model there.`,
       updateNotDownloading: true,
+    }
+  }
+  if (speechModelDownloadPending(selected, availability)) {
+    if (!downloadNotRunning(selected, availability)) {
+      return blocked('speech_model_downloading')
+    }
+    const label = modelLabel(selected)
+    return {
+      ...blocked('speech_model_downloading'),
+      message: `Dictation cannot start until the ${label} weights are downloaded. Press Download on ${label} on the Models page, or pick another Speech Model there.`,
+      downloadNotRunning: true,
     }
   }
 
@@ -880,7 +1129,7 @@ export function buildDictationPlan(
       return blocked('model_cannot_stream')
     }
     if (!availability.isModelAvailable(selected)) {
-      return blocked('speech_model_not_installed')
+      return selectionGone(mode, selected, availability)
     }
     if (
       !transcriptionLanguageAllowedForModel(
@@ -908,7 +1157,7 @@ export function buildDictationPlan(
 
   const model = getSpeechModel(selected)
   if (model === undefined || !availability.isModelAvailable(selected)) {
-    return blocked('speech_model_not_installed')
+    return selectionGone(mode, selected, availability)
   }
 
   if (input.translateToEnglish) {

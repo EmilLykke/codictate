@@ -886,3 +886,177 @@ describe('the ekko warm-up on the settings observer', () => {
     expect(loads).toEqual([])
   })
 })
+
+/**
+ * No Speech Model ships with the app (ADR-0015). A fresh install selects nothing; a config from
+ * a build that shipped Large V3 Turbo q5 keeps its selection while the app downloads it.
+ */
+describe('the Speech Model selection with nothing shipped in the app', () => {
+  const HVISKE = 'hviske-v5-tiny-q5_0'
+
+  function writeMain(
+    dependencies: AppConfigDependencies,
+    raw: Record<string, unknown>
+  ) {
+    writeFileSync(dependencies.paths.mainConfig, JSON.stringify(raw))
+  }
+
+  test('a fresh install selects nothing, owes no launch download, and is blocked', async () => {
+    const awaited: string[][] = []
+    const dependencies = testDependencies({
+      isModelAvailable: () => false,
+      getModelAvailability: () => ({}),
+      awaitLaunchDownloads: (ids) => awaited.push([...ids]),
+    })
+    const config = new AppConfig(dependencies)
+    await config.load()
+    expect(config.getSpeechModelId()).toBeNull()
+    expect(awaited).toEqual([[]])
+    const settings = config.getSettings()
+    expect(settings.speechModelId).toBeNull()
+    expect(settings.fileTranscription.speechModelId).toBeNull()
+    expect(settings.dictationReadiness.speechModel.reason).toBe(
+      'no_speech_model_installed'
+    )
+    const plan = config.getDictationPlan()
+    expect(plan.status === 'blocked' && plan.reason).toBe(
+      'no_speech_model_installed'
+    )
+  })
+
+  test('onboarding selecting the Speech Model it downloaded is accepted and kept', async () => {
+    let installed = false
+    const dependencies = testDependencies({
+      isModelAvailable: (id) => installed && id === DEFAULT_MODEL_ID,
+    })
+    const config = new AppConfig(dependencies)
+    await config.load()
+    expect(config.getSpeechModelId()).toBeNull()
+    installed = true
+    expect(
+      await config.updateTranscriptionSettings({
+        speechModelId: DEFAULT_MODEL_ID,
+      })
+    ).toBe(true)
+    await config.healRunnableSettings()
+    expect(config.getSpeechModelId()).toBe(DEFAULT_MODEL_ID)
+    const persisted = JSON.parse(
+      readFileSync(dependencies.paths.mainConfig, 'utf8')
+    ) as Record<string, unknown>
+    expect(persisted.speechModelId).toBe(DEFAULT_MODEL_ID)
+  })
+
+  test('an upgrading user keeps Large V3 Turbo q5 selected while the app downloads it', async () => {
+    const awaiting = new Set<string>()
+    const dependencies = testDependencies({
+      isModelAvailable: (id) => id === HVISKE,
+      isModelDownloadPending: (id) => awaiting.has(id),
+      isModelDownloadNotRunning: (id) => awaiting.has(id),
+      awaitLaunchDownloads: (ids) => ids.forEach((id) => awaiting.add(id)),
+    })
+    writeMain(dependencies, {
+      speechModelId: DEFAULT_MODEL_ID,
+      onboardingCompleted: true,
+    })
+    const config = new AppConfig(dependencies)
+    await config.load()
+    expect([...awaiting]).toEqual([DEFAULT_MODEL_ID])
+    expect(config.getSpeechModelId()).toBe(DEFAULT_MODEL_ID)
+    expect(config.getSettings().healAnnouncements).toEqual([])
+    const plan = config.getDictationPlan()
+    expect(plan).toMatchObject({
+      status: 'blocked',
+      reason: 'speech_model_downloading',
+      downloadNotRunning: true,
+    })
+  })
+
+  test('a config that names no Speech Model was written by a build that shipped q5', async () => {
+    const awaiting: string[] = []
+    const dependencies = testDependencies({
+      isModelAvailable: () => false,
+      awaitLaunchDownloads: (ids) => awaiting.push(...ids),
+    })
+    writeMain(dependencies, { onboardingCompleted: true })
+    const config = new AppConfig(dependencies)
+    await config.load()
+    expect(awaiting).toEqual([DEFAULT_MODEL_ID])
+  })
+
+  test('a config naming an id this build does not know selects nothing and owes no download', async () => {
+    const awaiting: string[] = []
+    const dependencies = testDependencies({
+      isModelAvailable: () => false,
+      getModelAvailability: () => ({}),
+      awaitLaunchDownloads: (ids) => awaiting.push(...ids),
+    })
+    writeMain(dependencies, {
+      speechModelId: 'retired-model',
+      onboardingCompleted: true,
+    })
+    const config = new AppConfig(dependencies)
+    await config.load()
+    expect(awaiting).toEqual([])
+    expect(config.getSpeechModelId()).toBeNull()
+  })
+
+  test('a config naming an unknown id heals to an Installed Speech Model', async () => {
+    const awaiting: string[] = []
+    const dependencies = testDependencies({
+      isModelAvailable: (id) => id === HVISKE,
+      getModelAvailability: () => ({ [HVISKE]: true }),
+      awaitLaunchDownloads: (ids) => awaiting.push(...ids),
+    })
+    writeMain(dependencies, {
+      whisperModelId: 'retired-model',
+      onboardingCompleted: true,
+    })
+    const config = new AppConfig(dependencies)
+    await config.load()
+    expect(awaiting).toEqual([])
+    expect(config.getSpeechModelId()).toBe(HVISKE)
+  })
+
+  test('an empty selection persists as null and reloads empty, owing nothing', async () => {
+    const awaiting: string[] = []
+    const dependencies = testDependencies({
+      isModelAvailable: () => false,
+      awaitLaunchDownloads: (ids) => awaiting.push(...ids),
+    })
+    writeMain(dependencies, {
+      speechModelId: null,
+      onboardingCompleted: true,
+    })
+    const config = new AppConfig(dependencies)
+    await config.load()
+    expect(config.getSpeechModelId()).toBeNull()
+    expect(awaiting).toEqual([])
+    await config.updateGeneralSettings({ funModeEnabled: true })
+    const persisted = JSON.parse(
+      readFileSync(dependencies.paths.mainConfig, 'utf8')
+    ) as Record<string, unknown>
+    expect(persisted.speechModelId).toBeNull()
+  })
+
+  test('removing the last Installed Speech Model leaves both selections empty', async () => {
+    let installed = true
+    const dependencies = testDependencies({
+      isModelAvailable: (id) => installed && id === HVISKE,
+    })
+    writeMain(dependencies, {
+      speechModelId: HVISKE,
+      onboardingCompleted: true,
+    })
+    const config = new AppConfig(dependencies)
+    await config.load()
+    expect(config.getSpeechModelId()).toBe(HVISKE)
+    installed = false
+    await config.healRunnableSettings()
+    expect(config.getSpeechModelId()).toBeNull()
+    expect(config.getFileTranscriptionSettings().speechModelId).toBeNull()
+    expect(config.getSelectedSpeechModelIds()).toEqual([])
+    expect(config.getSettings().healAnnouncements[0]?.reason).toBe(
+      'speech_model_not_installed'
+    )
+  })
+})

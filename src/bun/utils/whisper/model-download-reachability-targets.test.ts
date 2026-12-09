@@ -26,9 +26,18 @@ describe('live download check coverage', () => {
     expect(gapLines(SPEECH_MODELS)).toEqual([])
   })
 
-  test('targets follow the catalog order and leave out only bundled Speech Models', () => {
+  test('targets follow the catalog order and leave out no Speech Model', () => {
     expect(modelDownloadTargets().map((t) => t.modelId)).toEqual(
-      SPEECH_MODELS.filter((m) => !m.bundled).map((m) => m.id)
+      SPEECH_MODELS.map((m) => m.id)
+    )
+  })
+
+  test('Large V3 Turbo q5 is checked like the other stock Whisper weights (ADR-0015)', () => {
+    const target = modelDownloadTargets().find(
+      (t) => t.modelId === 'large-v3-turbo-q5_0'
+    )
+    expect(target?.singleFile?.url).toBe(
+      'https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo-q5_0.bin'
     )
   })
 })
@@ -106,23 +115,6 @@ describe('reachabilityCoverageGaps', () => {
     expect(
       reachabilityCoverageGaps(SPEECH_MODELS, targets).map((g) => g.modelId)
     ).toEqual(['edda-v0.2-q5_0'])
-  })
-
-  test('names a bundled Speech Model missing from BUNDLED_SPEECH_MODELS', () => {
-    const model: SpeechModel = { ...catalogModel('tiny'), bundled: true }
-    expect(gapLines([...others('tiny'), model])).toEqual([
-      'tiny: bundled, so never checked, but not named in BUNDLED_SPEECH_MODELS',
-    ])
-  })
-
-  test('names a Speech Model that stopped being bundled', () => {
-    const model: SpeechModel = {
-      ...catalogModel('large-v3-turbo-q5_0'),
-      bundled: false,
-    }
-    expect(gapLines([...others('large-v3-turbo-q5_0'), model])).toEqual([
-      'large-v3-turbo-q5_0: named in BUNDLED_SPEECH_MODELS but not bundled: it downloads',
-    ])
   })
 
   test('names a Parakeet Speech Model newly offered on Windows, whose ONNX download is unchecked', () => {

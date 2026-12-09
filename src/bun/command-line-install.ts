@@ -26,7 +26,7 @@ import type {
   CommandLineInstallState,
   CommandLineLinkStatus,
 } from '../shared/types'
-import { getPlatformRuntime } from './platform/runtime'
+import { DEV_DATA_ROOT, getPlatformRuntime } from './platform/runtime'
 import { resolveBinary } from './platform/resolve-binary'
 
 // ─── Pure decisions ──────────────────────────────────────────────────────────
@@ -214,6 +214,17 @@ export function isTransientAppLocation(realClientPath: string): boolean {
 
 export const MOVE_TO_APPLICATIONS_MESSAGE =
   'Move Codictate to your Applications folder first, then install the command.'
+
+/**
+ * Why Settings must not touch the real PATH: a dev run with `CODICTATE_DATA_ROOT` set is a
+ * throwaway fresh-install run, and `~/.local/bin/codictate` or the user's Windows Path is
+ * shared with the real install. `null` when there is no dev data root and changes are fine.
+ */
+export function pathChangeRefusal(devDataRoot: string | null): string | null {
+  return devDataRoot === null
+    ? null
+    : "This dev run uses CODICTATE_DATA_ROOT, so it won't change the command on your PATH."
+}
 
 /** The registry value kinds a Path can be edited as. Anything else is left alone. */
 export type UserPathKind = 'String' | 'ExpandString'
@@ -586,6 +597,8 @@ export async function installCommandLine(
   if (getPlatformRuntime() !== 'macos') {
     return result(false, 'Installing the command is only needed on macOS.')
   }
+  const refusal = pathChangeRefusal(DEV_DATA_ROOT)
+  if (refusal !== null) return result(false, refusal)
   const clientPath = findClient('macos')
   const realClient = clientPath === null ? null : realOrSelf(clientPath)
   const entry = readLinkEntry(linkPath())
@@ -626,6 +639,8 @@ export async function installCommandLine(
 
 export async function removeCommandLine(): Promise<CommandLineInstallResult> {
   if (getPlatformRuntime() !== 'macos') return result(false, null)
+  const refusal = pathChangeRefusal(DEV_DATA_ROOT)
+  if (refusal !== null) return result(false, refusal)
   const clientPath = findClient('macos')
   const link = classifyLink(
     readLinkEntry(linkPath()),
@@ -650,6 +665,8 @@ export async function addCommandLineToUserPath(): Promise<CommandLineInstallResu
   if (getPlatformRuntime() !== 'windows') {
     return result(false, 'Adding to Path is only needed on Windows.')
   }
+  const refusal = pathChangeRefusal(DEV_DATA_ROOT)
+  if (refusal !== null) return result(false, refusal)
   const binDir = windowsBinDir(findClient('windows'))
   const current = await readUserPath()
   if (current === null) {

@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import type { ModelDownloadProgress } from '../shared/types'
 import {
   createModelOperations,
+  selectedSpeechModelsToDownloadAtLaunch,
   speechModelUpdatesToDownloadAtLaunch,
   type SpeechModelStore,
 } from './model-operations'
@@ -146,6 +147,43 @@ describe('createModelOperations', () => {
     const download = s.operations.download('m', 'command-line')
     s.operations.cancelDownload('m')
     expect(await download.result).toEqual({ status: 'cancelled' })
+  })
+
+  test('a store that throws still tells the window the download ended', async () => {
+    const s = setup()
+    s.store.downloadModel = (modelId: string) => {
+      s.store.starts.push(modelId)
+      return Promise.reject(new Error('EACCES: models folder'))
+    }
+    const download = s.operations.download('m', 'window')
+    expect(await download.result).toEqual({
+      status: 'failed',
+      message: 'EACCES: models folder',
+    })
+    expect(s.pushed).toEqual([
+      {
+        modelId: 'm',
+        progressFraction: 0,
+        done: true,
+        error: 'EACCES: models folder',
+        requestedByWindow: true,
+      },
+    ])
+  })
+
+  test('a store that reported the end and then threw pushes no second end', async () => {
+    const s = setup()
+    s.store.downloadModel = (_modelId: string, onProgress: Progress) => {
+      onProgress(0, true, 'Network down')
+      return Promise.reject(new Error('late throw'))
+    }
+    const download = s.operations.download('m', 'window')
+    expect(await download.result).toEqual({
+      status: 'failed',
+      message: 'Network down',
+    })
+    await Promise.resolve()
+    expect(s.pushed.filter((p) => p.done)).toHaveLength(1)
   })
 
   test('a failure carries its message, and the next request starts afresh', async () => {
@@ -303,5 +341,59 @@ describe('speechModelUpdatesToDownloadAtLaunch', () => {
       speechModelUpdatesToDownloadAtLaunch(['parakeet'], ['large'])
     ).toEqual([])
     expect(speechModelUpdatesToDownloadAtLaunch([], ['parakeet'])).toEqual([])
+  })
+})
+
+/**
+ * ADR-0015: a user upgrading from a build that shipped Large V3 Turbo q5 inside the app still
+ * has it selected, and its weights went with the old app.
+ */
+describe('selectedSpeechModelsToDownloadAtLaunch', () => {
+  const Q5 = 'large-v3-turbo-q5_0'
+  const state = (
+    overrides: Partial<
+      Parameters<typeof selectedSpeechModelsToDownloadAtLaunch>[1]
+    > = {}
+  ) => ({
+    onboardingCompleted: true,
+    isModelAvailable: () => false,
+    ...overrides,
+  })
+
+  test('downloads the formerly shipped Speech Model when it is selected and missing', () => {
+    expect(selectedSpeechModelsToDownloadAtLaunch([Q5], state())).toEqual([Q5])
+    expect(
+      selectedSpeechModelsToDownloadAtLaunch(['parakeet', Q5, Q5], state())
+    ).toEqual([Q5])
+  })
+
+  test('never on a fresh install: onboarding makes the choice', () => {
+    expect(
+      selectedSpeechModelsToDownloadAtLaunch(
+        [Q5],
+        state({ onboardingCompleted: false })
+      )
+    ).toEqual([])
+  })
+
+  test('not when it is installed, or its update is pending', () => {
+    expect(
+      selectedSpeechModelsToDownloadAtLaunch(
+        [Q5],
+        state({ isModelAvailable: (id) => id === Q5 })
+      )
+    ).toEqual([])
+    expect(
+      selectedSpeechModelsToDownloadAtLaunch(
+        [Q5],
+        state({ isModelUpdatePending: (id) => id === Q5 })
+      )
+    ).toEqual([])
+  })
+
+  test('never for any other missing selection: that heals as deleted weights', () => {
+    expect(
+      selectedSpeechModelsToDownloadAtLaunch(['small-q5_1'], state())
+    ).toEqual([])
   })
 })

@@ -93,7 +93,7 @@ describe('buildWhisperHarnessCommand', () => {
     })
   })
 
-  test('the bundled turbo model decodes with timestamps, the VAD, beam search and a prompt, on no backend', async () => {
+  test('the default turbo model decodes with timestamps, the VAD, beam search and a prompt, on no backend', async () => {
     const command = await buildWhisperHarnessCommand(
       {
         ...common,

@@ -86,8 +86,6 @@ if (isWindowsHost) {
     buildCopy[`vendors/crispasr/${dll}`] =
       `native-helpers/${CRISPASR_BUNDLE_SUBDIR}/${dll}`;
   }
-  buildCopy["vendors/whisper/ggml-large-v3-turbo-q5_0.bin"] =
-    "native-helpers/ggml-large-v3-turbo-q5_0.bin";
   buildCopy["vendors/windows/TrayIcon.ico"] = "images/TrayIcon.ico";
   buildCopy["src/assets/images/MacDocIcon.ico"] = "images/WindowsAppIcon.ico";
   for (const dll of WINDOWS_VC_RUNTIME_DLLS) {
@@ -103,8 +101,6 @@ if (isWindowsHost) {
     buildCopy[`vendors/crispasr/${dylib}`] =
       `native-helpers/${CRISPASR_BUNDLE_SUBDIR}/${dylib}`;
   }
-  buildCopy["vendors/whisper/ggml-large-v3-turbo-q5_0.bin"] =
-    "native-helpers/ggml-large-v3-turbo-q5_0.bin";
   // -- Images (src/assets/images -> app/images)
   buildCopy["src/assets/images/MacTrayIcon.svg"] = "images/MacTrayIcon.svg";
   buildCopy["src/assets/images/MacDocIcon.png"] = "images/MacDocIcon.png";

@@ -70,6 +70,10 @@ export interface FileTranscriptionDeps {
   isModelUpdatePending?(speechModelId: string): boolean
   /** `modelManager.isModelUpdateNotDownloading`; absent means an update's download is always running. */
   isModelUpdateNotDownloading?(speechModelId: string): boolean
+  /** `modelManager.isModelDownloadPending`; absent means no download is ever pending. */
+  isModelDownloadPending?(speechModelId: string): boolean
+  /** `modelManager.isModelDownloadNotRunning`; absent means a pending download is always running. */
+  isModelDownloadNotRunning?(speechModelId: string): boolean
   /** The Punctuation Model is fully on disk with its pinned hashes. A question, never a write. */
   isPunctuationModelInstalled(): boolean
   /**
@@ -158,6 +162,8 @@ export function createFileTranscriptionQueue(
       isModelAvailable: deps.isModelAvailable,
       isModelUpdatePending: deps.isModelUpdatePending,
       isModelUpdateNotDownloading: deps.isModelUpdateNotDownloading,
+      isModelDownloadPending: deps.isModelDownloadPending,
+      isModelDownloadNotRunning: deps.isModelDownloadNotRunning,
       punctuationModelInstalled: deps.isPunctuationModelInstalled(),
     }
   }

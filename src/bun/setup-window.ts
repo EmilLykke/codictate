@@ -217,17 +217,37 @@ export function setupWindow(deps: WindowDeps): WindowHandle {
   }
 
   /**
-   * A pending update's download starting or ending without installing changes readiness and
-   * the blocked sentence (`isModelUpdateNotDownloading`) with no availability change, so no
-   * heal pass pushes the settings; its first progress and its end do.
+   * A pending update's download, or a download of a selected Speech Model's missing weights,
+   * starting or ending without installing changes readiness and the blocked sentence
+   * (`isModelUpdateNotDownloading`, `isModelDownloadNotRunning`) with no availability change,
+   * so no heal pass pushes the settings; its first progress and its end do. A selection kept
+   * only because its weights were downloading (not one the app owes at launch) is no longer
+   * kept once that download ends without them, so that end runs the heal pass first.
    */
-  const updateDownloadsRunning = new Set<string>()
-  const pushSettingsForUpdateDownload = (progress: ModelDownloadProgress) => {
-    const { modelId, done } = progress
-    const started = !done && !updateDownloadsRunning.has(modelId)
-    if (done) updateDownloadsRunning.delete(modelId)
-    else updateDownloadsRunning.add(modelId)
-    if ((started || done) && modelManager.isModelUpdatePending(modelId)) {
+  const awaitedDownloadsRunning = new Set<string>()
+  const pushSettingsForAwaitedDownload = (progress: ModelDownloadProgress) => {
+    const { modelId, done, error } = progress
+    const started = !done && !awaitedDownloadsRunning.has(modelId)
+    if (done) awaitedDownloadsRunning.delete(modelId)
+    else awaitedDownloadsRunning.add(modelId)
+    if (!started && !done) return
+    if (modelManager.isModelUpdatePending(modelId)) {
+      sendIfWindowAlive(() =>
+        rpc.send.updateSettings(deps.appConfig.getSettings())
+      )
+      return
+    }
+    if (!deps.appConfig.getSelectedSpeechModelIds().includes(modelId)) return
+    // A download that installed runs its own heal pass (`ModelOperations`).
+    if (done && error !== undefined) {
+      void healAfterAvailabilityChange().catch((err) =>
+        log('model-operations', 'heal after a failed download failed', {
+          err: String(err),
+        })
+      )
+      return
+    }
+    if (started) {
       sendIfWindowAlive(() =>
         rpc.send.updateSettings(deps.appConfig.getSettings())
       )
@@ -238,7 +258,7 @@ export function setupWindow(deps: WindowDeps): WindowHandle {
     store: modelManager,
     pushProgress: (progress) => {
       sendIfWindowAlive(() => rpc.send.updateModelDownloadProgress(progress))
-      pushSettingsForUpdateDownload(progress)
+      pushSettingsForAwaitedDownload(progress)
     },
     pushAvailability: (data) =>
       sendIfWindowAlive(() => rpc.send.updateModelAvailability(data)),

@@ -1,5 +1,6 @@
 import { homedir, tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
+import { BUILD_CHANNEL, type BuildChannel } from '../../shared/binary-manifest'
 import type {
   PlatformCapabilities,
   PlatformRuntime,
@@ -50,7 +51,33 @@ export function getPlatformCapabilities(): PlatformCapabilities {
   }
 }
 
+/** Moves every per-user Codictate folder under one root, on a dev build only. */
+export const DATA_ROOT_ENV = 'CODICTATE_DATA_ROOT'
+
+/**
+ * The dev-only data root: `CODICTATE_DATA_ROOT`, made absolute, when the build channel is
+ * `dev`; `null` on stable and canary whatever the env says, and when it is unset or empty.
+ * It stands in for the platform's app data folder and for the home folder that holds
+ * `Documents/Codictate`, so a dev run can start from zero Speech Models and no settings
+ * without touching the real ones.
+ */
+export function devDataRootFrom(
+  value: string | undefined,
+  channel: BuildChannel
+): string | null {
+  if (channel !== 'dev' || value === undefined || value.trim() === '')
+    return null
+  return resolve(value)
+}
+
+/** `CODICTATE_DATA_ROOT` when this is a dev build and it is set, else `null`. */
+export const DEV_DATA_ROOT = devDataRootFrom(
+  process.env[DATA_ROOT_ENV],
+  BUILD_CHANNEL
+)
+
 function resolveAppDataRoot(): string {
+  if (DEV_DATA_ROOT !== null) return DEV_DATA_ROOT
   const platform = getPlatformRuntime()
   if (platform === 'windows') {
     return (
@@ -75,7 +102,11 @@ export const DICTIONARY_CONFIG_PATH = join(
 )
 export const LEGACY_CONFIG_PATH = join(APP_DATA_DIR, 'app-config.json')
 export const RECORDING_PATH = join(tmpdir(), 'codictate-recording.wav')
-export const DEFAULT_HISTORY_DIR = join(homedir(), 'Documents', 'Codictate')
+export const DEFAULT_HISTORY_DIR = join(
+  DEV_DATA_ROOT ?? homedir(),
+  'Documents',
+  'Codictate'
+)
 
 export interface FormatterModelConfig {
   readonly tier: FormatterModelTier

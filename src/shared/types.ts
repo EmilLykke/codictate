@@ -197,7 +197,8 @@ export type ShortcutId =
 
 /** The Speech Model, Transcription Language and Translate to English that File Transcriptions use. */
 export interface FileTranscriptionSettings {
-  speechModelId: string
+  /** `null` when no Speech Model is selected, which is when none is installed (ADR-0015). */
+  speechModelId: string | null
   transcriptionLanguageId: string
   translateToEnglish: boolean
 }
@@ -232,13 +233,16 @@ export interface AppSettings {
   /** `auto` = language detection; else a key from `TRANSCRIPTION_LANGUAGE_OPTIONS`. */
   transcriptionLanguageId: string
   /**
-   * The selected Speech Model's id. Defaults to `large-v3-turbo-q5_0` (bundled).
+   * The selected Speech Model's id, or `null` when none is selected. No Speech Model ships
+   * with the app (ADR-0015), so `null` is a fresh install's selection until onboarding's
+   * download lands, and what the heal pass leaves when the last Installed Speech Model is
+   * removed. A Dictation with none is blocked with `no_speech_model_installed`.
    *
    * Not whisper-only, which is why it is not named for whisper: hviske and Parakeet ids live
    * here too, and the Speech Engine that runs it comes from the catalog entry
    * (`getSpeechModel(id).engine`), never from the shape of the id.
    */
-  speechModelId: string
+  speechModelId: string | null
   /** When true, Whisper translates speech to English using the selected Small or Large model (not Turbo). */
   translateToEnglish: boolean
   /**

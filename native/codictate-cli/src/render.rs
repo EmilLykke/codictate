@@ -102,7 +102,9 @@ fn status(result: &Value) -> String {
         };
         rows.push(("dictation", text));
     }
-    if let Some(model) = result.get("speechModel") {
+    if let Some(Value::Null) = result.get("speechModel") {
+        rows.push(("speech model", "none installed".into()));
+    } else if let Some(model) = result.get("speechModel") {
         let id = str_field(model, "id").unwrap_or("?");
         let label = str_field(model, "label").unwrap_or(id);
         let mut detail = vec![id];
@@ -189,20 +191,17 @@ fn models(result: &Value) -> String {
         "STATUS".into(),
     ]];
     for model in models {
-        let mut status = vec![if bool_field(model, "installed") {
+        let status = if bool_field(model, "installed") {
             "installed"
         } else {
             "not installed"
-        }];
-        if bool_field(model, "bundled") {
-            status.push("bundled");
-        }
+        };
         rows.push(vec![
             marked_id(model),
             str_field(model, "label").unwrap_or("").into(),
             str_field(model, "engine").unwrap_or("").into(),
             size(model.get("downloadSizeMB").and_then(Value::as_f64)),
-            status.join(", "),
+            status.into(),
         ]);
     }
     table(&rows)
@@ -372,12 +371,21 @@ mod tests {
     }
 
     #[test]
+    fn status_says_when_no_speech_model_is_installed() {
+        let value = fixture(r#"{"type":"result","speechModel":null}"#);
+        assert_eq!(
+            result(Kind::Status, &value),
+            "speech model: none installed\n"
+        );
+    }
+
+    #[test]
     fn models_list_is_a_table() {
         let value = fixture(include_str!("../tests/fixtures/models-list.json"));
         assert_eq!(
             result(Kind::ModelsList, &value),
             "  ID                   NAME            ENGINE   SIZE    STATUS\n\
-             * large-v3-turbo-q5_0  Large V3 Turbo  whisper  574 MB  installed, bundled\n"
+             * large-v3-turbo-q5_0  Large V3 Turbo  whisper  574 MB  installed\n"
         );
     }
 

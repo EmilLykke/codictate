@@ -166,19 +166,22 @@ export function SectionModels({
  *
  * Radii are concentric: the card's 12px corner minus its 6px inset is the tile's 6px.
  */
-function BrowseModelsRow({
+export function BrowseModelsRow({
   hiddenCount,
   onOpen,
+  disabled = false,
 }: {
   hiddenCount: number;
   onOpen: () => void;
+  disabled?: boolean;
 }) {
   return (
     <button
       type="button"
       onClick={onOpen}
+      disabled={disabled}
       aria-haspopup="dialog"
-      className="group flex w-full items-center gap-3.5 rounded-xl border border-overlay/10 bg-surface-1 p-1.5 pr-4 text-left outline-none cursor-pointer transition-[scale,border-color,background-color] duration-150 ease-[cubic-bezier(0.2,0,0,1)] hover:border-overlay/16 hover:bg-surface-2 active:scale-[0.96] focus-visible:ring-2 focus-visible:ring-accent-blue/40 motion-reduce:transition-none motion-reduce:active:scale-100"
+      className="group flex w-full items-center gap-3.5 rounded-xl border border-overlay/10 bg-surface-1 p-1.5 pr-4 text-left outline-none cursor-pointer transition-[scale,border-color,background-color] duration-150 ease-[cubic-bezier(0.2,0,0,1)] hover:border-overlay/16 hover:bg-surface-2 active:scale-[0.96] focus-visible:ring-2 focus-visible:ring-accent-blue/40 motion-reduce:transition-none motion-reduce:active:scale-100 disabled:pointer-events-none disabled:opacity-50"
     >
       <span className="flex size-11 shrink-0 items-center justify-center rounded-md bg-accent-blue/12 text-accent-blue/85 transition-colors duration-150 group-hover:bg-accent-blue/18">
         <svg

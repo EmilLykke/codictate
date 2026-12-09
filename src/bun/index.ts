@@ -20,7 +20,7 @@ import {
 import { setOnAutoDisable, log } from './utils/logger'
 import { HistoryManager } from './utils/history/history-manager'
 import { StatsManager } from './utils/stats/stats-manager'
-import { APP_DATA_DIR, RECORDING_PATH } from './platform/runtime'
+import { APP_DATA_DIR, DEV_DATA_ROOT, RECORDING_PATH } from './platform/runtime'
 import { modelManager } from './utils/whisper/model-manager'
 import { speechModelUpdatesToDownloadAtLaunch } from './model-operations'
 import { SPEECH_MODELS } from '../shared/speech-models'
@@ -77,6 +77,11 @@ function currentUsername(): string {
     return process.env.USERNAME || process.env.USER || 'user'
   }
 }
+
+if (DEV_DATA_ROOT !== null)
+  log('app', 'CODICTATE_DATA_ROOT is set: all app data lives under it', {
+    root: DEV_DATA_ROOT,
+  })
 
 const cliEndpoint = commandLineEndpoint({
   platform: process.platform,
@@ -260,14 +265,12 @@ const pushInitialState = () => {
   win.send.updateStatus({ status: 'ready' })
   indicatorRef.current?.onAppStatus('ready')
   win.send.updatePermissions(currentPermissions)
-  // Push availability for all non-bundled models so the UI knows what's downloaded.
+  // Push availability for every Speech Model so the UI knows what's downloaded.
   for (const model of SPEECH_MODELS) {
-    if (!model.bundled) {
-      win.send.updateModelAvailability({
-        modelId: model.id,
-        available: modelManager.isModelAvailable(model.id),
-      })
-    }
+    win.send.updateModelAvailability({
+      modelId: model.id,
+      available: modelManager.isModelAvailable(model.id),
+    })
   }
   keyboard.checkPermissions()
 }
@@ -870,6 +873,26 @@ for (const modelId of speechModelUpdatesToDownloadAtLaunch(
   })
   void win.models.download(modelId, 'app').result.then((outcome) =>
     log('model-manager', 'Speech Model update finished', {
+      modelId,
+      ...outcome,
+    })
+  )
+}
+
+// A user upgrading from a build that shipped Large V3 Turbo q5 inside the app (ADR-0015) still
+// has it selected, and its weights went with the old app. `AppConfig.load()` named it to
+// `modelManager.awaitLaunchDownloads` before its heal pass, which therefore kept the
+// selection; the download starts here, through the same path as the update above: progress on
+// the Models page, cancellable there, selecting nothing (it is already selected). A press
+// meanwhile says it waits for the download. Once per launch: when it fails or is cancelled,
+// the press and readiness tell the user to press Download on the Models page. A fresh install
+// owes nothing: onboarding chooses and downloads the first Speech Model.
+for (const modelId of modelManager.launchDownloadsAwaited()) {
+  log('model-manager', 'downloading a selected Speech Model that is missing', {
+    modelId,
+  })
+  void win.models.download(modelId, 'app').result.then((outcome) =>
+    log('model-manager', 'selected Speech Model download finished', {
       modelId,
       ...outcome,
     })

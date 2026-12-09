@@ -90,8 +90,8 @@ export interface CommandLineDeps {
   dictation: CommandLineDictationControl
   /** A native notification. Electrobun's cannot carry a click action. */
   notify(notification: { title: string; body: string }): void
-  /** The Dictation's Speech Model. */
-  getSpeechModelId(): string
+  /** The Dictation's Speech Model, or `null` when none is installed and so none selected. */
+  getSpeechModelId(): string | null
   /** The Dictation's Transcription Language. */
   getTranscriptionLanguageId(): string
   isModelAvailable(speechModelId: string): boolean
@@ -142,8 +142,8 @@ const status =
   (deps: CommandLineDeps): CommandHandler<'status'> =>
   () => {
     const speechModelId = deps.getSpeechModelId()
-    const model = getSpeechModel(speechModelId)
-    if (!model) {
+    const model = speechModelId === null ? null : getSpeechModel(speechModelId)
+    if (model === undefined) {
       return errorEvent(
         'internal',
         `The selected Speech Model ${speechModelId} is not one Codictate knows`
@@ -162,12 +162,16 @@ const status =
       microphone: deps.getMicrophone(),
       commandLineControl: deps.getCommandLineControl(),
       dictation: deps.dictation.getActiveDictation(),
-      speechModel: {
-        id: model.id,
-        label: model.label,
-        engine: publicEngineName(model.engine),
-        installed: deps.isModelAvailable(model.id),
-      },
+      // No Speech Model is selected when none is installed (ADR-0015).
+      speechModel:
+        model === null
+          ? null
+          : {
+              id: model.id,
+              label: model.label,
+              engine: publicEngineName(model.engine),
+              installed: deps.isModelAvailable(model.id),
+            },
       transcriptionLanguage: {
         id: languageId,
         label: transcriptionLanguageLabel(languageId),
@@ -194,7 +198,6 @@ const modelsList =
         installed,
         selected: model.id === selectedId,
         curated,
-        bundled: model.bundled === true,
       })
     }
     return { type: 'result', models }
@@ -211,7 +214,10 @@ const languagesList =
         id,
         label,
         selected: id === selectedId,
-        allowed: transcriptionLanguageAllowedForModel(speechModelId, id),
+        // With no Speech Model there is none to refuse a language.
+        allowed:
+          speechModelId === null ||
+          transcriptionLanguageAllowedForModel(speechModelId, id),
       })),
     }
   }
@@ -322,11 +328,14 @@ const transcribe =
     if (!isAbsolute(file)) {
       return errorEvent('usage', `transcribe: not an absolute path: ${file}`)
     }
-    const refused = captionsRefusal(
-      format,
+    const runningSpeechModelId =
       speechModelId ??
-        deps.fileSettings.getFileTranscriptionSettings().speechModelId
-    )
+      deps.fileSettings.getFileTranscriptionSettings().speechModelId
+    // With no Speech Model the queue's plan says so (`no_speech_model_installed`).
+    const refused =
+      runningSpeechModelId === null
+        ? null
+        : captionsRefusal(format, runningSpeechModelId)
     if (refused) return refused
     const job = deps.fileTranscriptions.enqueue({
       filePath: file,
@@ -444,6 +453,16 @@ const BLOCKED_PLAN_ERRORS: Record<
   DictationBlockedReason,
   (speechModelId: string, plan: BlockedDictationPlan) => [ErrorCode, string]
 > = {
+  no_speech_model_installed: () => [
+    'model_not_installed',
+    'No Speech Model is installed. Choose one on the Models page in Codictate, or run codictate models download <id> and codictate models use <id>.',
+  ],
+  speech_model_downloading: (id, plan) => [
+    'model_not_installed',
+    plan.downloadNotRunning
+      ? `The ${modelLabel(id)} weights are not downloaded yet. Press Download on ${modelLabel(id)} on Codictate's Models page, or run codictate models download ${id}.`
+      : `The ${modelLabel(id)} weights are still downloading. Follow the download on Codictate's Models page, or run codictate models download ${id}.`,
+  ],
   speech_model_not_installed: (id) => [
     'model_not_installed',
     `Speech Model ${id} is not installed. Download it in Codictate's Settings, or run codictate models download ${id}.`,
@@ -484,16 +503,19 @@ const BLOCKED_PLAN_ERRORS: Record<
 
 export function blockedPlanError(
   plan: BlockedDictationPlan,
-  speechModelId: string
+  speechModelId: string | null
 ): ErrorEvent {
-  const [code, message] = BLOCKED_PLAN_ERRORS[plan.reason](speechModelId, plan)
+  const [code, message] = BLOCKED_PLAN_ERRORS[plan.reason](
+    speechModelId ?? '',
+    plan
+  )
   return errorEvent(code, message)
 }
 
 /** How a started command-line Dictation ended, on the wire. */
 export function dictateTerminalEvent(
   result: CommandLineDictationResult,
-  speechModelId: string
+  speechModelId: string | null
 ): DictateResult | ErrorEvent {
   switch (result.status) {
     case 'ok':
@@ -529,7 +551,7 @@ export function dictateTerminalEvent(
 
 function dictationStartError(
   start: Exclude<CommandLineDictationStart, { status: 'started' }>,
-  speechModelId: string
+  speechModelId: string | null
 ): ErrorEvent {
   switch (start.status) {
     case 'busy':
@@ -731,7 +753,7 @@ const modelsDownload =
     const { id } = request.args
     const model = getSpeechModel(id)
     if (model === undefined) return unknownModel(id)
-    if (model.bundled === true || deps.isModelAvailable(id)) {
+    if (deps.isModelAvailable(id)) {
       return { type: 'result', speechModelId: id }
     }
 
@@ -774,7 +796,11 @@ const modelsDownload =
     }
   }
 
-/** `codictate models remove`: deletes the weights; the heal pass corrects the selection. */
+/**
+ * `codictate models remove`: deletes the weights; the heal pass corrects the selection. Every
+ * Speech Model can be removed, the last one included, which leaves none selected (ADR-0015).
+ * No warning: the window warns about the last one, a script asked for exactly this.
+ */
 const modelsRemove =
   (deps: CommandLineDeps): CommandHandler<'models.remove'> =>
   async (request) => {
@@ -787,12 +813,6 @@ const modelsRemove =
     const { id } = request.args
     const model = getSpeechModel(id)
     if (model === undefined) return unknownModel(id)
-    if (model.bundled === true) {
-      return errorEvent(
-        'model_bundled',
-        `${model.label} comes with Codictate and cannot be removed.`
-      )
-    }
     if (
       !deps.isModelAvailable(id) &&
       deps.isModelUpdatePending?.(id) !== true
@@ -826,7 +846,10 @@ const languagesUse =
       )
     }
     const speechModelId = deps.getSpeechModelId()
-    if (!transcriptionLanguageAllowedForModel(speechModelId, id)) {
+    if (
+      speechModelId !== null &&
+      !transcriptionLanguageAllowedForModel(speechModelId, id)
+    ) {
       return errorEvent(
         'language_not_allowed',
         `${modelLabel(speechModelId)} cannot transcribe ${transcriptionLanguageLabel(id)}. Choose another Speech Model first, or run codictate languages list.`

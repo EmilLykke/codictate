@@ -250,7 +250,6 @@ export interface SpeechModel {
   peakRamMB: number
   label: string
   description: string
-  bundled?: boolean
   /** Always visible in the model picker (not just browse modal). */
   curated?: boolean
   translationSupport: boolean
@@ -327,7 +326,6 @@ export const SPEECH_MODELS: SpeechModel[] = [
     peakRamMB: 231,
     label: 'Parakeet V3',
     description: 'NVIDIA model · 25 European languages, fastest',
-    bundled: false,
     curated: true,
     translationSupport: false,
     huggingFaceRepoId: PARAKEET_V3_MIRROR_REPO_ID,
@@ -345,7 +343,6 @@ export const SPEECH_MODELS: SpeechModel[] = [
     label: 'Fluid Speech Pro',
     description:
       "FluidVoice's Parakeet fine-tune · 25 European languages, most accurate",
-    bundled: false,
     curated: true,
     translationSupport: false,
     huggingFaceRepoId: FLUID_SPEECH_PRO_MIRROR_REPO_ID,
@@ -526,7 +523,6 @@ export const SPEECH_MODELS: SpeechModel[] = [
     peakRamMB: 800,
     label: 'Large V3 Turbo',
     description: 'Whisper model · daily driver multilingual, 800 MB RAM',
-    bundled: true,
     curated: true,
     translationSupport: false,
     sha256: '394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2',
@@ -1421,6 +1417,11 @@ export const SPEECH_MODELS: SpeechModel[] = [
   },
 ]
 
+/**
+ * The Speech Model onboarding preselects and Settings recommends: Large V3 Turbo q5. Only a
+ * recommendation. No Speech Model ships with the app (ADR-0015), so it is downloaded like any
+ * other, can be removed, and being the default never means it is installed.
+ */
 export const DEFAULT_MODEL_ID = 'large-v3-turbo-q5_0'
 
 /**
@@ -1643,8 +1644,9 @@ export function singleFileModelDownloadUrl(model: SpeechModel): string {
 
 /** Parakeet has no fixed-language setting; the UI locks transcription language to automatic. */
 export function speechModelLocksTranscriptionLanguage(
-  speechModelId: string
+  speechModelId: string | null
 ): boolean {
+  if (speechModelId === null) return false
   return getSpeechModel(speechModelId)?.engine === PARAKEET_ENGINE_ID
 }
 

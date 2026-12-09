@@ -29,6 +29,36 @@ import {
 import { TRANSCRIPTION_LANGUAGE_OPTIONS } from './transcription-languages'
 
 /**
+ * No Speech Model ships with the app (ADR-0015): the default, Large V3 Turbo q5, is downloaded
+ * like the other stock Whisper weights, from whisper.cpp's repo at the pinned commit, checked
+ * against its sha256.
+ */
+describe('the default Speech Model', () => {
+  it('is Large V3 Turbo q5, curated and offered everywhere', () => {
+    const model = getSpeechModel(DEFAULT_MODEL_ID)
+    expect(DEFAULT_MODEL_ID).toBe('large-v3-turbo-q5_0')
+    expect(model?.curated).toBe(true)
+    expect(model?.platforms).toBeUndefined()
+  })
+
+  it('downloads from a pinned whisper.cpp commit with a sha256', () => {
+    const model = getSpeechModel(DEFAULT_MODEL_ID)!
+    expect(singleFileModelDownloadUrl(model)).toBe(
+      'https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo-q5_0.bin'
+    )
+    expect(model.sha256).toBe(
+      '394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2'
+    )
+  })
+
+  it('no catalog entry says it ships with the app', () => {
+    for (const model of SPEECH_MODELS) {
+      expect(Object.keys(model)).not.toContain('bundled')
+    }
+  })
+})
+
+/**
  * The two Parakeet Speech Models (ADR-0013): NVIDIA's Parakeet V3 under the id it always had,
  * so stored selections keep working, and FluidVoice's Fluid Speech Pro, macOS only for now.
  * On macOS both download one GGUF from their own Mirror at a pinned commit with a sha256.
@@ -265,7 +295,7 @@ describe('BROWSABLE_SPEECH_MODELS', () => {
 /**
  * The browse modal marks one Speech Model "Recommended for Danish" (#86, #99): Edda q5_0,
  * the most accurate Danish model at the smallest Edda size. It is a marker only, so the
- * model stays out of the curated list and the bundled default does not move.
+ * model stays out of the curated list and the default does not move.
  */
 describe('RECOMMENDED_DANISH_SPEECH_MODEL_ID', () => {
   it('is Edda q5_0', () => {
@@ -291,7 +321,7 @@ describe('RECOMMENDED_DANISH_SPEECH_MODEL_ID', () => {
     )
   })
 
-  it('leaves the bundled default alone', () => {
+  it('leaves the default alone', () => {
     expect(DEFAULT_MODEL_ID).toBe('large-v3-turbo-q5_0')
   })
 })

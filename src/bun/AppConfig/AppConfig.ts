@@ -77,7 +77,7 @@ import {
   type FormattingModeId,
 } from '../../shared/formatting-modes'
 import {
-  persistedSpeechModelId,
+  persistedSpeechModel,
   persistedTranscriptionLanguageId,
 } from './persisted-speech-model'
 import {
@@ -89,6 +89,7 @@ import {
 } from './state-helpers'
 import { disableDebug, enableDebug, log } from '../utils/logger'
 import { isPunctuationRestorationReachable } from '../utils/punctuation/punctuation-warmup'
+import { selectedSpeechModelsToDownloadAtLaunch } from '../model-operations'
 import {
   fileTranscriptionPlanInput,
   selectFileTranscription,
@@ -125,6 +126,16 @@ export interface AppConfigDependencies {
   readonly isModelUpdatePending?: (id: string) => boolean
   /** Nothing is downloading its update (`DictationAvailability.isModelUpdateNotDownloading`). */
   readonly isModelUpdateNotDownloading?: (id: string) => boolean
+  /** A Speech Model whose weights are on their way (`DictationAvailability.isModelDownloadPending`). */
+  readonly isModelDownloadPending?: (id: string) => boolean
+  /** Nothing is running that download (`DictationAvailability.isModelDownloadNotRunning`). */
+  readonly isModelDownloadNotRunning?: (id: string) => boolean
+  /**
+   * `load()` names the selected Speech Models the app downloads at launch
+   * (`selectedSpeechModelsToDownloadAtLaunch`) before its heal pass, so that pass keeps them
+   * selected (`modelManager.awaitLaunchDownloads`). Absent means none are.
+   */
+  readonly awaitLaunchDownloads?: (ids: readonly string[]) => void
   readonly getModelAvailability: () => Record<string, boolean>
   readonly detectFormattingAvailable: () => boolean
   readonly isFormatterModelInstalled: (tier: FormatterModelTier) => boolean
@@ -267,7 +278,8 @@ interface PersistedMainSettings {
   commandLineControl: boolean
   transcriptionLanguageId: string
   maxRecordingDuration: RecordingDurationPresetSeconds
-  speechModelId: string
+  /** `null` when none is selected (ADR-0015). */
+  speechModelId: string | null
   translateToEnglish: boolean
   translateDefaultLanguageId: string
   onboardingCompleted: boolean
@@ -315,7 +327,8 @@ export class AppConfig {
   private commandLineControl: boolean
   private transcriptionLanguageId: string
   private maxRecordingDuration: RecordingDurationPresetSeconds
-  private speechModelId: string
+  /** `null` when none is selected, which is when none is installed (ADR-0015). */
+  private speechModelId: string | null
   private translateToEnglish: boolean
   private translateDefaultLanguageId: string
   private onboardingCompleted: boolean
@@ -415,7 +428,9 @@ export class AppConfig {
     this.commandLineControl = false
     this.transcriptionLanguageId = 'auto'
     this.maxRecordingDuration = DEFAULT_MAX_RECORDING_DURATION_SECONDS
-    this.speechModelId = DEFAULT_MODEL_ID
+    // A fresh install selects nothing: no Speech Model ships with the app (ADR-0015), and
+    // onboarding's download is the first one.
+    this.speechModelId = null
     this.translateToEnglish = false
     this.translateDefaultLanguageId = 'auto'
     this.onboardingCompleted = false
@@ -563,9 +578,18 @@ export class AppConfig {
       this.maxRecordingDuration = raw.maxRecordingDuration
     }
     // Reads the pre-rename key too. See persisted-speech-model.ts, which owns both key names
-    // and is tested without a filesystem.
-    const selected = persistedSpeechModelId(raw)
-    if (selected !== null) this.speechModelId = selected
+    // and is tested without a filesystem. A config with no Speech Model key at all was written
+    // by a build that shipped Large V3 Turbo q5 inside the app and selected it by default;
+    // `load()` downloads it when it is not installed. An id this build does not know selects
+    // nothing: no launch download, and the heal pass picks an Installed Speech Model or leaves
+    // the selection empty.
+    const persistedModel = persistedSpeechModel(raw)
+    this.speechModelId =
+      persistedModel.kind === 'selected'
+        ? persistedModel.id
+        : persistedModel.kind === 'missing'
+          ? DEFAULT_MODEL_ID
+          : null
     if (typeof raw.translateToEnglish === 'boolean') {
       this.translateToEnglish = raw.translateToEnglish
     }
@@ -982,6 +1006,17 @@ export class AppConfig {
   public async load() {
     await this.loadFromDisk()
 
+    // Before the heal pass: a selection whose weights shipped inside the app in an older build
+    // is downloaded at launch (ADR-0015), and the pass must keep it selected while that runs
+    // rather than empty it.
+    this.dependencies.awaitLaunchDownloads?.(
+      selectedSpeechModelsToDownloadAtLaunch(this.getSelectedSpeechModelIds(), {
+        onboardingCompleted: this.onboardingCompleted,
+        isModelAvailable: this.dependencies.isModelAvailable,
+        isModelUpdatePending: this.dependencies.isModelUpdatePending,
+      })
+    )
+
     // Weights can vanish between two launches - a Finder delete, a failed disk, a
     // cloud-storage eviction - with no settings write to notice it. Boot is the one place
     // that always gets to look, so the same heal pass runs here rather than a second
@@ -1128,13 +1163,14 @@ export class AppConfig {
 
   /**
    * Every Speech Model a selection names: the Dictation's (Live Transcription's too) and
-   * File Transcription's. What boot downloads a pending update for.
+   * File Transcription's. What boot downloads a pending update for, and the weights of a
+   * selection a build that shipped them inside the app left behind.
    */
   public getSelectedSpeechModelIds(): string[] {
     const ids = [
       this.speechModelId,
       this.getFileTranscriptionSettings().speechModelId,
-    ]
+    ].filter((id): id is string => id !== null)
     return ids.filter((id, index) => ids.indexOf(id) === index)
   }
 
@@ -1148,6 +1184,8 @@ export class AppConfig {
       isModelUpdatePending: this.dependencies.isModelUpdatePending,
       isModelUpdateNotDownloading:
         this.dependencies.isModelUpdateNotDownloading,
+      isModelDownloadPending: this.dependencies.isModelDownloadPending,
+      isModelDownloadNotRunning: this.dependencies.isModelDownloadNotRunning,
       streamSupported:
         this.dependencies.getPlatformCapabilities().supportsStreamMode,
       punctuationModelInstalled:
@@ -1346,13 +1384,14 @@ export class AppConfig {
    */
   public getDictationPlanFor(overrides: DictationPlanOverrides): DictationPlan {
     const settings = this.runnableDictationSettings()
-    const speechModelId = overrides.speechModelId ?? settings.speechModelId
+    const override = overrides.speechModelId ?? null
+    const speechModelId = override ?? settings.speechModelId
     const transcriptionLanguageId =
       overrides.transcriptionLanguageId ??
-      (overrides.speechModelId == null
+      (override === null
         ? settings.transcriptionLanguageId
         : coerceTranscriptionLanguageIdForModel(
-            speechModelId,
+            override,
             settings.transcriptionLanguageId
           ))
     return buildDictationPlan(
@@ -1362,8 +1401,7 @@ export class AppConfig {
         transcriptionLanguageId,
         streamMode:
           overrides.forceBatch === true ||
-          (overrides.speechModelId != null &&
-            !isStreamCapableModelId(speechModelId))
+          (override !== null && !isStreamCapableModelId(override))
             ? false
             : settings.streamMode,
       },
@@ -2006,7 +2044,8 @@ export class AppConfig {
     return this.maxRecordingDuration
   }
 
-  public getSpeechModelId(): string {
+  /** `null` when none is selected, which is when none is installed (ADR-0015). */
+  public getSpeechModelId(): string | null {
     return this.speechModelId
   }
 

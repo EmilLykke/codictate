@@ -28,15 +28,15 @@
 
 import {
   PUNCTUATION_MODEL_GONE_HEAL_MESSAGE,
-  countingPendingUpdatesAsInstalled,
+  countingAwaitedWeightsAsInstalled,
   getDictationReadiness,
+  installedSpeechModelToSelect,
   modelLabel,
   speechModelUpdatePending,
   type DictationAvailability,
   type TranslateReadiness,
 } from './dictation-plan'
 import {
-  DEFAULT_MODEL_ID,
   coerceTranscriptionLanguageIdForModel,
   isValidSpeechModelId,
   speechModelLimitsTranscriptionLanguages,
@@ -54,7 +54,11 @@ import type {
  * accident.
  */
 export interface RunnableDictationSettings {
-  speechModelId: string
+  /**
+   * The selected Speech Model, or `null` when none is: no Speech Model ships with the app
+   * (ADR-0015), so with none installed there is nothing to select.
+   */
+  speechModelId: string | null
   transcriptionLanguageId: string
   translateDefaultLanguageId: string
   translateToEnglish: boolean
@@ -123,14 +127,26 @@ export interface SettingsHealResult {
   unchanged: boolean
 }
 
+/**
+ * The not-ready answers that switch nothing off: the selection's weights are on their way, or
+ * no Speech Model is selected at all.
+ */
+const SWITCHES_NOTHING_OFF: ReadonlySet<string> = new Set([
+  'speech_model_update_pending',
+  'speech_model_downloading',
+  'no_speech_model_installed',
+])
+
 export function healDictationSettings(
   settings: RunnableDictationSettings,
   actualAvailability: DictationAvailability
 ): SettingsHealResult {
-  // A Speech Model waiting on its update is kept, not healed away: switching a Parakeet V3
-  // user to Large V3 Turbo while its new weights download would be the silent substitution
-  // this pass exists to avoid. The press reports the wait instead (dictation-plan.ts).
-  const availability = countingPendingUpdatesAsInstalled(actualAvailability)
+  // A Speech Model waiting on its update or its download is kept, not healed away: switching
+  // a Parakeet V3 user to Large V3 Turbo while its new weights download, or emptying the
+  // selection of a user upgrading from a build that shipped Large V3 Turbo q5 while the app
+  // downloads it, would be the silent substitution this pass exists to avoid. The press
+  // reports the wait instead (dictation-plan.ts).
+  const availability = countingAwaitedWeightsAsInstalled(actualAvailability)
   const next: RunnableDictationSettings = { ...settings }
   const announcements: SettingsHealAnnouncement[] = []
 
@@ -141,19 +157,34 @@ export function healDictationSettings(
   ) => announcements.push({ target, reason, message })
 
   // The selection first: everything below is judged against the Speech Model that will
-  // actually load, not the one that has gone missing.
-  if (
-    !isValidSpeechModelId(next.speechModelId) ||
-    !availability.isModelAvailable(next.speechModelId)
+  // actually load, not the one that has gone missing. It moves to another Installed Speech
+  // Model, or is left empty when none is installed (ADR-0015): there is no default to reset
+  // to. An empty selection takes an Installed Speech Model quietly, since nothing the user
+  // chose is changed: the one they just downloaded, when it is the only one.
+  const selected = next.speechModelId
+  if (selected === null) {
+    next.speechModelId = installedSpeechModelToSelect(
+      actualAvailability.isModelAvailable
+    )
+  } else if (
+    !isValidSpeechModelId(selected) ||
+    !availability.isModelAvailable(selected)
   ) {
-    const previous = modelLabel(next.speechModelId)
-    next.speechModelId = DEFAULT_MODEL_ID
+    const previous = modelLabel(selected)
+    const replacement = installedSpeechModelToSelect(
+      actualAvailability.isModelAvailable
+    )
+    next.speechModelId = replacement
     announce(
       'speech_model',
       'speech_model_not_installed',
-      `Speech Model switched to ${modelLabel(DEFAULT_MODEL_ID)} because the ${previous} weights are no longer installed.`
+      replacement === null
+        ? `No Speech Model is selected because the ${previous} weights are no longer installed, and no other Speech Model is. Choose one on the Models page.`
+        : `Speech Model switched to ${modelLabel(replacement)} because the ${previous} weights are no longer installed.`
     )
   }
+  const speechModelId = next.speechModelId
+  const selectedLabel = speechModelId === null ? '' : modelLabel(speechModelId)
 
   // Quiet, like the File Transcription Settings' language: a Speech Model that takes the
   // Transcription Language from a list of its own (Cohere Transcribe, 14 languages and no
@@ -161,9 +192,10 @@ export function healDictationSettings(
   // those: Parakeet ignores the setting in a Batch Dictation and its Live Transcription is
   // judged below, and a single-language Speech Model is pinned whatever the setting says.
   if (
-    speechModelLimitsTranscriptionLanguages(next.speechModelId) &&
+    speechModelId !== null &&
+    speechModelLimitsTranscriptionLanguages(speechModelId) &&
     !transcriptionLanguageAllowedForModel(
-      next.speechModelId,
+      speechModelId,
       next.transcriptionLanguageId
     )
   ) {
@@ -174,16 +206,18 @@ export function healDictationSettings(
   // One definition of "can this run", so the heal pass and the UI cannot disagree about the
   // single-language combination or about anything else. What differs is only the tense: readiness
   // says why an option is unavailable, an announcement says what was switched off.
-  // Judged by `availability`, which counts a pending update as installed, so readiness never
-  // answers `speech_model_update_pending` here; the guards below say so anyway, since a wait
-  // for new weights is the one not-ready answer that must switch nothing off.
+  // Judged by `availability`, which counts a pending update or download as installed, so
+  // readiness never answers `speech_model_update_pending` or `speech_model_downloading` here;
+  // the guards below say so anyway, since a wait for weights is a not-ready answer that must
+  // switch nothing off. So is having no Speech Model at all: the toggles wait for the one the
+  // user chooses next, which a settings write then judges them against.
   const readiness = getDictationReadiness(next, availability)
 
   const translate = readiness.translateToEnglish
   if (
     next.translateToEnglish &&
     !translate.ready &&
-    translate.reason !== 'speech_model_update_pending'
+    !SWITCHES_NOTHING_OFF.has(translate.reason)
   ) {
     next.translateToEnglish = false
     switch (translate.reason) {
@@ -192,7 +226,7 @@ export function healDictationSettings(
         announce(
           'translate_to_english',
           'model_cannot_translate',
-          `Translate to English turned off because ${modelLabel(next.speechModelId)} cannot translate.`
+          `Translate to English turned off because ${selectedLabel} cannot translate.`
         )
         break
       case 'model_not_installed':
@@ -201,7 +235,7 @@ export function healDictationSettings(
         announce(
           'translate_to_english',
           'model_cannot_translate',
-          `Translate to English turned off because the ${modelLabel(next.speechModelId)} weights are no longer installed.`
+          `Translate to English turned off because the ${selectedLabel} weights are no longer installed.`
         )
         break
       case 'needs_source_language':
@@ -218,7 +252,7 @@ export function healDictationSettings(
   if (
     next.streamMode &&
     !live.ready &&
-    live.reason !== 'speech_model_update_pending'
+    !SWITCHES_NOTHING_OFF.has(live.reason)
   ) {
     next.streamMode = false
     switch (live.reason) {
@@ -240,14 +274,14 @@ export function healDictationSettings(
         announce(
           'live_transcription',
           'model_cannot_stream',
-          `Live transcription turned off because ${modelLabel(next.speechModelId)} cannot run it.`
+          `Live transcription turned off because ${selectedLabel} cannot run it.`
         )
         break
       case 'language_not_supported':
         announce(
           'live_transcription',
           'language_not_supported_by_parakeet',
-          `Live transcription turned off because ${modelLabel(next.speechModelId)} does not support the selected transcription language.`
+          `Live transcription turned off because ${selectedLabel} does not support the selected transcription language.`
         )
         break
     }
@@ -333,12 +367,22 @@ export function applyRunnableDictationPatch(
   patch: RunnableDictationSettingsPatch,
   availability: DictationAvailability
 ): SettingsWriteOutcome {
+  // An empty selection is never a choice: it is what having no Speech Model installed looks
+  // like. Removing the weights is how a user gets there.
+  if (patch.speechModelId === null) {
+    return {
+      kind: 'refused',
+      refusedTargets: ['speech_model'],
+      announcements: [],
+    }
+  }
   // A Speech Model whose update is pending stays selected when it already was, but it is not
   // a new choice: it cannot run until its Update on the Models page lands, and the Models page
   // offers no way to select it meanwhile. The heal pass counts it as installed, so it would
   // let this through.
   if (
     patch.speechModelId !== undefined &&
+    patch.speechModelId !== null &&
     patch.speechModelId !== current.speechModelId &&
     speechModelUpdatePending(patch.speechModelId, availability)
   ) {
@@ -351,9 +395,13 @@ export function applyRunnableDictationPatch(
   // A Transcription Language the selected Speech Model cannot take is refused, not coerced,
   // when the patch asks for it: the heal pass would quietly make it automatic. Filed under the
   // Speech Model whose languages it falls outside, as the File Transcription write does.
-  const mergedSpeechModelId = patch.speechModelId ?? current.speechModelId
+  const mergedSpeechModelId =
+    patch.speechModelId !== undefined
+      ? patch.speechModelId
+      : current.speechModelId
   if (
     patch.transcriptionLanguageId !== undefined &&
+    mergedSpeechModelId !== null &&
     speechModelLimitsTranscriptionLanguages(mergedSpeechModelId) &&
     !transcriptionLanguageAllowedForModel(
       mergedSpeechModelId,
@@ -389,17 +437,21 @@ export function applyRunnableDictationPatch(
 // The Speech Model, Transcription Language and Translate to English that File
 // Transcriptions use, chosen apart from the Dictation's and kept runnable the same way:
 // refused on write, healed on every availability change and at boot. What differs is where
-// a missing Speech Model lands. A Dictation's falls back to the bundled default; a File
-// Transcription's falls back to the Dictation's, which the heal pass has already made
-// runnable, because "the same as my Dictations" is what the user started from.
+// a missing Speech Model lands. A Dictation's moves to another Installed Speech Model, or is
+// left empty when none is installed; a File Transcription's falls back to the Dictation's,
+// which the heal pass has already made runnable, because "the same as my Dictations" is what
+// the user started from. So with no Speech Model installed both are empty (ADR-0015).
 
 /**
  * What the File Transcription Settings borrow from the Dictation's. Read after the Dictation
  * heal, so `dictationSpeechModelId` is always installed.
  */
 export interface FileTranscriptionHealContext {
-  /** The Dictation's Speech Model after healing: where a missing file selection falls back to. */
-  dictationSpeechModelId: string
+  /**
+   * The Dictation's Speech Model after healing: where a missing file selection falls back to.
+   * `null` when none is selected, which is when none is installed.
+   */
+  dictationSpeechModelId: string | null
   /** The source language Translate to English uses when the Transcription Language is `auto`. */
   translateDefaultLanguageId: string
 }
@@ -438,33 +490,45 @@ export function healFileTranscriptionSettings(
   context: FileTranscriptionHealContext,
   actualAvailability: DictationAvailability
 ): FileTranscriptionSettingsHealResult {
-  // Same as the Dictation's heal: a Speech Model waiting on its update stays selected.
-  const availability = countingPendingUpdatesAsInstalled(actualAvailability)
+  // Same as the Dictation's heal: a Speech Model waiting on its update or its download stays
+  // selected.
+  const availability = countingAwaitedWeightsAsInstalled(actualAvailability)
   const next: FileTranscriptionSettings = { ...settings }
   const announcements: SettingsHealAnnouncement[] = []
 
-  if (
-    !isValidSpeechModelId(next.speechModelId) ||
-    !availability.isModelAvailable(next.speechModelId)
-  ) {
-    const previous = modelLabel(next.speechModelId)
+  const selected = next.speechModelId
+  if (selected === null) {
+    // Empty because the Dictation's was: it follows the Dictation's back, quietly.
     next.speechModelId = context.dictationSpeechModelId
+  } else if (
+    !isValidSpeechModelId(selected) ||
+    !availability.isModelAvailable(selected)
+  ) {
+    const previous = modelLabel(selected)
+    const replacement = context.dictationSpeechModelId
+    next.speechModelId = replacement
     announcements.push({
       target: 'speech_model',
       reason: 'speech_model_not_installed',
-      message: `File transcription switched to ${modelLabel(next.speechModelId)} because the ${previous} weights are no longer installed.`,
+      message:
+        replacement === null
+          ? `File transcription has no Speech Model because the ${previous} weights are no longer installed, and no other Speech Model is. Choose one on the Models page.`
+          : `File transcription switched to ${modelLabel(replacement)} because the ${previous} weights are no longer installed.`,
     })
   }
+  const speechModelId = next.speechModelId
 
   // Quiet, as it is for a Dictation: Parakeet always detects the language itself, and a
   // single-language Speech Model cannot take one it does not speak.
   if (!isValidTranscriptionLanguageId(next.transcriptionLanguageId)) {
     next.transcriptionLanguageId = 'auto'
   }
-  next.transcriptionLanguageId = coerceTranscriptionLanguageIdForModel(
-    next.speechModelId,
-    next.transcriptionLanguageId
-  )
+  if (speechModelId !== null) {
+    next.transcriptionLanguageId = coerceTranscriptionLanguageIdForModel(
+      speechModelId,
+      next.transcriptionLanguageId
+    )
+  }
 
   const translate = fileTranscriptionTranslateReadiness(
     next,
@@ -474,7 +538,7 @@ export function healFileTranscriptionSettings(
   if (
     next.translateToEnglish &&
     !translate.ready &&
-    translate.reason !== 'speech_model_update_pending'
+    !SWITCHES_NOTHING_OFF.has(translate.reason)
   ) {
     next.translateToEnglish = false
     announcements.push(
@@ -488,7 +552,7 @@ export function healFileTranscriptionSettings(
         : {
             target: 'translate_to_english',
             reason: 'model_cannot_translate',
-            message: `Translate to English for files turned off because ${modelLabel(next.speechModelId)} cannot translate.`,
+            message: `Translate to English for files turned off because ${speechModelId === null ? '' : modelLabel(speechModelId)} cannot translate.`,
           }
     )
   }
@@ -542,9 +606,12 @@ export function applyFileTranscriptionSettingsPatch(
   })
   const merged: FileTranscriptionSettings = { ...current, ...patch }
 
+  // An empty selection is never a choice: it is what having no Speech Model installed looks
+  // like, never something to ask for.
   if (
     patch.speechModelId !== undefined &&
-    (!isValidSpeechModelId(patch.speechModelId) ||
+    (patch.speechModelId === null ||
+      !isValidSpeechModelId(patch.speechModelId) ||
       !availability.isModelAvailable(patch.speechModelId))
   ) {
     return refuse('speech_model')
@@ -552,10 +619,11 @@ export function applyFileTranscriptionSettingsPatch(
   if (patch.transcriptionLanguageId !== undefined) {
     if (
       !isValidTranscriptionLanguageId(patch.transcriptionLanguageId) ||
-      coerceTranscriptionLanguageIdForModel(
-        merged.speechModelId,
-        patch.transcriptionLanguageId
-      ) !== patch.transcriptionLanguageId
+      (merged.speechModelId !== null &&
+        coerceTranscriptionLanguageIdForModel(
+          merged.speechModelId,
+          patch.transcriptionLanguageId
+        ) !== patch.transcriptionLanguageId)
     ) {
       // Not a heal target of its own: the language is corrected quietly, so a refused one is
       // filed under the Speech Model whose languages it falls outside.

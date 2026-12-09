@@ -179,11 +179,89 @@ describe('ekko availability', () => {
     if (plan.status !== 'blocked') throw new Error('expected a blocked plan')
     expect(plan.reason).toBe('speech_model_not_installed')
 
+    // Nothing else is installed here, so the selection is left empty (ADR-0015).
     const healed = healDictationSettings(settings(EKKO), availability)
-    expect(healed.settings.speechModelId).toBe(DEFAULT_MODEL_ID)
+    expect(healed.settings.speechModelId).toBeNull()
     expect(healed.announcements.map((a) => a.reason)).toEqual([
       'speech_model_not_installed',
     ])
+  })
+})
+
+/**
+ * No Speech Model ships with the app (ADR-0015): Large V3 Turbo q5, the default, is a download
+ * from whisper.cpp's repo like the other stock Whisper weights, and can be removed.
+ */
+describe('Large V3 Turbo q5, downloaded like any Speech Model', () => {
+  const q5 = getSpeechModel(DEFAULT_MODEL_ID)!
+  const q5Url = singleFileModelDownloadUrl(q5)
+
+  function q5Store(files: Record<string, string>) {
+    const { fetch, requested } = fakeFetch(files)
+    const manager = new ModelManager({
+      modelsDir,
+      fetch,
+      // The real entry's sha256 is the 574 MB file's; this one is GGUF_BODY's.
+      speechModel: (id) =>
+        id === DEFAULT_MODEL_ID
+          ? { ...q5, sha256: GGUF_SHA256 }
+          : getSpeechModel(id),
+    })
+    return { manager, requested }
+  }
+
+  test('is not installed until downloaded, then is, at its own path', async () => {
+    const { manager, requested } = q5Store({ [q5Url]: GGUF_BODY })
+    expect(manager.isModelAvailable(DEFAULT_MODEL_ID)).toBe(false)
+    expect(last(await download(manager, DEFAULT_MODEL_ID))).toEqual({
+      fraction: 1,
+      done: true,
+    })
+    expect(requested).toEqual([q5Url])
+    expect(manager.isModelAvailable(DEFAULT_MODEL_ID)).toBe(true)
+    expect(manager.getModelPath(DEFAULT_MODEL_ID)).toBe(
+      join(modelsDir, q5.artifactName)
+    )
+  })
+
+  test('can be removed', () => {
+    const { manager } = q5Store({})
+    writeFileSync(join(modelsDir, q5.artifactName), GGUF_BODY)
+    expect(manager.deleteModel(DEFAULT_MODEL_ID)).toBe(true)
+    expect(manager.isModelAvailable(DEFAULT_MODEL_ID)).toBe(false)
+  })
+
+  test('a launch download keeps it pending until it lands; removing it ends the wait', async () => {
+    const { manager } = q5Store({ [q5Url]: GGUF_BODY })
+    expect(manager.isModelDownloadPending(DEFAULT_MODEL_ID)).toBe(false)
+    manager.awaitLaunchDownloads([DEFAULT_MODEL_ID])
+    expect(manager.launchDownloadsAwaited()).toEqual([DEFAULT_MODEL_ID])
+    expect(manager.isModelDownloadPending(DEFAULT_MODEL_ID)).toBe(true)
+    // Nothing runs it before boot starts it.
+    expect(manager.isModelDownloadNotRunning(DEFAULT_MODEL_ID)).toBe(true)
+
+    await download(manager, DEFAULT_MODEL_ID)
+    expect(manager.isModelDownloadPending(DEFAULT_MODEL_ID)).toBe(false)
+    expect(manager.launchDownloadsAwaited()).toEqual([])
+
+    manager.deleteModel(DEFAULT_MODEL_ID)
+    expect(manager.isModelDownloadPending(DEFAULT_MODEL_ID)).toBe(false)
+  })
+
+  test('a failed launch download stays pending, with nothing running it', async () => {
+    const { manager } = q5Store({})
+    manager.awaitLaunchDownloads([DEFAULT_MODEL_ID])
+    expect(last(await download(manager, DEFAULT_MODEL_ID)).error).toBeDefined()
+    expect(manager.isModelDownloadPending(DEFAULT_MODEL_ID)).toBe(true)
+    expect(manager.isModelDownloadNotRunning(DEFAULT_MODEL_ID)).toBe(true)
+  })
+
+  test('an installed Speech Model is never owed a launch download', () => {
+    const { manager } = q5Store({})
+    writeFileSync(join(modelsDir, q5.artifactName), GGUF_BODY)
+    manager.awaitLaunchDownloads([DEFAULT_MODEL_ID])
+    expect(manager.launchDownloadsAwaited()).toEqual([])
+    expect(manager.isModelDownloadPending(DEFAULT_MODEL_ID)).toBe(false)
   })
 })
 
@@ -693,7 +771,8 @@ describe('the Parakeet V3 update on macOS', () => {
       livePlanSettings,
       availabilityWithUpdates(manager)
     )
-    expect(healed.settings.speechModelId).toBe(DEFAULT_MODEL_ID)
+    // Nothing else is installed here, so the selection is left empty (ADR-0015).
+    expect(healed.settings.speechModelId).toBeNull()
     expect(manager.deleteModel(PARAKEET)).toBe(false)
   })
 

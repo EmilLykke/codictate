@@ -18,7 +18,8 @@ import {
   parseModelTags,
 } from "./ModelBrowseModal";
 
-const SHORT_DESC: Record<string, string> = {
+/** One short line per Speech Model for pickers; the catalog description is the fallback. */
+export const SHORT_DESC: Record<string, string> = {
   // The two Parakeet Speech Models (ADR-0013). Bare "Parakeet" in the UI means NVIDIA's
   // original alone, so Fluid Speech Pro says whose fine-tune it is.
   "parakeet-tdt-0.6b-v3": "NVIDIA's original. Fastest, 25 European languages.",
@@ -111,7 +112,8 @@ export function ModelPicker({
   onCancelDownload,
   onDelete,
 }: {
-  value: string;
+  /** The selected Speech Model, or `null` when none is installed and so none selected. */
+  value: string | null;
   models?: SpeechModel[];
   modelAvailability: Record<string, boolean>;
   /**
@@ -127,20 +129,27 @@ export function ModelPicker({
   onDelete: (modelId: string) => void;
 }) {
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  // Across the whole catalog, not this picker's `models`: Settings shows several pickers.
+  const isOnlySpeechModel = (modelId: string) =>
+    !SPEECH_MODELS.some(
+      (m) =>
+        m.id !== modelId &&
+        (modelAvailability[m.id] === true || updatesPending.includes(m.id)),
+    );
 
   return (
     <div className="flex flex-col gap-2">
       {(models ?? SPEECH_MODELS).map((model) => {
         const isSelected = model.id === value;
-        const isAvailable =
-          modelAvailability[model.id] ?? model.bundled ?? false;
+        const isAvailable = modelAvailability[model.id] ?? false;
         const progress = downloadProgress[model.id];
         const isDownloading = progress !== undefined;
         const isUpdatePending =
           !isAvailable && updatesPending.includes(model.id);
-        // An update pending is removable too, while its download runs included: Remove stops
-        // the download and deletes the old install.
-        const isDeletable = (isAvailable || isUpdatePending) && !model.bundled;
+        // Every Installed Speech Model is removable, the last one included (ADR-0015). An
+        // update pending is removable too, while its download runs included: Remove stops the
+        // download and deletes the old install.
+        const isDeletable = isAvailable || isUpdatePending;
         const isPendingDelete = confirmDelete === model.id;
         const stats = MODEL_RATINGS[model.id];
         // SHORT_DESC covers the curated models, large-v3-q5_0, the hviske and Edda Quantizations and ekko. Anything else
@@ -380,6 +389,12 @@ export function ModelPicker({
 
                   {isDeletable && isPendingDelete && (
                     <div className="flex items-center gap-2">
+                      {isOnlySpeechModel(model.id) && (
+                        <span className="max-w-56 text-right text-[12px] leading-snug text-accent-red/70">
+                          This is your only Speech Model. Dictation stops
+                          working until you install another.
+                        </span>
+                      )}
                       <span className="text-[12px] text-overlay/30">Sure?</span>
                       <button
                         onClick={(e) => {
@@ -389,7 +404,7 @@ export function ModelPicker({
                             const fallback = (models ?? SPEECH_MODELS).find(
                               (m) =>
                                 m.id !== model.id &&
-                                (modelAvailability[m.id] ?? m.bundled ?? false),
+                                (modelAvailability[m.id] ?? false),
                             );
                             if (fallback) onSelect(fallback.id);
                           }

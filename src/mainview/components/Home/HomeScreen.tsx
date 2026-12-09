@@ -169,7 +169,7 @@ export function HomeScreen({
   }, [settings?.capabilities.platform, settings?.shortcutHoldOnlyId]);
 
   const availableModels = SPEECH_MODELS.filter(
-    (m) => modelAvailability[m.id] || m.bundled,
+    (m) => modelAvailability[m.id] === true,
   );
 
   const currentLanguageId = settings?.transcriptionLanguageId ?? "auto";

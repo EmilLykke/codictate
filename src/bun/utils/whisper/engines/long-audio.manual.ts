@@ -17,7 +17,7 @@
  * Transcribe speaks no Danish, so it runs on the English clips only, and it has no legacy `-nt`
  * argv, so it skips the short-clip comparison: what it gets is no utterance lost, sane word
  * times and no repeats on audio well past the 35 s it cuts at itself. Weights are looked for in
- * the app's models directory and `vendors/whisper`, plus any directory in
+ * the app's models directory, plus any directory in
  * `CODICTATE_LONG_AUDIO_MODEL_DIRS` (path-delimiter separated). Missing datasets, crispasr or
  * weights skip with a message.
  *
@@ -900,7 +900,7 @@ function modelDirs(): string[] {
   const extra = (process.env.CODICTATE_LONG_AUDIO_MODEL_DIRS ?? '')
     .split(delimiter)
     .filter(Boolean)
-  return [MODELS_DIR, join(REPO, 'vendors/whisper'), ...extra]
+  return [MODELS_DIR, ...extra]
 }
 
 function installedModels(): InstalledModel[] {

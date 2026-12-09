@@ -35,11 +35,6 @@ import {
 import { installPunctuationModel } from '../punctuation/punctuation-model-install'
 import { CHECKSUM_MISMATCH_MESSAGE, downloadWithRetries } from './file-download'
 
-const BUNDLED_MODEL_PATH = join(
-  import.meta.dir,
-  '../native-helpers/ggml-large-v3-turbo-q5_0.bin'
-)
-
 export type ModelProgressCallback = (
   fraction: number,
   done: boolean,
@@ -185,6 +180,12 @@ export interface ModelManagerOptions {
 
 export class ModelManager {
   private downloads = new Map<string, AbortController>()
+  /**
+   * Selected Speech Models whose weights the app downloads at launch
+   * (`awaitLaunchDownloads`): a selection an older build shipped inside the app (ADR-0015).
+   * In memory: each launch decides again, from the selection and the disk.
+   */
+  private launchDownloads = new Set<string>()
   private readonly modelsDir: string
   private readonly platform: PlatformRuntime
   private readonly fetchFile: (
@@ -245,7 +246,6 @@ export class ModelManager {
     const model = this.modelInfo(modelId)
     if (!model) return false
     if (!speechModelOfferedOn(model, this.platform)) return false
-    if (model.bundled) return true
     if (this.parakeetUsesOnnx(model)) {
       return parakeetOnnxInstallComplete(this.getParakeetModelPath(modelId))
     }
@@ -295,6 +295,45 @@ export class ModelManager {
     return !this.downloads.has(modelId) && this.isModelUpdatePending(modelId)
   }
 
+  /**
+   * Record the selected Speech Models the app downloads at launch, before the boot heal pass
+   * reads availability: until their weights land, or the user removes them, they are
+   * `isModelDownloadPending`, so that pass keeps the selection. Only Speech Models this
+   * platform offers and that are not installed; the caller (`AppConfig.load`, through
+   * `selectedSpeechModelsToDownloadAtLaunch`) decides which selections qualify.
+   */
+  awaitLaunchDownloads(modelIds: readonly string[]): void {
+    for (const modelId of modelIds) {
+      if (this.isModelOffered(modelId) && !this.isModelAvailable(modelId)) {
+        this.launchDownloads.add(modelId)
+      }
+    }
+  }
+
+  /** The launch downloads still owed, for boot to start them (`awaitLaunchDownloads`). */
+  launchDownloadsAwaited(): string[] {
+    return [...this.launchDownloads].filter((id) => !this.isModelAvailable(id))
+  }
+
+  /**
+   * Whether this Speech Model's weights are not installed and on their way: a download of
+   * them is running, or the app owes one at launch (`DictationAvailability.isModelDownloadPending`).
+   * A question, like `isModelAvailable`. The heal pass keeps a selection naming it, and a
+   * Dictation on it is blocked with `speech_model_downloading`.
+   */
+  isModelDownloadPending(modelId: string): boolean {
+    if (this.isModelAvailable(modelId)) return false
+    return this.downloads.has(modelId) || this.launchDownloads.has(modelId)
+  }
+
+  /**
+   * A pending download nothing is running: the launch download ended without installing the
+   * weights, or has not started (`DictationAvailability.isModelDownloadNotRunning`).
+   */
+  isModelDownloadNotRunning(modelId: string): boolean {
+    return !this.downloads.has(modelId) && this.isModelDownloadPending(modelId)
+  }
+
   /** Every Speech Model whose update is pending, for boot to download the selected ones. */
   modelsAwaitingUpdate(): string[] {
     return Object.keys(MACOS_RETIRED_PARAKEET_COREML_DIRS).filter((id) =>
@@ -339,7 +378,6 @@ export class ModelManager {
     if (model.engine === PARAKEET_ENGINE_ID) {
       return this.getParakeetModelPath(modelId)
     }
-    if (model.bundled) return BUNDLED_MODEL_PATH
     return join(this.modelsDir, model.artifactName)
   }
 
@@ -505,8 +543,8 @@ export class ModelManager {
     onProgress: ModelProgressCallback
   ): Promise<void> {
     const model = this.modelInfo(modelId)
-    if (!model || model.bundled) {
-      onProgress(1, true)
+    if (!model) {
+      onProgress(0, true, `Unknown speech model: ${modelId}`)
       return
     }
 
@@ -691,8 +729,11 @@ export class ModelManager {
   }
 
   deleteModel(modelId: string): boolean {
+    // Removing a Speech Model the app owed a launch download ends that wait, so the heal pass
+    // moves its selection as for any removed weights.
+    this.launchDownloads.delete(modelId)
     const model = this.modelInfo(modelId)
-    if (!model || model.bundled) return false
+    if (!model) return false
     // A Speech Model this platform does not offer has nothing installed here. Without this, a
     // macOS-only Parakeet Quantization named on Windows would resolve to Parakeet V3's ONNX
     // directory below and delete it.

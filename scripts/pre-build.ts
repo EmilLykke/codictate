@@ -9,7 +9,6 @@
 //                      Harness); Windows: `parakeet-cli` downloaded from the pinned release
 // - ggml-silero-v6.2.0.bin: Silero VAD weights crispasr loads on the `-nt --vad` path (ADR-0010)
 // - CodictateParakeetHelper: Swift + parakeet.cpp (C API) + NeMo ITN (text-processing-rs static lib)
-// - ggml-large-v3-turbo-q5_0.bin: Whisper multilingual model from Hugging Face
 //
 // Prebuilt vs source build rationale: docs/adr/0001-vendor-binary-sourcing.md
 //
@@ -45,14 +44,10 @@ import {
   SILERO_VAD_VENDOR_DIR,
   type VendorArchive,
 } from "./vendor-manifest";
-import { SPEECH_MODELS, whisperModelDownloadUrl } from "../src/shared/speech-models";
 import { MACOS_PARAKEET_HELPER_NAMES } from "../src/shared/binary-manifest";
 
 const VENDORS_DIR = "./vendors";
 
-// Holds the bundled Whisper Speech Model only. Nothing from whisper.cpp is built here any
-// more: crispasr is the Whisper ASR Harness and ships as a verified prebuilt archive.
-const WHISPER_DIR = join(VENDORS_DIR, "whisper");
 const WINDOWS_DIR = join(VENDORS_DIR, "windows");
 const WINDOWS_TRAY_ICON = join(WINDOWS_DIR, "TrayIcon.ico");
 const WINDOWS_VC_RUNTIME_DIR = join(WINDOWS_DIR, "vc-runtime");
@@ -1211,28 +1206,6 @@ async function vendorSileroVad() {
   console.log(`[pre-build] ${SILERO_VAD.name} vendored successfully`);
 }
 
-const MODEL_NAME = "ggml-large-v3-turbo-q5_0.bin";
-const MODEL_PATH = join(WHISPER_DIR, MODEL_NAME);
-
-async function vendorWhisperModel() {
-  if (existsSync(MODEL_PATH)) {
-    console.log(`[pre-build] ${MODEL_NAME} already vendored, skipping`);
-    return;
-  }
-
-  // The catalog entry carries the pinned revision's sha256, so the bundled copy is checked
-  // against the same bytes a user download of this Speech Model is.
-  const sha256 = SPEECH_MODELS.find((model) => model.artifactName === MODEL_NAME)?.sha256;
-  if (!sha256) {
-    throw new Error(`[pre-build] No sha256 for ${MODEL_NAME} in src/shared/speech-models.ts`);
-  }
-
-  mkdirSync(WHISPER_DIR, { recursive: true });
-  await downloadAndVerify(whisperModelDownloadUrl(MODEL_NAME), MODEL_PATH, sha256, MODEL_NAME);
-
-  console.log(`[pre-build] ${MODEL_NAME} vendored successfully`);
-}
-
 // Single-target flags are handled before the per-platform branches, because those
 // branches exit. Vendoring one binary must work the same on macOS and Windows:
 // the binary manifest's remediation points users at `--crispasr-only` and
@@ -1276,7 +1249,6 @@ if (process.platform === "win32") {
   await vendorCrispasrBinaries();
   await vendorSileroVad();
   await vendorParakeetCliBinaries();
-  await vendorWhisperModel();
   console.log("[pre-build] Windows dependencies ready");
   process.exit(0);
 }
@@ -1288,7 +1260,6 @@ if (process.platform === "linux") {
   await vendorCrispasrBinaries();
   await vendorSileroVad();
   await vendorParakeetCliBinaries();
-  await vendorWhisperModel();
   console.log("[pre-build] Linux dependencies ready");
   process.exit(0);
 }
@@ -1309,6 +1280,5 @@ await vendorSileroVad();
 await vendorParakeetCliBinaries();
 await vendorParakeetHelper();
 await vendorObserverHelper();
-await vendorWhisperModel();
 
 console.log("[pre-build] All dependencies ready");

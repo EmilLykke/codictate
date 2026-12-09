@@ -14,10 +14,11 @@
 import { homedir, tmpdir } from 'os'
 import { join } from 'path'
 import type { PlatformProvider, PermissionType } from '../types'
-import { FORMATTER_MODEL_PATH } from '../runtime'
+import { DEV_DATA_ROOT, FORMATTER_MODEL_PATH } from '../runtime'
 
 export class WindowsPlatformProvider implements PlatformProvider {
   getDataDir(): string {
+    if (DEV_DATA_ROOT !== null) return join(DEV_DATA_ROOT, 'codictate')
     const appData = process.env.APPDATA
     const base = appData ?? join(homedir(), 'AppData', 'Roaming')
     return join(base, 'codictate')

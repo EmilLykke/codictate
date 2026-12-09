@@ -60,7 +60,6 @@ export function TranscribeSettings({
     () =>
       SPEECH_MODELS.filter(
         (model) =>
-          model.bundled ||
           settings.modelAvailability[model.id] ||
           model.id === file.speechModelId,
       ),
@@ -148,12 +147,15 @@ export function TranscribeSettings({
               </button>
             </div>
             <DropdownSelect
-              value={file.speechModelId}
+              value={file.speechModelId ?? ""}
               onChange={handleModelChange}
               ariaLabel="Speech model for files"
               align="start"
               placeholder={
-                getSpeechModel(file.speechModelId)?.label ?? file.speechModelId
+                file.speechModelId === null
+                  ? "No Speech Model installed"
+                  : (getSpeechModel(file.speechModelId)?.label ??
+                    file.speechModelId)
               }
               options={installed.map((model) => ({
                 value: model.id,

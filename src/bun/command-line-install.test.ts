@@ -11,6 +11,7 @@ import {
   looksLikeCodictateClient,
   parseMarkedShellOutput,
   parseUserPathRead,
+  pathChangeRefusal,
   pathListsDir,
   pathSetupFor,
   SHELL_PATH_MARKER,
@@ -391,5 +392,17 @@ describe('tildify', () => {
       '~/.local/bin/codictate'
     )
     expect(tildify('/Users/meow/x', '/Users/me')).toBe('/Users/meow/x')
+  })
+})
+
+describe('pathChangeRefusal', () => {
+  test('a normal run may change the PATH', () => {
+    expect(pathChangeRefusal(null)).toBeNull()
+  })
+
+  test('a dev run on CODICTATE_DATA_ROOT leaves the real PATH alone, and says why', () => {
+    const refusal = pathChangeRefusal('/tmp/codictate-fresh')
+    expect(refusal).not.toBeNull()
+    expect(refusal).toContain('CODICTATE_DATA_ROOT')
   })
 })

@@ -263,8 +263,7 @@ export function ModelBrowseModal({
                   )}
                   <div className="flex flex-col gap-1.5">
                     {filtered.map((model) => {
-                      const isAvailable =
-                        modelAvailability[model.id] ?? model.bundled ?? false;
+                      const isAvailable = modelAvailability[model.id] ?? false;
                       const progress = downloadProgress[model.id];
                       const isDownloading = progress !== undefined;
                       const tags = parseModelTags(model);

@@ -2,7 +2,6 @@ import { requireRuntimeBinary } from "../../src/bun/platform/binaries";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { MODELS_DIR } from "../../src/bun/platform/runtime";
 import {
   crispasrBackendForSpeechModel,
   getSpeechModel,
@@ -64,8 +63,6 @@ import {
  */
 const MEMORY_SAMPLE_COUNT = 10;
 
-const VENDORS_WHISPER_DIR = join(import.meta.dir, "../../vendors/whisper");
-
 function resolveModelPath(modelId: string): string | null {
   const speech = getSpeechModel(modelId);
   if (!speech) return null;
@@ -78,19 +75,8 @@ function resolveModelPath(modelId: string): string | null {
     return modelManager.getParakeetModelPath(modelId);
   }
 
-  // Check standard model manager path first
   const managerPath = modelManager.getModelPath(modelId);
-  if (existsSync(managerPath)) return managerPath;
-
-  // Fallback: models dir (for models downloaded via app)
-  const modelsPath = join(MODELS_DIR, speech.artifactName);
-  if (existsSync(modelsPath)) return modelsPath;
-
-  // Fallback: vendors dir (bundled turbo model in dev)
-  const vendorsPath = join(VENDORS_WHISPER_DIR, speech.artifactName);
-  if (existsSync(vendorsPath)) return vendorsPath;
-
-  return null;
+  return existsSync(managerPath) ? managerPath : null;
 }
 
 /**

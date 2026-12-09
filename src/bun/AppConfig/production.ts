@@ -25,6 +25,9 @@ const productionDependencies: AppConfigDependencies = {
   isModelUpdatePending: (id) => modelManager.isModelUpdatePending(id),
   isModelUpdateNotDownloading: (id) =>
     modelManager.isModelUpdateNotDownloading(id),
+  isModelDownloadPending: (id) => modelManager.isModelDownloadPending(id),
+  isModelDownloadNotRunning: (id) => modelManager.isModelDownloadNotRunning(id),
+  awaitLaunchDownloads: (ids) => modelManager.awaitLaunchDownloads(ids),
   getModelAvailability: () => modelManager.getAvailabilityMap(),
   detectFormattingAvailable,
   isFormatterModelInstalled,

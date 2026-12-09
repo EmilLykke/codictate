@@ -1,16 +1,15 @@
 import { useCallback, type ChangeEvent } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "motion/react";
 import type { AppSettings } from "../../../../shared/types";
 import { Switch } from "../../Common/Switch";
 import {
-  fetchDevices,
-  setAudioDevice,
   setAudioDuckingIncludeSpeakers,
   setAudioDuckingIncludeHeadphones,
   setAudioDuckingLevel,
 } from "../../../rpc";
 import { DevicePicker } from "../DevicePicker";
+import { useMicrophone } from "../useMicrophone";
 
 type Props = {
   settings: AppSettings;
@@ -23,23 +22,7 @@ export function SectionAudio({ settings }: Props) {
   const audioDucking = settings.audioDucking;
   const isAnyAudioDuckingEnabled =
     audioDucking.includeSpeakers || audioDucking.includeHeadphones;
-  const { data: deviceInfo } = useQuery({
-    queryKey: ["devices"],
-    queryFn: fetchDevices,
-  });
-
-  const handleDeviceChange = useCallback(
-    async (index: number) => {
-      if (!deviceInfo) return;
-      queryClient.setQueryData(["devices"], {
-        ...deviceInfo,
-        selectedDevice: index,
-        missingPickName: null,
-      });
-      await setAudioDevice(index);
-    },
-    [deviceInfo, queryClient],
-  );
+  const { deviceInfo, pick: handleDeviceChange } = useMicrophone();
 
   const updateAudioDuckingSetting = useCallback(
     async (patch: AudioDuckingPatch, persist: () => Promise<boolean>) => {

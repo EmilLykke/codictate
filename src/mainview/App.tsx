@@ -10,6 +10,9 @@ import type {
 } from "../shared/types";
 import { PermissionScreen } from "./components/Permissions/PermissionScreen";
 import { ProductOnboardingScreen } from "./components/Onboarding/ProductOnboardingScreen";
+import { ModelChoiceScreen } from "./components/Onboarding/ModelChoiceScreen";
+import { useOnboardingSpeechModel } from "./components/Onboarding/useOnboardingSpeechModel";
+import { showsSpeechModelChoiceScreen } from "./components/Onboarding/onboarding-speech-model";
 import { MainContainer } from "./components/MainContainer";
 
 const DEFAULT_PERMISSIONS: PermissionState = {
@@ -50,6 +53,10 @@ export default function App() {
     staleTime: Infinity,
   });
 
+  // The first-launch Speech Model (ADR-0015). Called before any early return: its download
+  // outlives every onboarding screen, and finishing it selects the Speech Model.
+  const onboardingSpeechModel = useOnboardingSpeechModel(settings);
+
   const [status, setStatus] = useState<AppStatus>("ready");
   const [devPreviewRoute, setDevPreviewRoute] =
     useState<DevAppPreviewRoute | null>(null);
@@ -77,7 +84,9 @@ export default function App() {
   }, []);
 
   const p = permissions ?? DEFAULT_PERMISSIONS;
-  if (!settings) {
+  // `checking`: a window rebuilt mid-setup waits briefly for the download an earlier one left
+  // running, rather than flashing the Speech Model choice.
+  if (!settings || onboardingSpeechModel.checking) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-codictate-page overflow-hidden">
         <motion.div
@@ -133,12 +142,36 @@ export default function App() {
     }
   }
 
+  // The first screen of first launch, before the macOS permissions and before the first
+  // onboarding step on Windows. Its need holds only while onboarding is not completed and nothing is
+  // installed, so a user who finished onboarding never sees it. It shows again when the
+  // chosen download failed in front of the permission screen, which has no Retry of its own.
+  const speechModelFailure =
+    onboardingSpeechModel.choice === "choose-again" &&
+    onboardingSpeechModel.download?.status === "failed"
+      ? onboardingSpeechModel.download
+      : null;
+  const needsSpeechModelChoice = showsSpeechModelChoiceScreen(
+    onboardingSpeechModel.choice,
+    allPermissionsGranted,
+  );
+
   return (
     <>
-      {!allPermissionsGranted ? (
+      {needsSpeechModelChoice ? (
+        <ModelChoiceScreen
+          settings={settings}
+          rememberedChoice={onboardingSpeechModel.rememberedChoice}
+          failure={speechModelFailure}
+          onChoose={onboardingSpeechModel.choose}
+        />
+      ) : !allPermissionsGranted ? (
         <PermissionScreen permissions={p} onOpenSettings={openSettings} />
       ) : needsProductOnboarding && settings ? (
-        <ProductOnboardingScreen settings={settings} />
+        <ProductOnboardingScreen
+          settings={settings}
+          speechModel={onboardingSpeechModel}
+        />
       ) : settings ? (
         <MainContainer
           status={status}

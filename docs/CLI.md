@@ -109,7 +109,7 @@ What Codictate is doing and how it is set up. Human output is `key: value` lines
 - `models list` shows the curated Speech Models plus any installed one; `--all` shows every Speech Model.
 - `models use <id>` selects a Speech Model, exactly as Settings does. It must be installed (exit `4`).
 - `models download <id>` downloads one and streams progress. It does not select it. For ekko it also downloads the Danish punctuation model when that is missing, as one download with one progress value: ekko counts as installed only with both, and a retry after a failure fetches only what is missing.
-- `models remove <id>` removes the weights. Codictate corrects its selection when the removed Speech Model was the selected one, as it does when weights are removed from Settings. A bundled Speech Model cannot be removed (exit `2`). Removing ekko keeps the Danish punctuation model, which hviske's Add punctuation also uses.
+- `models remove <id>` removes the weights. Codictate corrects its selection when the removed Speech Model was the selected one, as it does when weights are removed from Settings: it moves to another Installed Speech Model, or is left empty when none is left. Any Installed Speech Model can be removed, the last one included, with no warning; no Speech Model ships with the app. Removing ekko keeps the Danish punctuation model, which hviske's Add punctuation also uses.
 
 Human output: `list` is a table with the selected row marked `*`; `use`, `download` and `remove` print `Selected <id>`, `Downloaded <id>`, `Removed <id>`.
 
@@ -176,7 +176,7 @@ Every event has a `type`. Consumers must ignore event types and fields they do n
 
 // models list
 {"type":"result","models":[{"id":"large-v3-turbo-q5_0","label":"Large V3 Turbo","engine":"whisper",
-  "downloadSizeMB":574,"installed":true,"selected":true,"curated":true,"bundled":true}]}
+  "downloadSizeMB":574,"installed":true,"selected":true,"curated":true}]}
 
 // models use / download / remove
 {"type":"result","speechModelId":"parakeet-tdt-0.6b-v3"}
@@ -187,6 +187,8 @@ Every event has a `type`. Consumers must ignore event types and fields they do n
 // languages use
 {"type":"result","transcriptionLanguageId":"da"}
 ```
+
+In `status`, `speechModel` is `null` when no Speech Model is selected because none is installed (no Speech Model ships with the app); human output prints `speech model: none installed`.
 
 - `language` is the Transcription Language the run was fixed to, or `null` when the Speech Engine detected it.
 - `engine` is `whisper`, `parakeet`, `cohere` (Cohere Transcribe), `hviske` or `ekko`.
@@ -204,11 +206,11 @@ Every event has a `type`. Consumers must ignore event types and fields they do n
 | 0 | | Success |
 | 1 | `internal` | Something in Codictate failed |
 | 1 | `output_unwritable` | The `-o` file could not be written (client only) |
-| 2 | `usage`, `unknown_model`, `unknown_language`, `language_not_allowed`, `unknown_formatting_mode`, `model_bundled` | The command was wrong |
+| 2 | `usage`, `unknown_model`, `unknown_language`, `language_not_allowed`, `unknown_formatting_mode` | The command was wrong |
 | 2 | `cannot_translate` | Translate to English cannot run with this Speech Model or Transcription Language |
 | 2 | `captions_unavailable` | Captions were asked for, and there is no Timed Transcript to make them from |
 | 3 | `input_unreadable`, `no_audio` | The file cannot be read, or has no audio track |
-| 4 | `model_not_installed` | The Speech Model's weights are not installed, or Add punctuation is on and its Punctuation Model is not |
+| 4 | `model_not_installed` | The Speech Model's weights are not installed (or no Speech Model is installed at all), or Add punctuation is on and its Punctuation Model is not |
 | 5 | `engine_failed` | The Speech Engine failed |
 | 6 | `app_unavailable` | Codictate could not be started or did not answer (client only) |
 | 7 | `command_line_control_off` | The command needs Command-Line Control |

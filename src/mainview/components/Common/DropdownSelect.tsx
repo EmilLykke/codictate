@@ -24,6 +24,8 @@ interface DropdownSelectProps {
   trigger?: { className: string; content: ReactNode };
   /** Shown under the options, inside the menu. */
   footer?: ReactNode;
+  /** A small glyph before the label in the default trigger, standing in for a field label. */
+  icon?: ReactNode;
 }
 
 export function DropdownSelect({
@@ -36,6 +38,7 @@ export function DropdownSelect({
   align = "end",
   trigger,
   footer,
+  icon,
 }: DropdownSelectProps) {
   const [open, setOpen] = useState(false);
 
@@ -70,6 +73,7 @@ export function DropdownSelect({
                 : "cursor-pointer hover:border-overlay/20 hover:bg-surface-2"
             }`}
           >
+            {icon}
             <span
               className={`min-w-0 flex-1 truncate text-[15px] font-medium ${
                 selectedOption ? "text-overlay/90" : "text-overlay/45"
