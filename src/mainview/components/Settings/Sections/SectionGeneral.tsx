@@ -4,6 +4,7 @@ import type { AppSettings, ThemePreference } from "../../../../shared/types";
 import {
   fetchSettings,
   setMaxRecordingDuration,
+  setShowDockIcon,
   setSoundEffectsEnabled,
   setUserDisplayName,
 } from "../../../rpc";
@@ -119,6 +120,17 @@ export function SectionGeneral({ settings }: Props) {
     }
   }, [queryClient, settings.soundEffectsEnabled]);
 
+  const handleShowDockIconToggle = useCallback(async () => {
+    const next = !settings.showDockIcon;
+    queryClient.setQueryData(["settings"], (old: AppSettings | undefined) =>
+      old ? { ...old, showDockIcon: next } : old,
+    );
+    const ok = await setShowDockIcon(next);
+    if (!ok) {
+      queryClient.setQueryData(["settings"], await fetchSettings());
+    }
+  }, [queryClient, settings.showDockIcon]);
+
   return (
     <>
       <div className="mb-8">
@@ -209,6 +221,33 @@ export function SectionGeneral({ settings }: Props) {
           })}
         </div>
       </div>
+
+      {settings.capabilities.supportsDockIcon && (
+        <div className="mb-8">
+          <h2 className="text-[14px] text-overlay/48 font-medium uppercase tracking-wider mb-3">
+            Dock
+          </h2>
+          <div className="rounded-xl border border-overlay/11 bg-surface-1 overflow-hidden">
+            <div className="flex items-center gap-3 px-4 py-3.5">
+              <div className="flex-1 min-w-0">
+                <span
+                  className={`block text-[17px] font-medium ${settings.showDockIcon ? "text-overlay/78" : "text-overlay/58"}`}
+                >
+                  Show icon in Dock
+                </span>
+                <span className="mt-0.5 block text-[13px] text-overlay/40 leading-snug">
+                  Hidden while Codictate's window is closed.
+                </span>
+              </div>
+              <Switch
+                checked={settings.showDockIcon}
+                onCheckedChange={() => void handleShowDockIconToggle()}
+                aria-label="Toggle Show icon in Dock"
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }
