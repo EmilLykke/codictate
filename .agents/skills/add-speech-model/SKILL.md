@@ -21,7 +21,7 @@ Worked example: Cohere Transcribe 2, December 2026. Read the commits' file lists
 
 These are the user's decisions. Put each to them with a recommendation and wait for the answers before writing code.
 
-- **Speech Engine.** A new Speech Engine, or a Speech Model on an existing one? Check `GLOSSARY.md` and the "Speech engines" section of `AGENTS.md`. A model on a different backend or with a different language set is its own Speech Engine (ADR-0004, ADR-0014).
+- **Speech Engine.** A new Speech Engine, or a Speech Model on an existing one? Check `GLOSSARY.md` and `docs/agents/speech-engines.md`. A model on a different backend or with a different language set is its own Speech Engine (ADR-0004, ADR-0014).
 - **Mirror or upstream.** A Mirror exists for three reasons (see Mirror in `GLOSSARY.md`): the source is gated, it needs a conversion, or it could change or disappear. Without the first two, download from upstream pinned to a commit with a sha256 per file (ADR-0014). Ask; the user has said no to a Mirror when only the third reason applied.
 - **Quantizations per platform.** On the Mac, offer every Quantization upstream publishes. On iOS, offer only small ones that fit the keyboard's Dictation AU.
 - **Curated.** Which one or two Quantizations show in the main list. The rest go under Browse all models.
@@ -33,7 +33,7 @@ Done when: every decision above has the user's answer, and the glossary and any 
 
 ## 2. Build it into the apps
 
-- **Desktop:** follow `codictate/AGENTS.md` ("Speech engines", "Tests and CI"). Every Quantization needs a catalog entry in `src/shared/speech-models.ts` (pinned revision, sha256, size, platforms, curated, languages), a Speech engines entry in `AGENTS.md`, and a line in `src/bun/utils/whisper/model-download-reachability.manual.ts`.
+- **Desktop:** follow `docs/agents/speech-engines.md` and `docs/agents/manual-test-suites.md`. Every Quantization needs a catalog entry in `src/shared/speech-models.ts` (pinned revision, sha256, size, platforms, curated, languages) and its section in `docs/agents/speech-engines.md`. A Parakeet, Cohere Transcribe or ekko GGUF also needs its pinned size in `model-download-reachability-targets.ts`; `bun run test` names any model the live download check would miss.
 - **iOS, when offered:** follow `codictate-app/AGENTS.md` ("ModelManager -- three files that must stay in sync", "TranscriptionEngine -- files that must stay consistent").
 
 Done when: `bun run test`, tsc and lint pass in each repo touched, and the change is pushed.
@@ -45,6 +45,7 @@ On this Mac, for every Quantization:
 - Download it from the Browse all models window. The download keeps showing in the main list after the window closes, and the model installs.
 - Transcribe a real recording in each language it claims, through the app or `codictate transcribe` (`docs/CLI.md`).
 - Run `model-download-reachability.manual.ts`. Run `long-audio.manual.ts` when the model runs on crispasr or parakeet-cli.
+- Use `bun run benchmarks/run-stt.ts --status` to see how a benchmark run is going.
 - For iOS: build and dictate once on a real iPhone, or tell the user that this is still open.
 
 Done when: every Quantization has transcribed real speech, both manual checks are green, and anything not run (Windows hardware, a real iPhone) is named to the user.
