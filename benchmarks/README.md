@@ -479,16 +479,8 @@ Extended models span tiny through large-v3 in full/q5/q8 quantizations, with mul
 
 ## Keeping the UI in sync
 
-Run `bun benchmarks/stt/generate-ratings.ts` after benchmarking to regenerate `src/shared/model-ratings.ts`. The speed, accuracy, and languages bars in the model picker are derived from this file.
+After `bun run benchmarks/run-stt.ts --aggregate`, run `bun benchmarks/stt/generate-ratings.ts` and commit `src/shared/model-ratings.ts` with the new aggregate. The speed, accuracy, and languages bars in the model picker (and the browse modal) come from this file. The script rewrites the whole file from `benchmarks/results/stt.json` and the Speech Model catalog, so never paste or edit rows by hand: `benchmarks/stt/ratings.test.ts` fails when the committed file differs from what the script writes from the committed aggregate. The rules live in `benchmarks/stt/ratings.ts`.
 
-Ratings come from one ASR Harness, the shipping one by default, because they describe what users get. The script now refuses to write rather than emit a partial ratings file, which matters for the archive: the aggregate at `benchmarks/results/stt.json` measured 33 whisper Speech Models under whisper-cli and nothing under crispasr, so rating from it by default would have blanked all 33 bars in the model picker. Name the archived Harness to do it on purpose:
+Ratings come from one ASR Harness, the shipping one (crispasr) by default, because they describe what users get. Every catalog Speech Model is rated from that Harness when it measured it. One measured only under the retired whisper-cli Harness is rated from that archive instead, never from a mix of the two, and the file's header lists those Speech Models (19 Whisper Speech Models today: the tiny, base and small families, `medium.en` and `medium.en-q8_0`). Benchmarking one of them under crispasr moves it to crispasr numbers at the next regeneration. Read the two kinds of row with care side by side: crispasr ran the same Whisper weights between about 1.1 and 1.9 times faster than whisper-cli did, so a whisper-cli row's speed can read a point low.
 
-```bash
-# Fails loudly, listing the 33 Speech Models that would be dropped
-bun benchmarks/stt/generate-ratings.ts benchmarks/results/stt.json
-
-# Rates from the archived whisper-cli measurements, with a warning
-bun benchmarks/stt/generate-ratings.ts benchmarks/results/stt.json --harness=whisper-cli
-```
-
-The ratings currently shipping in `src/shared/model-ratings.ts` are whisper-cli measurements. Replacing them with crispasr numbers needs a full crispasr run across all 34 Speech Models, which has not happened yet - only 3 were covered by the comparison run.
+The script refuses to write, and lists why, when the file has a key that is not a Model ID, when a catalog Speech Model was measured under no Harness at all, or when one was measured only under a runnable Harness that is not the rating one (a candidate Harness must not leak into the ratings). `--harness=<label>` rates from another Harness on purpose, with a warning, under the same rules: it refuses while that Harness misses a Speech Model only a runnable Harness measured (today `--harness=whisper-cli` refuses on Edda, which only crispasr has measured).

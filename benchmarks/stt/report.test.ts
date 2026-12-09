@@ -174,6 +174,19 @@ describe("pooled accuracy is not a mean of means", () => {
     expect(pooled.errors).toBe(1);
   });
 
+  test("an archived count that float error moved off a whole number is recovered", () => {
+    // tiny's test-other leaf in the archive: 0.13623462630085148 * 1057 is
+    // 144.00000000000003, and the pool skips any count that is not whole, so the leaf
+    // used to drop out of every pooled accuracy without a word.
+    const archived = leaf(0.13623462630085148, 1057);
+    expect(accuracyLeafOf(archived).wordErrors).toBe(144);
+    expect(pooledWer([accuracyLeafOf(archived)]).skippedCount).toBe(0);
+
+    // A product nowhere near a whole number is not a count, and is still skipped.
+    const notACount = leaf(0.1234, 1057);
+    expect(pooledWer([accuracyLeafOf(notACount)]).skippedCount).toBe(1);
+  });
+
   test("CER pools the same way, and is absent where no leaf scored one", () => {
     const withCer = conditions([
       { m: leaf(0.1, 1_000, { cer: 0.02, referenceChars: 5_000 }) },

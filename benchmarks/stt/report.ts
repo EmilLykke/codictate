@@ -246,16 +246,35 @@ export function accuracyLeafOf(result: ModelDatasetResult): AccuracyLeafV2 {
   const referenceWords = result.referenceWords;
   const wordErrors =
     result.wordErrors ??
-    (referenceWords === undefined ? undefined : result.wer * referenceWords);
+    (referenceWords === undefined
+      ? undefined
+      : recoveredCount(result.wer * referenceWords));
 
   const referenceChars = result.referenceChars;
   const charErrors =
     result.charErrors ??
     (result.cer === undefined || result.cer < 0 || referenceChars === undefined
       ? undefined
-      : result.cer * referenceChars);
+      : recoveredCount(result.cer * referenceChars));
 
   return { wordErrors, referenceWords, charErrors, referenceChars };
+}
+
+/**
+ * The whole error count an archived rate was divided from, when the product is one.
+ *
+ * `wer * referenceWords` is a float times a float, so a count of 144 comes back as
+ * 144.00000000000003, and the pool skips any count that is not a whole number. That
+ * silently dropped 12 archived whisper-cli leaves from every pooled accuracy (tiny's
+ * test-other among them, which is what moved its rating). Rounded only within the
+ * tolerance `v2OnV1LeafComplaints` allows between a rate and its count; a product
+ * further from a whole number is returned as it is, and the pool still skips it.
+ */
+function recoveredCount(product: number): number {
+  const whole = Math.round(product);
+  return Math.abs(product - whole) <= 1e-6 * Math.max(1, whole)
+    ? whole
+    : product;
 }
 
 /**
