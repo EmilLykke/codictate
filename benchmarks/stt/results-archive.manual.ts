@@ -12,8 +12,8 @@
  * numbers to match; fix the read path.
  *
  * This is deliberately outside the default `bun test` run - the `.manual.ts` suffix keeps
- * it out of test discovery. The assertions are pinned to the thirty-three archived runs that exist
- * today (`coverage.runCount` is asserted to be exactly 33), so a thirty-fourth Benchmark Run turns
+ * it out of test discovery. The assertions are pinned to the thirty-six archived runs that exist
+ * today (`coverage.runCount` is asserted to be exactly 36), so a thirty-seventh Benchmark Run turns
  * the suite red without anything having broken. Its subject is the archive on disk, not
  * the code under change, which makes it a check to run when the archive moves rather than
  * a gate on every commit.
@@ -151,14 +151,14 @@ describe("pre-harness archived runs", () => {
 describe("coverage across every archived run", () => {
   const coverage = loadCoverage(RESULTS_DIR);
 
-  test("all thirty-three run directories are counted", () => {
+  test("all thirty-six run directories are counted", () => {
     const runDirs = readdirSync(RESULTS_DIR).filter(
       (d) =>
         /^\d{4}-\d{2}-\d{2}/.test(d) &&
         existsSync(join(RESULTS_DIR, d, "stt.json")),
     );
     expect(coverage.runCount).toBe(runDirs.length);
-    expect(coverage.runCount).toBe(33);
+    expect(coverage.runCount).toBe(36);
   });
 
   test("archived whisper-cli Combinations count as measured", () => {
@@ -298,12 +298,16 @@ describe("sample cursors across the archive", () => {
     ).toBe(0);
   });
 
-  test("the 2026-12 runs take Parakeet, Fluid Speech Pro and Cohere Transcribe to full depth", () => {
+  test("the 2026-12 runs take every Parakeet, Fluid Speech Pro and Cohere Transcribe Quantization to full depth", () => {
     // `2026-12-08_14-37-53_2026-12-parakeet-cpp-fluid` re-measured Parakeet V3 with `--from 0`
     // on parakeet.cpp, after the FluidAudio runs had already set its cursors to the end of every
     // pool, so the cursor stays where it was; Fluid Speech Pro started from 0.
     // `2026-12-08_15-00-50_2026-12-cohere-transcribe-2` measured the curated Cohere builds and
     // Nano q4_k on the three datasets Cohere Transcribe speaks; it has no Danish or Hungarian.
+    // `2026-12-08_18-05-03_2026-12-cohere-transcribe-2-nano-quants`,
+    // `2026-12-08_19-47-25_2026-12-parakeet-cpp-quants` and
+    // `2026-12-08_20-54-53_2026-12-cohere-transcribe-2-quants` took every other Parakeet,
+    // Fluid Speech Pro and Cohere Transcribe 2 Quantization to the same depth.
     const full: Record<string, number> = {
       "test-clean": 2617,
       "test-other": 2936,
@@ -311,7 +315,16 @@ describe("sample cursors across the archive", () => {
       da_dk: 927,
       hu_hu: 902,
     };
-    for (const modelId of ["parakeet-tdt-0.6b-v3", "fluid-speech-pro-q4_k"]) {
+    for (const modelId of [
+      "parakeet-tdt-0.6b-v3",
+      "parakeet-tdt-0.6b-v3-q5_k",
+      "parakeet-tdt-0.6b-v3-q6_k",
+      "parakeet-tdt-0.6b-v3-q8_0",
+      "parakeet-tdt-0.6b-v3-f16",
+      "fluid-speech-pro-q4_k",
+      "fluid-speech-pro-q8_0",
+      "fluid-speech-pro-f32",
+    ]) {
       for (const [datasetKey, depth] of Object.entries(full)) {
         expect(
           deepestCursorForDataset(
@@ -325,8 +338,18 @@ describe("sample cursors across the archive", () => {
     }
     for (const modelId of [
       "cohere-transcribe-2-q4_k",
-      "cohere-transcribe-2-nano-q8_0",
+      "cohere-transcribe-2-q4_k-down-q5_k",
+      "cohere-transcribe-2-q5_0",
+      "cohere-transcribe-2-q5_k",
+      "cohere-transcribe-2-q6_k",
+      "cohere-transcribe-2-q8_0",
+      "cohere-transcribe-2-f16",
       "cohere-transcribe-2-nano-q4_k",
+      "cohere-transcribe-2-nano-q5_0",
+      "cohere-transcribe-2-nano-q5_k",
+      "cohere-transcribe-2-nano-q6_k",
+      "cohere-transcribe-2-nano-q8_0",
+      "cohere-transcribe-2-nano-f16",
     ]) {
       for (const [datasetKey, depth] of Object.entries(full)) {
         const spoken = ["test-clean", "test-other", "es_419"].includes(
