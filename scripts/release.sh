@@ -159,8 +159,19 @@ upload_local_artifacts() {
     echo "Error: no artifacts found in ${ARTIFACT_DIR}/${ch}-*"
     exit 1
   fi
-  gh release upload "${tag}" "${files[@]}" --clobber --repo "${repo}"
-  echo "Uploaded ${#files[@]} macOS artifact(s) to ${tag}."
+  # A ~550 MB upload to uploads.github.com stalls now and then and comes back
+  # as HTTP 408 "Upload body timed out due to inactivity". --clobber makes a
+  # retry safe: files already up are replaced, not duplicated.
+  local attempt
+  for attempt in 1 2 3 4 5; do
+    if gh release upload "${tag}" "${files[@]}" --clobber --repo "${repo}"; then
+      echo "Uploaded ${#files[@]} macOS artifact(s) to ${tag}."
+      return
+    fi
+    echo "Upload attempt ${attempt} failed, retrying..."
+  done
+  echo "Error: upload to ${tag} failed 5 times. Artifacts are still in ${ARTIFACT_DIR}."
+  exit 1
 }
 
 # ── Per-channel tag (+ optional local build) ──────────────────────────────────
