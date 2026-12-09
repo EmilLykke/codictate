@@ -419,6 +419,61 @@ describe('Parakeet on macOS: one GGUF per Speech Model', () => {
   })
 })
 
+describe('a Speech Model download over a lossy network', () => {
+  /**
+   * Serves Parakeet V3's GGUF (GGUF_BODY) with its full Content-Length, but cuts the first
+   * `cutShort` bodies off after three bytes, as a TLS record error mid-body does. Takes no
+   * Range requests, so each retry starts over.
+   */
+  function lossyStore(cutShort: number) {
+    let served = 0
+    const manager = new ModelManager({
+      modelsDir,
+      platform: 'macos',
+      fetch: async () => {
+        served++
+        const body = served <= cutShort ? GGUF_BODY.slice(0, 3) : GGUF_BODY
+        const response = new Response(body, { status: 200 })
+        response.headers.set('Content-Length', String(GGUF_BODY.length))
+        return response
+      },
+      speechModel: (id) => {
+        const model = getSpeechModel(id)
+        return model?.engine === 'parakeet'
+          ? { ...model, sha256: GGUF_SHA256 }
+          : model
+      },
+      downloadRetryDelaysMs: [0, 0],
+    })
+    return { manager, served: () => served }
+  }
+
+  test('a GGUF cut short once is fetched again and installed', async () => {
+    const { manager, served } = lossyStore(1)
+    const events = await download(manager, PARAKEET)
+
+    expect(last(events)).toEqual({ fraction: 1, done: true })
+    expect(served()).toBe(2)
+    expect(manager.isModelAvailable(PARAKEET)).toBe(true)
+    expect(readdirSync(modelsDir)).toEqual([parakeet.artifactName])
+  })
+
+  test('a GGUF cut short every time is a network failure, not a checksum one, and leaves nothing', async () => {
+    const { manager, served } = lossyStore(Infinity)
+    const events = await download(manager, PARAKEET)
+
+    expect(last(events)).toEqual({
+      fraction: 0,
+      done: true,
+      error:
+        'The download was interrupted. Check your connection and try again.',
+    })
+    expect(served()).toBe(3)
+    expect(manager.isModelAvailable(PARAKEET)).toBe(false)
+    expect(readdirSync(modelsDir)).toEqual([])
+  })
+})
+
 describe('the browse-only Parakeet Quantizations on macOS', () => {
   const PARAKEET_Q8 = 'parakeet-tdt-0.6b-v3-q8_0'
   const parakeetQ8Url = singleFileModelDownloadUrl(getSpeechModel(PARAKEET_Q8)!)

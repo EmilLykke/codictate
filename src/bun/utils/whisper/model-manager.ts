@@ -33,6 +33,7 @@ import {
   type PunctuationModelFile,
 } from '../punctuation/punctuation-model-files'
 import { installPunctuationModel } from '../punctuation/punctuation-model-install'
+import { CHECKSUM_MISMATCH_MESSAGE, downloadWithRetries } from './file-download'
 
 const BUNDLED_MODEL_PATH = join(
   import.meta.dir,
@@ -101,9 +102,6 @@ const WINDOWS_PARAKEET_ONNX_SHA256: Record<string, string> = {
   'vocab.txt':
     'd58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d',
 }
-
-const CHECKSUM_MISMATCH_MESSAGE =
-  'The downloaded file did not match the expected checksum. Try the download again.'
 
 /**
  * The Core ML installs FluidAudio loaded before Parakeet moved to parakeet.cpp (ADR-0013),
@@ -181,6 +179,8 @@ export interface ModelManagerOptions {
   punctuationModel?: PunctuationModelLocation
   /** The platform whose installs this store reads and writes. Defaults to the host's. */
   platform?: PlatformRuntime
+  /** The wait before each retry of a single-file download cut short (`downloadWithRetries`). */
+  downloadRetryDelaysMs?: readonly number[]
 }
 
 export class ModelManager {
@@ -193,6 +193,7 @@ export class ModelManager {
   ) => Promise<Response>
   private readonly speechModel: (modelId: string) => SpeechModel | undefined
   private readonly punctuationModel: PunctuationModelLocation
+  private readonly downloadRetryDelaysMs: readonly number[] | undefined
 
   constructor(options: ModelManagerOptions = {}) {
     this.modelsDir = options.modelsDir ?? MODELS_DIR
@@ -204,6 +205,7 @@ export class ModelManager {
       files: PUNCTUATION_MODEL_FILES,
       urlFor: punctuationModelFileUrl,
     }
+    this.downloadRetryDelaysMs = options.downloadRetryDelaysMs
   }
 
   private modelInfo(modelId: string): SpeechModel | undefined {
@@ -362,7 +364,11 @@ export class ModelManager {
     )
   }
 
-  /** `onBytes` gets the bytes received so far and the response's length (0 when unknown). */
+  /**
+   * `onBytes` gets the bytes received so far and the file's length (0 when unknown). A body
+   * the network cut short is fetched again, from where it stopped when the server allows
+   * (`downloadWithRetries`), so the checksum message only ever reports a file of the full length.
+   */
   private async downloadSingleFileModel(
     model: SpeechModel,
     tempPath: string,
@@ -376,59 +382,19 @@ export class ModelManager {
       url,
     })
 
-    const response = await this.fetchFile(url, { signal: controller.signal })
-    if (!response.ok || !response.body) {
-      throw new Error(
-        httpDownloadErrorMessage(
-          model,
-          url,
-          response.status,
-          response.statusText
-        )
-      )
-    }
-
-    const contentLength = Number(response.headers.get('Content-Length') ?? '0')
-    const reader = response.body.getReader()
-    const writeStream = createWriteStream(tempPath)
-    // Hashed while it streams, so checking a 1.5 GB file costs no second read.
-    const hash = model.sha256 ? createHash('sha256') : null
-    let received = 0
-
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
-      hash?.update(value)
-      await new Promise<void>((resolve, reject) => {
-        writeStream.write(value, (err) => {
-          if (err) reject(err)
-          else resolve()
-        })
-      })
-      received += value.length
-      onBytes(received, contentLength)
-    }
-
-    await new Promise<void>((resolve, reject) => {
-      writeStream.end((err?: Error | null) => {
-        if (err) reject(err)
-        else resolve()
-      })
+    await downloadWithRetries({
+      url,
+      tempPath,
+      fetch: this.fetchFile,
+      signal: controller.signal,
+      sha256: model.sha256,
+      onBytes,
+      httpErrorMessage: (status, statusText) =>
+        httpDownloadErrorMessage(model, url, status, statusText),
+      retryDelaysMs: this.downloadRetryDelaysMs,
+      log: (message, data) =>
+        log('model-manager', message, { modelId: model.id, ...data }),
     })
-
-    // Thrown before the rename, so the caller deletes the temp file and nothing that
-    // differs from what was mirrored is ever installed.
-    if (hash && model.sha256) {
-      const actual = hash.digest('hex')
-      if (actual !== model.sha256) {
-        log('model-manager', 'sha256 mismatch', {
-          modelId: model.id,
-          expected: model.sha256,
-          actual,
-        })
-        throw new Error(CHECKSUM_MISMATCH_MESSAGE)
-      }
-    }
   }
 
   /**
@@ -493,7 +459,7 @@ export class ModelManager {
         const nodeReadable = Readable.fromWeb(
           blob.stream() as import('stream/web').ReadableStream
         )
-        // Hashed while it streams, as in `downloadSingleFileModel`. A mismatch throws before
+        // Hashed while it streams, as in `downloadWithRetries`. A mismatch throws before
         // the temp directory is renamed, so the caller deletes it and nothing is installed.
         const hash = createHash('sha256')
         await pipeline(
