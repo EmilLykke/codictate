@@ -46,6 +46,10 @@ export function SettingsModal({
   onDevPreviewRouteChange?: (route: DevAppPreviewRoute | null) => void;
 }) {
   const [activeTab, setActiveTab] = useState<SettingsTab>("general");
+  // The Dock switch lives in this tab on macOS only; elsewhere it holds just the indicator.
+  const uiTabLabel = settings.capabilities.supportsDockIcon
+    ? "Indicator & Dock"
+    : "Indicator";
   const [funModeUnlocked, setFunModeUnlocked] = useState(false);
   const titleClickCountRef = useRef(0);
   const titleClickResetTimerRef = useRef<number | null>(null);
@@ -158,7 +162,7 @@ export function SettingsModal({
                             : "text-overlay/50 hover:bg-surface-1 hover:text-overlay/70"
                         }`}
                       >
-                        Indicator
+                        {uiTabLabel}
                       </button>
                       <button
                         onClick={() => setActiveTab("shortcuts")}
@@ -233,7 +237,7 @@ export function SettingsModal({
                           : activeTab === "audio"
                             ? "Audio"
                             : activeTab === "ui"
-                              ? "Indicator"
+                              ? uiTabLabel
                               : activeTab === "shortcuts"
                                 ? "Shortcuts"
                                 : activeTab === "history"
