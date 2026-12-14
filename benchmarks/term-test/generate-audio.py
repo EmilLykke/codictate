@@ -27,11 +27,12 @@ clip (sha256, voice, seed) in benchmarks/term-test/v<version>/audio-lock.json.
 Maintainer-run on a Mac, never in CI. See benchmarks/term-test/README.md for the
 whole flow, including publishing the audio to Hugging Face.
 
-The voices are designed from a text description (VoxCPM2's Voice Design: the
-description goes in parentheses before the text), so no reference recording and no
-real speaker is involved. They are reserved for the Term Test: the Codictator
-training data uses a different TTS engine and reference clips of other speakers,
-and must never reuse these descriptions.
+English voices are designed from a text description (VoxCPM2's Voice Design: the
+description goes in parentheses before the text). Danish Voice Design drifted toward
+Swedish and German accents, so the Danish voices are cloned instead (VoxCPM2's prompt
+continuation) from four FLEURS da_dk test-split speakers (CC BY 4.0), which needs
+FLEURS da_dk on disk. All eight voices are reserved for the Term Test: Codictator
+training data must never reuse these descriptions or these FLEURS speakers.
 """
 
 from __future__ import annotations
@@ -67,6 +68,10 @@ LANGUAGES = ("en", "da")
 class Voice:
     id: str
     description: str
+    # Cloned voices: a FLEURS clip (relative to benchmarks/datasets/) and its exact
+    # transcript, used as VoxCPM2's continuation prompt. None for designed voices.
+    prompt_clip: str | None = None
+    prompt_text: str | None = None
 
 
 # Four per language, assigned round-robin over the sentences in id order, so every
@@ -81,10 +86,33 @@ VOICES: dict[str, tuple[Voice, ...]] = {
         Voice("en-d", "An older man with a deep, warm voice, unhurried and steady"),
     ),
     "da": (
-        Voice("da-a", "A Danish woman in her thirties, clear and relaxed, at a natural dictation pace"),
-        Voice("da-b", "A Danish man in his fifties, calm and steady"),
-        Voice("da-c", "A young Danish man, quick and casual"),
-        Voice("da-d", "A Danish woman in her sixties, warm and precise"),
+        # FLEURS labels every da_dk test speaker MALE; the women were found by pitch
+        # (median F0 186 and 174 Hz). The two men read different sentences at 85 Hz and
+        # a typical male pitch, so they are different speakers.
+        Voice(
+            "da-a",
+            "FLEURS da_dk woman (cloned)",
+            "fleurs/da_dk/audio/test/13241244912684439485.wav",
+            "Det har givet os toget, bilen og mange andre transportmidler.",
+        ),
+        Voice(
+            "da-b",
+            "FLEURS da_dk man (cloned)",
+            "fleurs/da_dk/audio/test/12149430079508542992.wav",
+            "Som i alle sydafrikanske nationalparker er der daglige bevarelses- og adgangsgebyrer til parken.",
+        ),
+        Voice(
+            "da-c",
+            "FLEURS da_dk woman (cloned)",
+            "fleurs/da_dk/audio/test/8825639604970004438.wav",
+            "I det varme klima i Mellemøsten var huset ikke så vigtigt.",
+        ),
+        Voice(
+            "da-d",
+            "FLEURS da_dk man, low voice (cloned)",
+            "fleurs/da_dk/audio/test/14714232569743650926.wav",
+            "Samme måned kørte et andet fly for langt på en landingsbane i Mashhad og ramte en mur, hvilket førte til sytten dødsfald.",
+        ),
     ),
 }
 
@@ -211,8 +239,19 @@ def generate(jobs: list[Job], device: str) -> list[dict]:
     for n, job in enumerate(jobs, start=1):
         print(f"[{n}/{len(jobs)}] {job.sentence_id} ({job.voice.id}, seed {job.seed})", file=sys.stderr)
         seed_everything(job.seed)
+        if job.voice.prompt_clip is None:
+            voice_args = {"text": f"({job.voice.description}){job.text}"}
+        else:
+            prompt_wav = DATASETS_DIR / job.voice.prompt_clip
+            if not prompt_wav.exists():
+                fail(f"{job.voice.id} clones {prompt_wav}, which is missing: download FLEURS da_dk first")
+            voice_args = {
+                "text": job.text,
+                "prompt_wav_path": str(prompt_wav),
+                "prompt_text": job.voice.prompt_text,
+            }
         wav = model.generate(
-            text=f"({job.voice.description}){job.text}",
+            **voice_args,
             cfg_value=CFG_VALUE,
             inference_timesteps=INFERENCE_TIMESTEPS,
         )
@@ -240,7 +279,7 @@ def write_lock(path: Path, lock: dict, new_clips: list[dict]) -> None:
     lock["hfRevision"] = None
     lock["engine"] = (
         f"VoxCPM2 ({VOXCPM_PACKAGE}, {VOXCPM_MODEL_REPO}@{VOXCPM_MODEL_REVISION}, "
-        f"Voice Design, cfg {CFG_VALUE}, {INFERENCE_TIMESTEPS} steps, {TARGET_SAMPLE_RATE} Hz mono s16)"
+        f"en Voice Design, da cloned from FLEURS da_dk, cfg {CFG_VALUE}, {INFERENCE_TIMESTEPS} steps, {TARGET_SAMPLE_RATE} Hz mono s16)"
     )
     path.write_text(json.dumps(lock, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
