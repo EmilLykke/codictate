@@ -131,4 +131,11 @@ _Avoid_: Cold Start
 
 **Warmup Reservation** - the first three entries of every dataset's ordered manifest, replayed at the start of every (Speech Model, dataset) session to warm the model. Never scored, and never consumed by the Sample Cursor.
 
+**Term Test** - a speech benchmark dataset of English and Danish sentences dense with brand and tech terms, scored on whether each term comes out with its exact spelling and casing. Its terms are split into Seen Terms and Unseen Terms, so a model that only memorised a list shows up as one.
+_Avoid_: brand test, casing test
+
+**Seen Term** - a Term Test term that also appears in training data for a model being trained to spell terms.
+
+**Unseen Term** - a Term Test term that never appears in any training data. It measures whether a model learned to spell terms in general, not a fixed list.
+
 **Manifest Fingerprint** - a stable hash of a dataset's ordered clip-ID list, stored beside every recorded range. A Sample Cursor offset is meaningful only against the ordering it was recorded under, so a mismatch stops the Benchmark Run.
