@@ -1,0 +1,2847 @@
+{
+  "version": 1,
+  "purpose": "Codictator (#116) training term list. Synthetic training scripts draw their terms from here. Not Term Test data: nothing here is scored.",
+  "rules": [
+    "Never contains a Term Test Unseen Term, a term that contains one, or a term contained in one.",
+    "Contains every Term Test Seen Term.",
+    "A change makes a new version; never edit a published version in place."
+  ],
+  "terms": [
+    {
+      "term": "OpenAI",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "GitHub",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "ChatGPT",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "TypeScript",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "LinkedIn",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "PowerPoint",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "WhatsApp",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "GitLab",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "DeepSeek",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "DeepMind",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "PayPal",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "DoorDash",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "HubSpot",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "DevOps",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "GraphQL",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "WebAssembly",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "WebSocket",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "WebRTC",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "JetBrains",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "IntelliJ",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "PyTorch",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "TensorFlow",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "NumPy",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "SciPy",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "LangChain",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "LangGraph",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "LangSmith",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "LlamaIndex",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "FastAPI",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "DigitalOcean",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "MongoDB",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "CockroachDB",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "DynamoDB",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "ClickHouse",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "PlanetScale",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "SvelteKit",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "NestJS",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "SolidJS",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "RxJS",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "MobX",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "TanStack",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "AirPods",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "AirDrop",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "MacBook",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "FaceTime",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "CarPlay",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "AppleScript",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "TestFlight",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "SwiftUI",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "UIKit",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "AppKit",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "CoreML",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "CoreData",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "CloudKit",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "HealthKit",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "WidgetKit",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "StoreKit",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "ARKit",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "MapKit",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "WebKit",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "RealityKit",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "PlayStation",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "SoundCloud",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "TikTok",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "SharePoint",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "OneDrive",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "OneNote",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "BigQuery",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "PagerDuty",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "SendGrid",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "OpenTelemetry",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "OpenSSL",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "OpenSSH",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "LibreOffice",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "WordPress",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "WooCommerce",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "BlackBerry",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "CrowdStrike",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "SpaceX",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "PostHog",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "LaunchDarkly",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "HashiCorp",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "DuckDuckGo",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "RevenueCat",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "CodePen",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "CodeSandbox",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "JupyterLab",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "ReSharper",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "TablePlus",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "BetterTouchTool",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "CleanShot",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "AeroSpace",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "OrbStack",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "WezTerm",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "PowerShell",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "FreeBSD",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "OpenBSD",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "RubyGems",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "CocoaPods",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "LastPass",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "YubiKey",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "ThinkPad",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "MediaTek",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "ClickUp",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "SurveyMonkey",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "GoPro",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "WeChat",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "QuickTime",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "AutoCAD",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "SketchUp",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "InDesign",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "FigJam",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "ElevenLabs",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "HeyGen",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "OpenRouter",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "NotebookLM",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "AlphaFold",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "DeepL",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "OpenShift",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "NetSuite",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "ServiceNow",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "DocuSign",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "TeamViewer",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "AnyDesk",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "QuickBooks",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "FreshBooks",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "OAuth",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "LaTeX",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "BibTeX",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "PyPI",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "PyCharm",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "PySpark",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "WebStorm",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "RubyMine",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "CLion",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "DataGrip",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "GoLand",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "PhpStorm",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "ESLint",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "JSDoc",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "RabbitMQ",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "ZeroMQ",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "OpenSearch",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "InfluxDB",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "TimescaleDB",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "CouchDB",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "MariaDB",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "DuckDB",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "SurrealDB",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "ScyllaDB",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "RocksDB",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "SignalR",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "CircleCI",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "GitBook",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "DevTools",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "CodeQL",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "SonarQube",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "OpenAPI",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "JUnit",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "PHPUnit",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "CrewAI",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "AutoGen",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "ComfyUI",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "WhisperKit",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "MacWhisper",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "FluidAudio",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "FluidVoice",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "VoiceInk",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "FFmpeg",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "GeForce",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "SaaS",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "NVMe",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "PCIe",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "SoC",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "IoT",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "DDoS",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "LoRA",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "ROCm",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "MinIO",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "macOS",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "iPadOS",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "npm",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "iCloud",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "watchOS",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "tvOS",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "visionOS",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "iPad",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "iMac",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "iMessage",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "iTunes",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "iMovie",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "iTerm2",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "eBay",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "eSIM",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "eBPF",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "gRPC",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "npx",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "pnpm",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "nvm",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "uv",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "pip",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "git",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "kubectl",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "systemd",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "zsh",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "tmux",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "vim",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "htop",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "curl",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "wget",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "jq",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "pytest",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "htmx",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "tRPC",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "esbuild",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "webpack",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "xAI",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "iPod",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "eGPU",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "NVIDIA",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "API",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "GPU",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "JSON",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "IKEA",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "CPU",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "NPU",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "TPU",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "RAM",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "SSD",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "HDMI",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "HTML",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "CSS",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "HTTP",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "HTTPS",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "URL",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "DNS",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "TCP",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "UDP",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "SSH",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "SSL",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "TLS",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "VPN",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "LLM",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "RAG",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "MCP",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "SDK",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "CLI",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "IDE",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "MVP",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "KPI",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "OKR",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "CRM",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "ERP",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "UI",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "UX",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "JWT",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "YAML",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "TOML",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "CSV",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "PDF",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "XML",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "REST",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "CRUD",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "ORM",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "GDPR",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "SSO",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "SAML",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "LDAP",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "IBM",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "AMD",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "ARM",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "ASUS",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "MSI",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "TSMC",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "CUDA",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "MLX",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "ONNX",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "GGUF",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "GGML",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "RLHF",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "GPT",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "BERT",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "ASR",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "TTS",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "STT",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "WER",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "OCR",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "NLP",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "AGI",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "AI",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "ML",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "SAP",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "GCP",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "CDN",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "ASCII",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "POSIX",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "WSL",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "NTFS",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "APFS",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "RAID",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "NAS",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "VRAM",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "DRAM",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "FPGA",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "ASIC",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "LTE",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "NFC",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "RFID",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "GPS",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "OLED",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "HDR",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "RGB",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "FPS",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "VR",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "AR",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "XR",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "CMS",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "SEO",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "SLA",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "CTO",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "CEO",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "LGTM",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "WIP",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "FAQ",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "OSS",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "MIT",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "GPL",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "AGPL",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "PNG",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "JPEG",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "SVG",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "GIF",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "MP4",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "MP3",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "WAV",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "FLAC",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "MATLAB",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "Wispr",
+      "stratum": "misspelling"
+    },
+    {
+      "term": "Lyft",
+      "stratum": "misspelling"
+    },
+    {
+      "term": "Tumblr",
+      "stratum": "misspelling"
+    },
+    {
+      "term": "Fiverr",
+      "stratum": "misspelling"
+    },
+    {
+      "term": "Krisp",
+      "stratum": "misspelling"
+    },
+    {
+      "term": "Dribbble",
+      "stratum": "misspelling"
+    },
+    {
+      "term": "Scribd",
+      "stratum": "misspelling"
+    },
+    {
+      "term": "Imgur",
+      "stratum": "misspelling"
+    },
+    {
+      "term": "Toggl",
+      "stratum": "misspelling"
+    },
+    {
+      "term": "Snyk",
+      "stratum": "misspelling"
+    },
+    {
+      "term": "Qdrant",
+      "stratum": "misspelling"
+    },
+    {
+      "term": "Pixlr",
+      "stratum": "misspelling"
+    },
+    {
+      "term": "Groq",
+      "stratum": "misspelling"
+    },
+    {
+      "term": "Grok",
+      "stratum": "misspelling"
+    },
+    {
+      "term": "Qwen",
+      "stratum": "misspelling"
+    },
+    {
+      "term": "Vite",
+      "stratum": "misspelling"
+    },
+    {
+      "term": "Nuxt",
+      "stratum": "misspelling"
+    },
+    {
+      "term": "Qwik",
+      "stratum": "misspelling"
+    },
+    {
+      "term": "Hono",
+      "stratum": "misspelling"
+    },
+    {
+      "term": "Ollama",
+      "stratum": "misspelling"
+    },
+    {
+      "term": "Kagi",
+      "stratum": "misspelling"
+    },
+    {
+      "term": "Phind",
+      "stratum": "misspelling"
+    },
+    {
+      "term": "Gitea",
+      "stratum": "misspelling"
+    },
+    {
+      "term": "Forgejo",
+      "stratum": "misspelling"
+    },
+    {
+      "term": "Whisper",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Parakeet",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Figma",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Vercel",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Shopify",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Python",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Rust",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Swift",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Kotlin",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Ruby",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Rails",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Django",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Flask",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Laravel",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Symfony",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Elixir",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Erlang",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Haskell",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Scala",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Clojure",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Zig",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Dart",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Flutter",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "React",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Angular",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Vue",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Svelte",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Astro",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Remix",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Bun",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Deno",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Kubernetes",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Docker",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Podman",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Terraform",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Ansible",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Pulumi",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Helm",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Jenkins",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Grafana",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Prometheus",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Kafka",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Redis",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Valkey",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Supabase",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Firebase",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Prisma",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Drizzle",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Turso",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Neon",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Upstash",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Railway",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Heroku",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Netlify",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Cloudflare",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Fastly",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Akamai",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Stripe",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Twilio",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Zapier",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Airtable",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Asana",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Trello",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Jira",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Confluence",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Linear",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Loom",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Miro",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Canva",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Calendly",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Zoom",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Discord",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Telegram",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Reddit",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Bluesky",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Mastodon",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Substack",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Spotify",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Netflix",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Uber",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Airbnb",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Tesla",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Anthropic",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Gemini",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Mistral",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Llama",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Gemma",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Perplexity",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Cohere",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Cursor",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Windsurf",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Replit",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Lovable",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Codeium",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Tabnine",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Copilot",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Midjourney",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Suno",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Raycast",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Obsidian",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Brave",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Firefox",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Safari",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Chrome",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Chromium",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Electron",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Tauri",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Postman",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Sentry",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Datadog",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Mixpanel",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Amplitude",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Intercom",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Zendesk",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Salesforce",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Dropbox",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Atlassian",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Mailchimp",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Gmail",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Outlook",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Excel",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Xcode",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Homebrew",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Hetzner",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Proxmox",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Ubuntu",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Debian",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Fedora",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Linux",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Android",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Samsung",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Huawei",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Xiaomi",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Qualcomm",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Intel",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Broadcom",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Snapdragon",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Ryzen",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Radeon",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Kaggle",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Jupyter",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Colab",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Pandas",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Polars",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Matplotlib",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Streamlit",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Gradio",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Vitest",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Jest",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Playwright",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Puppeteer",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Selenium",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Cypress",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Storybook",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Rollup",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Turbopack",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Turborepo",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Yarn",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Wasm",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Istio",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Airflow",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Dagster",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Snowflake",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Databricks",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Fivetran",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Looker",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Tableau",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Metabase",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Retool",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Webflow",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Framer",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Squarespace",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Hugo",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Jekyll",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Gatsby",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Docusaurus",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Mintlify",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Clerk",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Okta",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Resend",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Postmark",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Mailgun",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Plaid",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Klarna",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Adyen",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Paddle",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Gumroad",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Patreon",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Wayland",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Hyprland",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Neovim",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Emacs",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Zed",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Warp",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Ghostty",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Alacritty",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Codex",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Azure",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Unity",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Arduino",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Siri",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Expo",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Waymo",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Bitbucket",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Elasticsearch",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Buildkite",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Sourcegraph",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Wispr Flow",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Visual Studio Code",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Google Docs",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Hugging Face",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "App Store",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "VS Code",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Google Drive",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Google Sheets",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Google Meet",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Google Cloud",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Microsoft Teams",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Apple Silicon",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Apple Intelligence",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Apple Watch",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Vision Pro",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Mac Studio",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Mac mini",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "MacBook Air",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "MacBook Pro",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Final Cut Pro",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Logic Pro",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Android Studio",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "GitHub Actions",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "GitHub Copilot",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Stack Overflow",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Product Hunt",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Hacker News",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Y Combinator",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Tailwind CSS",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Ruby on Rails",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Spring Boot",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "React Native",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Jetpack Compose",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Unreal Engine",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Proton Mail",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Sublime Text",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Lemon Squeezy",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "LM Studio",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Open WebUI",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Stable Diffusion",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Cloudflare Workers",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Chrome DevTools",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Raspberry Pi",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Home Assistant",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Apple Pay",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Google Pay",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Face ID",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Touch ID",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Dynamic Island",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Cohere Transcribe",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Aqua Voice",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Willow Voice",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Talon Voice",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Meta AI",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "M4 Max",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Google Gemini",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Amazon Prime",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Next.js",
+      "stratum": "punctuated"
+    },
+    {
+      "term": "Node.js",
+      "stratum": "punctuated"
+    },
+    {
+      "term": "Vue.js",
+      "stratum": "punctuated"
+    },
+    {
+      "term": "Three.js",
+      "stratum": "punctuated"
+    },
+    {
+      "term": "Alpine.js",
+      "stratum": "punctuated"
+    },
+    {
+      "term": "D3.js",
+      "stratum": "punctuated"
+    },
+    {
+      "term": "Chart.js",
+      "stratum": "punctuated"
+    },
+    {
+      "term": "Socket.IO",
+      "stratum": "punctuated"
+    },
+    {
+      "term": ".NET",
+      "stratum": "punctuated"
+    },
+    {
+      "term": "C++",
+      "stratum": "punctuated"
+    },
+    {
+      "term": "C#",
+      "stratum": "punctuated"
+    },
+    {
+      "term": "F#",
+      "stratum": "punctuated"
+    },
+    {
+      "term": "Objective-C",
+      "stratum": "punctuated"
+    },
+    {
+      "term": "USB-C",
+      "stratum": "punctuated"
+    },
+    {
+      "term": "CI/CD",
+      "stratum": "punctuated"
+    },
+    {
+      "term": "UTF-8",
+      "stratum": "punctuated"
+    },
+    {
+      "term": "GPT-4o",
+      "stratum": "punctuated"
+    },
+    {
+      "term": "GPT-5",
+      "stratum": "punctuated"
+    },
+    {
+      "term": "DALL-E",
+      "stratum": "punctuated"
+    },
+    {
+      "term": "Wi-Fi",
+      "stratum": "punctuated"
+    },
+    {
+      "term": "Fly.io",
+      "stratum": "punctuated"
+    },
+    {
+      "term": "Bolt.new",
+      "stratum": "punctuated"
+    },
+    {
+      "term": "llama.cpp",
+      "stratum": "punctuated"
+    },
+    {
+      "term": "whisper.cpp",
+      "stratum": "punctuated"
+    },
+    {
+      "term": "parakeet.cpp",
+      "stratum": "punctuated"
+    },
+    {
+      "term": "shadcn/ui",
+      "stratum": "punctuated"
+    },
+    {
+      "term": "Weights & Biases",
+      "stratum": "punctuated"
+    },
+    {
+      "term": "1Password",
+      "stratum": "punctuated"
+    },
+    {
+      "term": "Auth0",
+      "stratum": "punctuated"
+    },
+    {
+      "term": "Web3",
+      "stratum": "punctuated"
+    },
+    {
+      "term": "H.264",
+      "stratum": "punctuated"
+    },
+    {
+      "term": "MobilePay",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "e-Boks",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "Nordea",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "Netto",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "DSB",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "Rejseplanen",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "Dinero",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "Lunar",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "Pleo",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "Vivino",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "Trustpilot",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "Too Good To Go",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "Novo Nordisk",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "Carlsberg",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "LEGO",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "Føtex",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "Bilka",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "Salling Group",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "Rema 1000",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "borger.dk",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "NemKonto",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "sundhed.dk",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "Rejsekort",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "Jyske Bank",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "Nykredit",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "TV 2",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "Vestas",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "Ørsted",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "Bang & Olufsen",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "Netcompany",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "Templafy",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "Planday",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "Peakon",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "Queue-it",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "Penneo",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "e-conomic",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "Corti",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "Coolshop",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "Momondo",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "Tradeshift",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "Elgiganten",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "Repodo",
+      "stratum": "own"
+    },
+    {
+      "term": "Codictate",
+      "stratum": "own"
+    },
+    {
+      "term": "Codiclens",
+      "stratum": "own"
+    },
+    {
+      "term": "Codicstack",
+      "stratum": "own"
+    },
+    {
+      "term": "CodicOS",
+      "stratum": "own"
+    },
+    {
+      "term": "Koffeelab",
+      "stratum": "own"
+    },
+    {
+      "term": "Postflare",
+      "stratum": "own"
+    },
+    {
+      "term": "Edda",
+      "stratum": "own"
+    },
+    {
+      "term": "hviske",
+      "stratum": "own"
+    },
+    {
+      "term": "ekko",
+      "stratum": "own"
+    },
+    {
+      "term": "Fluid Speech Pro",
+      "stratum": "own"
+    },
+    {
+      "term": "Codictator",
+      "stratum": "own"
+    }
+  ]
+}

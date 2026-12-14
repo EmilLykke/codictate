@@ -15,6 +15,7 @@ The words used here (Term Test, Seen Term, Unseen Term) are defined in `GLOSSARY
 | `v1/audio-lock.json` | The published synthetic audio: Hugging Face repo, pinned commit (`hfRevision`), engine, and one entry per clip with its sha256, voice and seed |
 | `v1/own-recordings.json` | Which 18 sentences per language the maintainer reads aloud (the first 3 are warmups) |
 | `generate-audio.py` | Makes the synthetic audio with VoxCPM2 |
+| `training-lexicon/v1.json` | The Training Lexicon: Codictator's training term list. Not Term Test data, nothing in it is scored |
 | `results/` | Term Test Benchmark Runs and the latest `report.md` and `summary.json`. Never under `benchmarks/results/` (ADR-0016) |
 
 A dataset version is never edited in place. Changing a term, a sentence or the audio makes `v2/`, which gets its own manifests, fingerprints and cursors.
@@ -132,3 +133,9 @@ Until `hfRevision` is set, the downloader refuses to run. The benchmark only eve
 ## Own recordings
 
 Read each sentence in `own-recordings.json` in a normal dictation voice, in the order listed, into your usual microphone. Save each as a 16 kHz mono 16-bit WAV named `<sentenceId>.wav` in `benchmarks/datasets/local/termtest/v1/<lang>/`, for example with `ffmpeg -i en-001.m4a -ar 16000 -ac 1 -sample_fmt s16 en-001.wav`. Read the text exactly as written, including the terms, since the reference is the text.
+
+## Training Lexicon
+
+`training-lexicon/v1.json` is the term list Codictator's synthetic training scripts draw from (codictate#116): about 700 terms, mostly English tech terms, plus Danish brands and our own product names, each with its casing stratum. It lives here so one test can guard the Term Test: `benchmarks/stt/term-test/training-lexicon.test.ts` fails if the lexicon contains an Unseen Term, a term that contains one ("MySQL" for "SQL") or a term contained in one ("Claude" for "Claude Code"), or if it is missing a Seen Term.
+
+The Term Test's own sentences, voices and speakers never go into training scripts, whatever the lexicon holds. A changed lexicon is a new version (`v2.json`), never an edit in place.

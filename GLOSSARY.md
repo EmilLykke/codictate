@@ -138,4 +138,7 @@ _Avoid_: brand test, casing test
 
 **Unseen Term** - a Term Test term that never appears in any training data. It measures whether a model learned to spell terms in general, not a fixed list.
 
+**Training Lexicon** - the versioned list of brand and tech terms that synthetic training scripts are written around. It holds every Seen Term and never an Unseen Term.
+_Avoid_: word list, vocabulary
+
 **Manifest Fingerprint** - a stable hash of a dataset's ordered clip-ID list, stored beside every recorded range. A Sample Cursor offset is meaningful only against the ordering it was recorded under, so a mismatch stops the Benchmark Run.
