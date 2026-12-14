@@ -117,20 +117,29 @@ function parseSampleRange(
   };
 }
 
+/** The parts of a run's `stt.json` the scan reads. */
+interface RunResultBlocks {
+  librispeech?: unknown;
+  fleurs?: unknown;
+  /**
+   * A Term Test run's v1 leaves (dataset keys `en-v1`, `da-v1-own`, ...). Only ever present
+   * in the Term Test tree, `benchmarks/term-test/results/`, where it feeds that tree's own
+   * cursor. The dataset keys cannot collide with a LibriSpeech split or a FLEURS locale.
+   */
+  termTest?: unknown;
+}
+
 /**
- * Reduce one run's `librispeech` / `fleurs` blocks to leaf facts.
+ * Reduce one run's `librispeech` / `fleurs` / `termTest` blocks to leaf facts.
  *
  * Goes through `normalizeDatasetResults`, so the three pre-harness runs are read under the
  * Harness that produced them rather than skipped.
  */
-function runFacts(
-  runName: string,
-  parsed: { librispeech?: unknown; fleurs?: unknown },
-): RunFacts {
+function runFacts(runName: string, parsed: RunResultBlocks): RunFacts {
   const datasetKeys = new Set<string>();
   const leaves: LeafFact[] = [];
 
-  for (const block of [parsed.librispeech, parsed.fleurs]) {
+  for (const block of [parsed.librispeech, parsed.fleurs, parsed.termTest]) {
     for (const [datasetKey, byHarness] of Object.entries(
       normalizeDatasetResults(block),
     )) {
@@ -179,7 +188,7 @@ function runFacts(
  */
 export function recordedRangesFromRun(
   runName: string,
-  parsed: { librispeech?: unknown; fleurs?: unknown },
+  parsed: RunResultBlocks,
 ): RecordedRange[] {
   return runFacts(runName, parsed)
     .leaves.filter((leaf) => leaf.range !== undefined)
@@ -306,7 +315,7 @@ export function loadCoverage(
     ) {
       facts = cached.facts;
     } else {
-      let parsed: { librispeech?: unknown; fleurs?: unknown };
+      let parsed: RunResultBlocks;
       try {
         parsed = JSON.parse(readFileSync(jsonPath, "utf-8"));
       } catch {

@@ -59,3 +59,6 @@ next-env.d.ts
 
 # benchmark results scan cache (derived from benchmarks/results/, safe to delete)
 benchmarks/.cache/
+
+# Term Test results scan cache (derived from benchmarks/term-test/results/, safe to delete)
+benchmarks/term-test/.cache/

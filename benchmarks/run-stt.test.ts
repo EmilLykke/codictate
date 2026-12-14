@@ -29,6 +29,7 @@ import { join } from "node:path";
 import {
   adoptResultsDir,
   assertSamplesInPlanOrder,
+  assertTermTestIsolated,
   atomicWriteJsonSync,
   benchmarkDownloadsWeights,
   datasetIdFor,
@@ -78,6 +79,7 @@ import type {
   TranscriptionRequest,
   TranscriptionResult,
 } from "../src/bun/utils/whisper/engines/transcription";
+import { TERM_TEST_RESULTS_DIR } from "./stt/term-test/run-integration";
 
 const roots: string[] = [];
 
@@ -903,5 +905,125 @@ describe("benchmarkDownloadsWeights", () => {
 
   test("leaves ekko out: its install also needs the Punctuation Model a run never uses", () => {
     expect(benchmarkDownloadsWeights("ekko")).toBe(false);
+  });
+});
+
+describe("the Term Test never writes to benchmarks/results/", () => {
+  function termPlan(runId: string): RunPlan {
+    const clips = Array.from(
+      { length: 8 },
+      (_, i) => `termtest/v1/en/en-${String(i + 1).padStart(3, "0")}.wav`,
+    );
+    return buildRunPlan({
+      runId,
+      datasetId: datasetIdFor("termtest", "en-v1"),
+      harness: CODICTATE_V2_HARNESS,
+      model: "fluid-speech-pro-q4_k",
+      consumableClipIds: clips.slice(3),
+      warmupClipIds: clips.slice(0, 3),
+      fromIndex: 0,
+      toIndex: 5,
+      createdAt: "2026-12-14T08:00:00.000Z",
+    });
+  }
+
+  test("the production tree is refused, the Term Test tree is not", () => {
+    expect(() => assertTermTestIsolated(PRODUCTION_RESULTS_DIR)).toThrow(
+      /production/,
+    );
+    expect(() =>
+      assertTermTestIsolated(join(PRODUCTION_RESULTS_DIR, "2026-12-14_x")),
+    ).toThrow();
+    expect(() => assertTermTestIsolated(TERM_TEST_RESULTS_DIR)).not.toThrow();
+  });
+
+  test("a Term Test plan or record written under production throws before touching disk", () => {
+    // A name no real run has. The guard throws before mkdir, so nothing should exist;
+    // the finally is there only so a broken guard cannot leave a directory behind.
+    const runDir = join(
+      PRODUCTION_RESULTS_DIR,
+      "2099-01-01_00-00-00_term-test-guard-must-not-exist",
+    );
+    const plan = termPlan("2099-01-01_00-00-00_x/en-v1__crispasr__m");
+    try {
+      expect(() => writeStagePlan(runDir, "en-v1__crispasr__m", plan)).toThrow(
+        /Term Test/,
+      );
+      expect(() =>
+        writeStageRecord(
+          runDir,
+          "en-v1__crispasr__m",
+          stageRecord({
+            runId: plan.runId,
+            plan,
+            status: "incomplete",
+            startedAt: "2026-12-14T08:00:00.000Z",
+            completedAt: null,
+            samples: [],
+          }),
+        ),
+      ).toThrow(/Term Test/);
+      expect(existsSync(runDir)).toBe(false);
+    } finally {
+      rmSync(runDir, { recursive: true, force: true });
+    }
+  });
+
+  test("the same plan writes normally into any other tree", () => {
+    const runDir = tempDir();
+    const plan = termPlan("run/en-v1__crispasr__m");
+    writeStagePlan(runDir, "en-v1__crispasr__m", plan);
+    expect(existsSync(stagePlanPath(runDir, "en-v1__crispasr__m"))).toBe(true);
+  });
+
+  test("a Term Test datasetId is its own corpus", () => {
+    expect(datasetIdFor("termtest", "da-v1-own")).toBe("termtest/da-v1-own");
+    expect(parseStageId(stageIdFor("en-v1-own", "crispasr", "m"))).toEqual({
+      datasetKey: "en-v1-own",
+      bucket: "crispasr",
+      modelId: "m",
+    });
+  });
+
+  test("checkpoint recovery files a Term Test leaf in its own block", () => {
+    const plan = termPlan("2026-12-14_08-00-00_terms/s");
+    const store: {
+      librispeech: DatasetResults;
+      fleurs: DatasetResults;
+      termTest?: DatasetResults;
+    } = { librispeech: {}, fleurs: {} };
+    const recovered = recoverCompletedCheckpointLeaf(
+      store,
+      {
+        harness: "crispasr",
+        modelId: plan.model,
+        datasetKey: "en-v1",
+        datasetType: "termtest",
+        partial: {} as never,
+        range: { startIndex: 0, endIndex: 5, manifestFingerprint: "8:abc" },
+      },
+      [
+        {
+          runName: "2026-12-14_08-00-00_terms",
+          stageId: stageIdFor("en-v1", "crispasr", plan.model),
+          planPath: "",
+          recordPath: "",
+          plan,
+          record: stageRecord({
+            runId: plan.runId,
+            plan,
+            status: "completed",
+            startedAt: "2026-12-14T08:00:00.000Z",
+            completedAt: "2026-12-14T09:00:00.000Z",
+            samples: plan.orderedClipIds.map(sampleOf),
+          }),
+        },
+      ],
+    );
+    expect(recovered).toBe(true);
+    expect(store.fleurs).toEqual({});
+    expect(store.termTest?.["en-v1"].crispasr![plan.model].utteranceCount).toBe(
+      5,
+    );
   });
 });

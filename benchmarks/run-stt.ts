@@ -49,8 +49,29 @@ import {
   type BenchmarkHarnessLabel,
   type DatasetResults,
   type PooledV2Leaf,
+  v2Buckets,
 } from "./stt/results-schema";
-import { LIBRISPEECH_SPLITS, isLibriSpeechSplit } from "./stt/datasets";
+import {
+  LIBRISPEECH_SPLITS,
+  isLibriSpeechSplit,
+  type DatasetCorpus,
+} from "./stt/datasets";
+import {
+  assertTermTestIsolatedFrom,
+  assertTermTestWriteAllowed,
+  ensureTermTestAudio,
+  expectedTermTestKeys,
+  isTermTestDatasetId,
+  modelTranscribesTermTestLanguage,
+  parseTermTestSelection,
+  termTestContamination,
+  termTestFlagRefusal,
+  termTestKeyOf,
+  termTestPoolInputs,
+  TERM_TEST_RESULTS_DIR,
+  writeTermTestReport,
+} from "./stt/term-test/run-integration";
+import { termTestLanguageOf } from "./stt/term-test/manifest";
 import {
   completedV2Records,
   incompleteV2Stages,
@@ -121,6 +142,11 @@ interface CheckpointData {
   librispeech: DatasetResults;
   fleurs: DatasetResults;
   /**
+   * A Term Test run's v1 leaves. Optional: absent on every publication run's checkpoint,
+   * and on every checkpoint `dictation-product-benchmark` writes.
+   */
+  termTest?: DatasetResults;
+  /**
    * The depth flag this Benchmark Run was given, so a resume can record it.
    *
    * On the checkpoint because a resume is forbidden from taking a depth flag - it would
@@ -136,7 +162,7 @@ interface CheckpointData {
     harness: BenchmarkHarnessLabel;
     modelId: string;
     datasetKey: string;
-    datasetType: "librispeech" | "fleurs";
+    datasetType: DatasetCorpus;
     partial: PartialProgress;
     /**
      * The consumable range this Combination was measuring when it was interrupted.
@@ -223,6 +249,9 @@ async function loadCheckpoint(runDir: string): Promise<CheckpointData | null> {
       : [DEFAULT_ASR_HARNESS],
     librispeech: normalizeDatasetResults(raw.librispeech),
     fleurs: normalizeDatasetResults(raw.fleurs),
+    ...(raw.termTest === undefined
+      ? {}
+      : { termTest: normalizeDatasetResults(raw.termTest) }),
     demand: raw.demand,
     description: raw.description,
     inProgress: raw.inProgress,
@@ -232,6 +261,19 @@ async function loadCheckpoint(runDir: string): Promise<CheckpointData | null> {
 function deleteCheckpoint(runDir: string): void {
   const path = join(runDir, CHECKPOINT_FILE);
   if (existsSync(path)) unlinkSync(path);
+}
+
+/** The v1 leaves a run accumulates, one block per corpus. `termTest` only on a Term Test run. */
+interface ResultStore {
+  librispeech: DatasetResults;
+  fleurs: DatasetResults;
+  termTest?: DatasetResults;
+}
+
+/** The block of `store` a corpus's leaves are filed in, created on first use for the Term Test. */
+function storeBlock(store: ResultStore, corpus: DatasetCorpus): DatasetResults {
+  if (corpus === "termtest") return (store.termTest ??= {});
+  return store[corpus];
 }
 
 /**
@@ -304,6 +346,15 @@ const DATASETS_DIR = join(import.meta.dir, "datasets");
  * website all read.
  */
 export const PRODUCTION_RESULTS_DIR = join(import.meta.dir, "results");
+
+/**
+ * Throws when a Term Test results tree is, or is inside, {@link PRODUCTION_RESULTS_DIR}.
+ * The website publishes every run directory there, so a Term Test run never writes to it
+ * (ADR-0016; the three walls are described in `stt/term-test/run-integration.ts`).
+ */
+export function assertTermTestIsolated(resultsDir: string): void {
+  assertTermTestIsolatedFrom(resultsDir, PRODUCTION_RESULTS_DIR);
+}
 
 /**
  * The results tree this invocation reads and writes, which `--out` can relocate.
@@ -494,6 +545,14 @@ function parseArgs() {
      * on purpose - it moves where artifacts are written, not what was measured.
      */
     out: undefined as string | undefined,
+    /**
+     * `--term-test en,da|all`: the Term Test languages to measure, instead of LibriSpeech
+     * and FLEURS. Empty on a publication run. Moves the results tree to
+     * `benchmarks/term-test/results/` unless an absolute `--out` says otherwise.
+     */
+    termTest: [] as string[],
+    /** `--term-test-report`: score the Term Test tree and write its report. */
+    termTestReport: false,
   };
 
   // `--samples` and `--to` answer the same question two ways, so taking both would mean
@@ -626,6 +685,18 @@ function parseArgs() {
       case "--out":
         flags.out = args[++i];
         break;
+      case "--term-test": {
+        const selection = parseTermTestSelection(args[++i]);
+        if ("error" in selection) {
+          console.error(`Error: ${selection.error}`);
+          process.exit(1);
+        }
+        flags.termTest = selection.languages;
+        break;
+      }
+      case "--term-test-report":
+        flags.termTestReport = true;
+        break;
       case "--name":
         flags.name = args[++i];
         break;
@@ -661,6 +732,32 @@ function parseArgs() {
     process.exit(1);
   }
 
+  const termTestRefusal = termTestFlagRefusal(args);
+  if (termTestRefusal) {
+    for (const line of termTestRefusal) console.error(line);
+    process.exit(1);
+  }
+  if (flags.termTest.length > 0) {
+    // The Term Test pools replace the publication ones; `termTestFlagRefusal` has already
+    // refused an explicit --splits or --languages, so these are only the defaults.
+    flags.splits = [];
+    flags.languages = [];
+  }
+
+  // The first wall (ADR-0016): a Term Test invocation reads and writes its own tree, never
+  // the production one. Checked before --out is adopted, because adopting creates the
+  // directory, and an empty directory inside benchmarks/results/ is already one too many.
+  const isTermTestInvocation =
+    flags.termTest.length > 0 || flags.termTestReport;
+  if (isTermTestInvocation) {
+    try {
+      assertTermTestIsolated(flags.out ?? TERM_TEST_RESULTS_DIR);
+    } catch (error) {
+      console.error(`Error: ${(error as Error).message}`);
+      process.exit(1);
+    }
+  }
+
   if (flags.out !== undefined) {
     if (flags.out.startsWith("--")) {
       console.error(
@@ -673,6 +770,10 @@ function parseArgs() {
       for (const line of refusal) console.error(line);
       process.exit(1);
     }
+  }
+
+  if (isTermTestInvocation && flags.out === undefined) {
+    activeResultsDir = TERM_TEST_RESULTS_DIR;
   }
 
   if (flags.batch !== undefined && flags.batch.startsWith("--")) {
@@ -706,8 +807,13 @@ function parseArgs() {
 
 /** One dataset's ordered manifest, split into what warms and what counts. */
 interface DatasetPool {
-  datasetType: "librispeech" | "fleurs";
+  datasetType: DatasetCorpus;
   datasetKey: string;
+  /**
+   * The pool's language, for Term Test pools only: a Speech Model that cannot transcribe
+   * it is skipped in the plan rather than measured as a failure.
+   */
+  language?: string;
   /** Human label used in logs and in the result report. */
   label: string;
   /** The permanent warmup reservation: replayed every session, never scored. */
@@ -827,7 +933,7 @@ export function parseStageId(
 
 /** The contract `datasetId` for one of this repository's dataset keys. */
 export function datasetIdFor(
-  datasetType: "librispeech" | "fleurs",
+  datasetType: DatasetCorpus,
   datasetKey: string,
 ): string {
   return `${datasetType}/${datasetKey}`;
@@ -858,6 +964,9 @@ export function writeStagePlan(
   stageId: string,
   plan: RunPlan,
 ): void {
+  // The second wall: whatever the flags said, a Term Test plan never lands in the
+  // production tree.
+  assertTermTestWriteAllowed(runDir, plan.datasetId, PRODUCTION_RESULTS_DIR);
   const path = stagePlanPath(runDir, stageId);
   if (existsSync(path)) {
     throw new Error(
@@ -875,6 +984,7 @@ export function writeStageRecord(
   stageId: string,
   record: RunRecordV2,
 ): void {
+  assertTermTestWriteAllowed(runDir, record.datasetId, PRODUCTION_RESULTS_DIR);
   mkdirSync(v2Dir(runDir), { recursive: true });
   atomicWriteJsonSync(stageRecordPath(runDir, stageId), record);
 }
@@ -974,7 +1084,11 @@ export function stageRecord(input: {
 // -- Pools --
 
 /** Every selected dataset's ordered pool, warmups reserved at the head. */
-function buildPools(languages: string[], splits: string[]): DatasetPool[] {
+function buildPools(
+  languages: string[],
+  splits: string[],
+  termTestLanguages: readonly string[] = [],
+): DatasetPool[] {
   const manifests = buildAllManifests(DATASETS_DIR, languages, splits);
   const pools: DatasetPool[] = [];
   for (const [datasetType, byKey] of [
@@ -997,6 +1111,22 @@ function buildPools(languages: string[], splits: string[]): DatasetPool[] {
         fingerprint: manifestFingerprint(entries.map((entry) => entry.id)),
       });
     }
+  }
+  // Term Test pools: each its own manifest, its own seeded order, its own three warmups
+  // and its own cursor. A pool not on disk is simply absent.
+  for (const { datasetKey, language, entries } of termTestPoolInputs(
+    DATASETS_DIR,
+    termTestLanguages,
+  )) {
+    pools.push({
+      datasetType: "termtest",
+      datasetKey,
+      language,
+      label: `Term Test ${datasetKey}`,
+      warmups: reservedWarmups(entries),
+      consumable: consumableEntries(entries),
+      fingerprint: manifestFingerprint(entries.map((entry) => entry.id)),
+    });
   }
   return pools;
 }
@@ -1024,14 +1154,14 @@ interface Stage {
  * by the earlier ordering resumable without re-transcribing anything.
  */
 export function recoverCompletedCheckpointLeaf(
-  store: { librispeech: DatasetResults; fleurs: DatasetResults },
+  store: ResultStore,
   inProgress: CheckpointData["inProgress"],
   stages: readonly ReturnType<typeof loadV2Stages>[number][],
 ): boolean {
   if (!inProgress?.range) return false;
   if (
     getCombinationResult(
-      store[inProgress.datasetType],
+      storeBlock(store, inProgress.datasetType),
       inProgress.datasetKey,
       inProgress.harness,
       inProgress.modelId,
@@ -1051,7 +1181,7 @@ export function recoverCompletedCheckpointLeaf(
   );
   if (!stage?.record) return false;
   setCombinationResult(
-    store[inProgress.datasetType],
+    storeBlock(store, inProgress.datasetType),
     inProgress.datasetKey,
     inProgress.harness,
     inProgress.modelId,
@@ -1077,7 +1207,7 @@ async function runStages(
   runDir: string,
   stages: readonly Stage[],
   flags: ReturnType<typeof parseArgs>,
-  store: { librispeech: DatasetResults; fleurs: DatasetResults },
+  store: ResultStore,
   harnesses: AsrHarnessId[],
   context: { demand?: SampleDemand; description?: string },
 ): Promise<void> {
@@ -1090,6 +1220,7 @@ async function runStages(
     harnesses,
     librispeech: store.librispeech,
     fleurs: store.fleurs,
+    ...(store.termTest === undefined ? {} : { termTest: store.termTest }),
     // Carried through every rewrite: the checkpoint is the only record of what this run
     // was *asked* for, and a resume is forbidden from being told again.
     demand: context.demand,
@@ -1127,8 +1258,7 @@ async function runStages(
       }
     }
 
-    const target =
-      pool.datasetType === "librispeech" ? store.librispeech : store.fleurs;
+    const target = storeBlock(store, pool.datasetType);
     // CER is scored for FLEURS only: LibriSpeech's reference transcripts are already
     // normalised upper-case ASCII, so a character rate over them measures nothing.
     const computeCer = pool.datasetType === "fleurs";
@@ -1175,6 +1305,8 @@ async function runStages(
       plan,
       recordedSamples: stage.recordedSamples,
       computeCer,
+      // Term scores are recomputed from the raw transcript at report time.
+      recordHypothesis: pool.datasetType === "termtest",
       onScoredClip: (samples) => {
         // Atomic, synchronous, after every scored clip. Both files: the v2 record is the
         // measurement, the checkpoint is the v1 progress view of it.
@@ -1248,6 +1380,15 @@ function pooledDepth(runName: string): {
     loadV2Stages(resultsDir()).filter((stage) => stage.runName === runName),
   );
   if (records.length === 0) return { sampleSize: 0, buckets: 0 };
+  // Term Test records have no v1 slot to pool into (`pooledV2Leaves` reports them as
+  // unplaceable, on purpose), so their depth is read straight off the pool buckets.
+  if (records.some((record) => isTermTestDatasetId(record.datasetId))) {
+    const buckets = v2Buckets(records);
+    return {
+      sampleSize: Math.max(0, ...buckets.map((b) => b.samples.length)),
+      buckets: buckets.length,
+    };
+  }
   const pooled = pooledV2Leaves(records);
   return {
     sampleSize: Math.max(0, ...pooled.leaves.map((leaf) => leaf.sampleCount)),
@@ -1259,11 +1400,13 @@ async function finishRun(
   runDir: string,
   runName: string,
   description: string,
-  store: { librispeech: DatasetResults; fleurs: DatasetResults },
+  store: ResultStore,
   demand: SampleDemand | null,
+  isTermTest = false,
 ): Promise<void> {
+  if (isTermTest) assertTermTestIsolated(runDir);
   const depth = pooledDepth(runName);
-  const results: BenchmarkResults = {
+  const results: BenchmarkResults & { termTest?: DatasetResults } = {
     description,
     hardware: getHardwareInfo(),
     runDate: new Date().toISOString(),
@@ -1291,6 +1434,9 @@ async function finishRun(
     },
     librispeech: store.librispeech,
     fleurs: store.fleurs,
+    // The Term Test's v1 leaves, which carry the `sampleRange` its own cursor reads. Only
+    // ever written in the Term Test tree.
+    ...(isTermTest ? { termTest: store.termTest ?? {} } : {}),
   };
 
   const jsonPath = join(runDir, "stt.json");
@@ -1301,6 +1447,15 @@ async function finishRun(
 
   // The run is complete: the checkpoint has nothing left to resume.
   deleteCheckpoint(runDir);
+
+  // No publication report or charts for a Term Test run: its numbers are term accuracy and
+  // punctuation F1 across runs, which `--term-test-report` computes from the records.
+  if (isTermTest) {
+    console.log(
+      "\nTerm Test run: no report.md or charts per run. Score every Term Test run with:\n  bun run benchmarks/run-stt.ts --term-test-report",
+    );
+    return;
+  }
 
   await writeReport(results, runDir);
   console.log("\n" + generateMarkdownReport(results));
@@ -1319,6 +1474,15 @@ async function finishRun(
  */
 async function resumeRun(flags: ReturnType<typeof parseArgs>): Promise<void> {
   const runId = flags.resume!;
+  // A Term Test run lives in its own tree. Without --out, a run id the production tree
+  // does not hold is looked up there next, so the same `--resume <runId>` finishes either.
+  if (
+    flags.out === undefined &&
+    !existsSync(join(PRODUCTION_RESULTS_DIR, runId)) &&
+    existsSync(join(TERM_TEST_RESULTS_DIR, runId))
+  ) {
+    activeResultsDir = TERM_TEST_RESULTS_DIR;
+  }
   const target = resolveResumeTarget(resultsDir(), runId);
   if (target.status === "error") {
     for (const line of target.lines) console.error(line);
@@ -1329,6 +1493,17 @@ async function resumeRun(flags: ReturnType<typeof parseArgs>): Promise<void> {
   const allStages = loadV2Stages(resultsDir()).filter(
     (stage) => stage.runName === runId,
   );
+  const isTermTest = allStages.some((stage) =>
+    isTermTestDatasetId(stage.plan?.datasetId ?? stage.record?.datasetId ?? ""),
+  );
+  if (isTermTest) {
+    try {
+      assertTermTestIsolated(resultsDir());
+    } catch (error) {
+      console.error(`Error: ${(error as Error).message}`);
+      process.exit(1);
+    }
+  }
   for (const broken of unresumableV2Stages(allStages)) {
     console.warn(
       `Warning: ${broken.stageId} in ${runId} has no readable ${broken.plan === null ? "plan" : "record"} and cannot be resumed. Its measurements, if any, stay on disk unread.`,
@@ -1376,9 +1551,12 @@ async function resumeRun(flags: ReturnType<typeof parseArgs>): Promise<void> {
   );
   console.log("");
 
-  const store = {
+  const store: ResultStore = {
     librispeech: checkpoint.librispeech,
     fleurs: checkpoint.fleurs,
+    ...(checkpoint.termTest === undefined
+      ? {}
+      : { termTest: checkpoint.termTest }),
   };
 
   if (recoverCompletedCheckpointLeaf(store, checkpoint.inProgress, allStages)) {
@@ -1389,6 +1567,7 @@ async function resumeRun(flags: ReturnType<typeof parseArgs>): Promise<void> {
       ...checkpoint,
       librispeech: store.librispeech,
       fleurs: store.fleurs,
+      ...(store.termTest === undefined ? {} : { termTest: store.termTest }),
       inProgress: undefined,
     });
   }
@@ -1425,9 +1604,17 @@ async function resumeRun(flags: ReturnType<typeof parseArgs>): Promise<void> {
           .map((id) => id.slice("librispeech/".length)),
       ),
     ];
+    const termTestLanguages = [
+      ...new Set(
+        unfinished
+          .map((stage) => termTestKeyOf(stage.plan.datasetId))
+          .filter((key): key is string => key !== null)
+          .map((key) => termTestLanguageOf(key)),
+      ),
+    ];
 
     console.log("--- Building manifests ---");
-    const pools = buildPools(languages, splits);
+    const pools = buildPools(languages, splits, termTestLanguages);
     console.log("");
 
     const stages: Stage[] = [];
@@ -1534,7 +1721,14 @@ async function resumeRun(flags: ReturnType<typeof parseArgs>): Promise<void> {
     });
   }
 
-  await finishRun(runDir, runId, description, store, checkpoint.demand ?? null);
+  await finishRun(
+    runDir,
+    runId,
+    description,
+    store,
+    checkpoint.demand ?? null,
+    isTermTest,
+  );
 }
 
 /**
@@ -1635,6 +1829,16 @@ async function main() {
     return;
   }
 
+  // The Term Test's own report, over every completed Term Test record in its tree.
+  // `--report-only --term-test ...` means the same: a Term Test run has no per-run report.
+  if (flags.termTestReport || (flags.reportOnly && flags.termTest.length > 0)) {
+    const written = writeTermTestReport(resultsDir(), PRODUCTION_RESULTS_DIR);
+    console.log(
+      `Term Test report over ${written.inputCount} (dataset, Speech Model) ${written.inputCount === 1 ? "leaf" : "leaves"}:\n  ${written.reportPath}\n  ${written.summaryPath}`,
+    );
+    return;
+  }
+
   // Report-only mode: regenerate reports + charts for all runs
   if (flags.reportOnly) {
     const runs = readdirSync(resultsDir())
@@ -1644,10 +1848,17 @@ async function main() {
       console.error("No existing benchmark runs found in results/");
       process.exit(1);
     }
+    const termTestRunFiles = new Set(termTestContamination(resultsDir()));
     for (const run of runs) {
       const runDir = join(resultsDir(), run);
       const jsonPath = join(runDir, "stt.json");
       if (!existsSync(jsonPath)) continue;
+      if (termTestRunFiles.has(jsonPath)) {
+        console.log(
+          `\n--- Skipping: ${run} is a Term Test run; use --term-test-report ---`,
+        );
+        continue;
+      }
       console.log(`\n--- Regenerating: ${run} ---`);
       await writeReport(readResultsFile(jsonPath), runDir);
     }
@@ -1797,6 +2008,20 @@ export function peakRssForPooledLeaf(
  * without that step is what published a dash for every v2 row on the site.
  */
 async function aggregateAllRuns(): Promise<void> {
+  // The third wall (ADR-0016): the merge written here is what the website and the model
+  // picker's ratings are built from, so a tree holding any Term Test result is refused
+  // outright rather than merged around.
+  const contamination = termTestContamination(resultsDir());
+  if (contamination.length > 0) {
+    console.error(
+      `Error: ${resultsDir()} holds Term Test results, which are never aggregated or published:`,
+    );
+    for (const path of contamination) console.error(`  ${path}`);
+    console.error(
+      `  Move those run directories to ${TERM_TEST_RESULTS_DIR}, then aggregate again.`,
+    );
+    process.exit(1);
+  }
   const runs = readdirSync(resultsDir())
     .filter((d) => /^\d{4}-\d{2}-\d{2}/.test(d))
     .sort();
@@ -2012,6 +2237,12 @@ async function startNewRun(flags: ReturnType<typeof parseArgs>): Promise<void> {
   console.log(`Models: ${flags.models.join(", ")}`);
   console.log(`LibriSpeech splits: ${flags.splits.join(", ") || "none"}`);
   console.log(`FLEURS languages: ${flags.languages.join(", ") || "none"}`);
+  const isTermTest = flags.termTest.length > 0;
+  if (isTermTest) {
+    console.log(
+      `Term Test languages: ${flags.termTest.join(", ")} (results tree: ${resultsDir()})`,
+    );
+  }
   console.log(`Depth: ${describeDemand(flags.demand, flags.from)}`);
   if (flags.from !== null) {
     console.log(
@@ -2023,7 +2254,11 @@ async function startNewRun(flags: ReturnType<typeof parseArgs>): Promise<void> {
   if (flags.offloadModels) console.log("Offload models: ON");
   console.log("");
 
-  if (flags.splits.length === 0 && flags.languages.length === 0) {
+  if (
+    flags.splits.length === 0 &&
+    flags.languages.length === 0 &&
+    !isTermTest
+  ) {
     console.error(
       "Error: no datasets selected. --splits none and --languages none together leave nothing to benchmark.",
     );
@@ -2112,6 +2347,7 @@ async function startNewRun(flags: ReturnType<typeof parseArgs>): Promise<void> {
     console.log("--- Downloading datasets ---");
     if (flags.splits.length > 0) await downloadLibriSpeech();
     if (flags.languages.length > 0) await downloadFleurs(flags.languages);
+    if (isTermTest) await ensureTermTestAudio(DATASETS_DIR);
     console.log("");
   }
 
@@ -2123,7 +2359,16 @@ async function startNewRun(flags: ReturnType<typeof parseArgs>): Promise<void> {
 
   // Step 2: Build the ordered manifests, complete and unsliced.
   console.log("--- Building manifests ---");
-  const pools = buildPools(flags.languages, flags.splits);
+  const pools = buildPools(flags.languages, flags.splits, flags.termTest);
+  if (isTermTest) {
+    // A Term Test pool that is not on disk (audio not yet downloaded, or no own
+    // recordings on this Mac) is skipped, and said so, rather than refused.
+    for (const key of expectedTermTestKeys(flags.termTest)) {
+      if (!pools.some((pool) => pool.datasetKey === key)) {
+        console.log(`  Term Test ${key}: skipped (not on disk)`);
+      }
+    }
+  }
   console.log("");
 
   if (pools.length === 0) {
@@ -2131,7 +2376,9 @@ async function startNewRun(flags: ReturnType<typeof parseArgs>): Promise<void> {
       "Error: none of the selected datasets are on disk. Nothing can be planned, let alone benchmarked.",
     );
     console.error(
-      "  Drop --skip-download, or check benchmarks/datasets/ for the splits and locales you asked for.",
+      isTermTest
+        ? "  Drop --skip-download to fetch the Term Test audio, or check benchmarks/datasets/termtest/ and benchmarks/datasets/local/termtest/."
+        : "  Drop --skip-download, or check benchmarks/datasets/ for the splits and locales you asked for.",
     );
     process.exit(1);
   }
@@ -2204,10 +2451,24 @@ async function startNewRun(flags: ReturnType<typeof parseArgs>): Promise<void> {
   // Step 4: Plan every Combination before a single clip runs.
   const planned: PlannedCombination[] = [];
   const plannedKeys = new Map<string, PlannedCombination>();
+  const languageSkips: string[] = [];
   for (const harness of flags.harnesses) {
     for (const modelId of flags.models) {
       const bucket = harnessBucketForModel(modelId, harness);
       for (const pool of pools) {
+        // A Term Test pool in a language this Speech Model cannot transcribe (Cohere
+        // Transcribe on Danish, Edda on English) is left out, not measured as failures.
+        if (
+          pool.language !== undefined &&
+          !modelTranscribesTermTestLanguage(modelId, pool.language)
+        ) {
+          if (harness === flags.harnesses[0]) {
+            languageSkips.push(
+              `  [${modelId}] ${pool.datasetKey}: skipped (does not transcribe ${pool.language})`,
+            );
+          }
+          continue;
+        }
         // Keyed by the bucket the results are filed under, not by the selected Harness,
         // because that is the key the cursor is stored under. Parakeet and hviske ignore
         // the selected Harness, so a two-Harness run must not plan them twice and consume
@@ -2272,6 +2533,7 @@ async function startNewRun(flags: ReturnType<typeof parseArgs>): Promise<void> {
       `  ${formatPlanLine(combination.modelId, combination.pool.datasetKey, combination.plan)}`,
     );
   }
+  for (const line of languageSkips) console.log(line);
 
   const rewinds = planned.filter((p) => p.plan.rewind && p.plan.count > 0);
   if (rewinds.length > 0) {
@@ -2410,6 +2672,7 @@ async function startNewRun(flags: ReturnType<typeof parseArgs>): Promise<void> {
   }
 
   // Step 7: The run directory, and every Run Plan in it, written before the first clip.
+  if (isTermTest) assertTermTestIsolated(resultsDir());
   const runDir = makeRunDir(flags.name);
   const runName = runDir.slice(resultsDir().length + 1);
   const startedAt = new Date().toISOString();
@@ -2475,14 +2738,16 @@ async function startNewRun(flags: ReturnType<typeof parseArgs>): Promise<void> {
     );
   }
 
-  const store = {
+  const store: ResultStore = {
     librispeech: {} as DatasetResults,
     fleurs: {} as DatasetResults,
+    ...(isTermTest ? { termTest: {} as DatasetResults } : {}),
   };
   saveCheckpoint(runDir, {
     harnesses: flags.harnesses,
     librispeech: store.librispeech,
     fleurs: store.fleurs,
+    ...(store.termTest === undefined ? {} : { termTest: store.termTest }),
     demand: flags.demand,
     description: flags.description,
   });
@@ -2524,6 +2789,7 @@ async function startNewRun(flags: ReturnType<typeof parseArgs>): Promise<void> {
     flags.description ?? "",
     store,
     flags.demand,
+    isTermTest,
   );
 }
 

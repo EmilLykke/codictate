@@ -36,6 +36,8 @@ CONDITION_LABELS = {
     "es_419": "Spanish",
     "da_dk": "Danish",
     "hu_hu": "Hungarian",
+    "sv_se": "Swedish",
+    "fi_fi": "Finnish",
 }
 
 CONDITION_FLAGS = {
@@ -44,6 +46,8 @@ CONDITION_FLAGS = {
     "Spanish": "\U0001f1ea\U0001f1f8",
     "Danish": "\U0001f1e9\U0001f1f0",
     "Hungarian": "\U0001f1ed\U0001f1fa",
+    "Swedish": "\U0001f1f8\U0001f1ea",
+    "Finnish": "\U0001f1eb\U0001f1ee",
 }
 
 _flag_cache: dict[str, "np.ndarray"] = {}

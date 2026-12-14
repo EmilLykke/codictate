@@ -243,8 +243,9 @@ The coverage badge in the TUI shows both numbers, because they can legitimately 
 | [LibriSpeech](https://www.openslr.org/12) test-clean               | English                 | Standard WER benchmark (comparable to published numbers) |
 | [LibriSpeech](https://www.openslr.org/12) test-other               | English                 | Harder/noisier speakers                                  |
 | [FLEURS](https://huggingface.co/datasets/google/fleurs) test split | es, da, hu (expandable) | Multilingual WER                                         |
+| [Term Test](term-test/README.md)                                   | en, da                  | Exact spelling and casing of brand and tech terms        |
 
-LibriSpeech downloads automatically. FLEURS downloads via `hf`.
+LibriSpeech downloads automatically. FLEURS and the Term Test's synthetic audio download via `hf`. The Term Test has its own results tree and never reaches the site; see [Term Test](#term-test) below.
 
 ## Usage
 
@@ -465,6 +466,32 @@ FLEURS supports 102 languages. To add a language:
 2. Run with `--languages` flag: `bun run bench:stt -- --languages fr_fr,de_de`
 
 The download script fetches only the test split (not full dataset).
+
+### Swedish and Finnish
+
+FLEURS Swedish (`sv_se`) and Finnish (`fi_fi`) need no code: `--languages sv_se,fi_fi` downloads and measures them, and the reports and charts label them. They are there for Codictator's pass bar (codictate#116), where Swedish WER blocks a ship and Finnish is reported only. Until the whole catalog has been measured on them, run them into an isolated tree, so they do not shift the app's ratings or the site:
+
+```bash
+bun run bench:stt -- --out "$PWD/.tmp/nordic" --name nordic --description "FLEURS Swedish and Finnish" \
+  --models parakeet-tdt-0.6b-v3,fluid-speech-pro-q4_k --splits none --languages sv_se,fi_fi
+```
+
+## Term Test
+
+The Term Test scores whether a Speech Model spells and cases brand and tech terms exactly ("OpenAI", "iOS", "Wispr Flow"), in English and Danish, next to WER and punctuation F1. It decides whether Codictator is trained at all (codictate#116). Data, audio, scoring and the training gate are in [term-test/README.md](term-test/README.md).
+
+```bash
+# Measure: results go to benchmarks/term-test/results/, never benchmarks/results/
+bun run bench:stt -- --term-test en,da --name term-test-baseline --description "Term Test baseline" \
+  --models parakeet-tdt-0.6b-v3,fluid-speech-pro-q4_k,large-v3-turbo-q5_0
+
+# Score every Term Test run into benchmarks/term-test/results/report.md and summary.json
+bun run bench:stt -- --term-test-report
+```
+
+`--term-test` takes `en`, `da`, `en,da` or `all`, needs `--models`, and cannot be combined with `--splits` or `--languages`. A model is skipped on a Term Test pool whose language it does not transcribe (Cohere Transcribe has no Danish, Edda no English).
+
+Term Test results stay out of `benchmarks/results/` because the site publishes every run directory there. The runner refuses to write a Term Test plan or record into that tree, and `--aggregate` refuses to run if one is there (ADR-0016).
 
 ## Models
 

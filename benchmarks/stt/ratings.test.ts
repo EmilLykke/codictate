@@ -94,6 +94,28 @@ describe("deriveModelRatings", () => {
     expect(derived.problems.join("\n")).toContain("medium (parakeet-cli)");
   });
 
+  test("a termTest block is ignored: the Term Test never moves a rating", () => {
+    // Only LibriSpeech and FLEURS describe what users get. A Term Test leaf, even one that
+    // reached a result file by mistake, must change nothing in the model picker.
+    const base = {
+      librispeech: {
+        "test-clean": { crispasr: { "large-v3": leaf(0.02, 10) } },
+      },
+    };
+    const withTermTest = {
+      ...base,
+      termTest: {
+        "en-v1": { crispasr: { "large-v3": leaf(0.9, 1000) } },
+      },
+    };
+    const plain = deriveModelRatings(base, { catalogIds: ["large-v3"] });
+    const derived = deriveModelRatings(withTermTest, {
+      catalogIds: ["large-v3"],
+    });
+    if (!plain.ok || !derived.ok) throw new Error("ratings refused");
+    expect(derived.ratings).toEqual(plain.ratings);
+  });
+
   test("a key that is not a Model ID is refused", () => {
     const derived = deriveModelRatings(
       {

@@ -745,6 +745,27 @@ believing the two numbers are the same measurement.
 - Smoke output lives in `results/smoke/<batch>/`, is git-ignored, and is excluded from the
   production cursor, aggregation, coverage, staging and publication.
 
+## The Term Test tree is not a publication source
+
+The Term Test (`GLOSSARY.md`, `benchmarks/term-test/README.md`) uses this contract's
+clip identity, Run Plans, run records, pooling and cursor, under the corpus `termtest`
+(datasetIds `termtest/en-v1`, `termtest/da-v1`, `termtest/en-v1-own`,
+`termtest/da-v1-own`). Its results live in **`benchmarks/term-test/results/`**, which is
+not a publication source:
+
+- Nothing in it is read by the website, `--aggregate`, the app's ratings or the
+  production cursor. Only `--term-test-report` reads it.
+- A `termtest/` Run Plan or run record is never written under `benchmarks/results/`.
+  The runner refuses the write whatever the flags said.
+- `--aggregate` refuses to run on a tree holding a non-empty `termTest` block in any
+  `stt.json`, or a `_v2` plan or record with a `termtest/` datasetId.
+- A Term Test Sample is a `SampleMeasurementV2` plus `hypothesis`, the raw transcript
+  (`""` on a failure), defined beside the Term Test code rather than in
+  `benchmarks/contract/`. Its term accuracy and punctuation F1 are recomputed from
+  `hypothesis` at report time and are never stored.
+
+Why a separate tree rather than a filter in every reader: ADR-0016.
+
 ## Acceptance gates
 
 The tests that hold this document up. `benchmarks/contract/*.test.ts` covers 1-7 and 9-11

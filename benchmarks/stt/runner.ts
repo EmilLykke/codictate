@@ -570,6 +570,17 @@ export function adapterFor(
   };
 }
 
+/**
+ * A Term Test Sample: an ordinary v2 Sample plus the raw transcript it was scored from.
+ *
+ * Defined here rather than in `benchmarks/contract/`, which is a parity copy shared with
+ * another repository and knows nothing of the Term Test. The contract's guards accept the
+ * extra field, so a record of these still parses, pools and resumes like any other.
+ * Term accuracy and punctuation F1 are recomputed from `hypothesis` at report time, so
+ * nothing else about a term score is stored. `""` on a failed transcription.
+ */
+export type TermTestSample = SampleMeasurementV2 & { hypothesis: string };
+
 /** One clip, measured once: the v2 Sample and the v1 per-utterance view of it. */
 interface MeasuredClip {
   sample: SampleMeasurementV2;
@@ -583,6 +594,7 @@ async function measureClip(
   isWarmup: boolean,
   computeCerToo: boolean,
   onFailure: (failure: FailedTranscription) => void,
+  recordHypothesis = false,
 ): Promise<MeasuredClip> {
   // A previous request may have invalidated a persistent session. Restarting and loading
   // its model are benchmark overhead, not the Speech Engine response being measured.
@@ -646,6 +658,8 @@ async function measureClip(
     ...(result.status === "failed" && result.diagnostic
       ? { failureDiagnostic: result.diagnostic }
       : {}),
+    // Term Test runs only. A publication Sample stays exactly the shape it always was.
+    ...(recordHypothesis ? { hypothesis } : {}),
   };
 
   return {
@@ -679,6 +693,8 @@ export interface MeasureClipsInput {
    */
   recordedSamples?: readonly SampleMeasurementV2[];
   computeCer?: boolean;
+  /** Write each clip's raw transcript onto its Sample (a {@link TermTestSample}). */
+  recordHypothesis?: boolean;
   /**
    * Called after **every** scored clip, with every Sample recorded so far.
    *
@@ -733,6 +749,7 @@ export async function measureClips(
 ): Promise<MeasureClipsOutcome> {
   const now = input.now ?? (() => performance.now());
   const computeCerToo = input.computeCer ?? false;
+  const recordHypothesis = input.recordHypothesis ?? false;
   const onFailure = input.onFailure ?? (() => {});
   const recorded = input.recordedSamples ?? [];
 
@@ -781,6 +798,7 @@ export async function measureClips(
       true,
       computeCerToo,
       onFailure,
+      recordHypothesis,
     );
     adapterInvocations++;
     samples.push(measured.sample);
@@ -795,6 +813,7 @@ export async function measureClips(
       false,
       computeCerToo,
       onFailure,
+      recordHypothesis,
     );
     adapterInvocations++;
     samples.push(measured.sample);
@@ -1119,6 +1138,8 @@ export interface BenchmarkModelOptions {
   /** Called after every scored clip, with every Sample recorded so far. */
   onScoredClip?: (samples: readonly SampleMeasurementV2[]) => void;
   computeCer?: boolean;
+  /** Term Test runs: keep each clip's raw transcript on its Sample. */
+  recordHypothesis?: boolean;
   /**
    * ASR Harness to run Whisper models under. Ignored for Parakeet, which has
    * only its own helper.
@@ -1263,6 +1284,7 @@ export async function benchmarkModel(
       adapter,
       recordedSamples: recorded,
       computeCer: shouldComputeCer,
+      recordHypothesis: options.recordHypothesis,
       onScoredClip: options.onScoredClip,
       now: options.now,
       onFailure: (failure) => reportTranscriptionFailure(modelId, failure),

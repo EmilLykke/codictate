@@ -129,7 +129,7 @@ export interface LibriSpeechManifestOptions extends ManifestOptions {
 
 // -- Deterministic seeded shuffle --
 
-function seededShuffle<T>(arr: T[], seed: number): T[] {
+export function seededShuffle<T>(arr: T[], seed: number): T[] {
   const result = [...arr];
   let s = seed;
   for (let i = result.length - 1; i > 0; i--) {

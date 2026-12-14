@@ -1,0 +1,1388 @@
+[
+  {
+    "id": "en-001",
+    "language": "en",
+    "text": "Can you push the hotfix to GitHub before lunch? The release build is still failing.",
+    "terms": [
+      "GitHub"
+    ]
+  },
+  {
+    "id": "en-002",
+    "language": "en",
+    "text": "OpenAI just announced a new model, so let's check whether it changes our pricing page.",
+    "terms": [
+      "OpenAI"
+    ]
+  },
+  {
+    "id": "en-003",
+    "language": "en",
+    "text": "Reminder to move the user table from the old server to PostgreSQL before the end of the sprint.",
+    "terms": [
+      "PostgreSQL"
+    ]
+  },
+  {
+    "id": "en-004",
+    "language": "en",
+    "text": "ChatGPT wrote the first draft of the onboarding email, but I rewrote most of it.",
+    "terms": [
+      "ChatGPT"
+    ]
+  },
+  {
+    "id": "en-005",
+    "language": "en",
+    "text": "We should convert the remaining scripts to TypeScript so the build catches these errors earlier.",
+    "terms": [
+      "TypeScript"
+    ]
+  },
+  {
+    "id": "en-006",
+    "language": "en",
+    "text": "JavaScript fatigue is real, but the new bundler finally made our setup feel simple again.",
+    "terms": [
+      "JavaScript"
+    ]
+  },
+  {
+    "id": "en-007",
+    "language": "en",
+    "text": "I recorded a short demo for YouTube showing how dictation works inside Visual Studio Code.",
+    "terms": [
+      "YouTube",
+      "Visual Studio Code"
+    ]
+  },
+  {
+    "id": "en-008",
+    "language": "en",
+    "text": "Please share the launch post on LinkedIn tomorrow morning and tag the whole team.",
+    "terms": [
+      "LinkedIn"
+    ]
+  },
+  {
+    "id": "en-009",
+    "language": "en",
+    "text": "PowerPoint keeps crashing when I paste the charts, so I'll send the deck as a PDF instead.",
+    "terms": [
+      "PowerPoint"
+    ]
+  },
+  {
+    "id": "en-010",
+    "language": "en",
+    "text": "Send me the flight details on WhatsApp, my inbox is a complete mess today.",
+    "terms": [
+      "WhatsApp"
+    ]
+  },
+  {
+    "id": "en-011",
+    "language": "en",
+    "text": "iOS 19 changed how the keyboard extension gets microphone access, so we need a new permission prompt.",
+    "terms": [
+      "iOS"
+    ]
+  },
+  {
+    "id": "en-012",
+    "language": "en",
+    "text": "The beta now runs on macOS 14 and later, and the installer is about forty megabytes.",
+    "terms": [
+      "macOS"
+    ]
+  },
+  {
+    "id": "en-013",
+    "language": "en",
+    "text": "Does the split view layout still work on iPadOS, or did the latest update break it?",
+    "terms": [
+      "iPadOS"
+    ]
+  },
+  {
+    "id": "en-014",
+    "language": "en",
+    "text": "npm install fails on the build machine again, probably because of a stale lockfile.",
+    "terms": [
+      "npm"
+    ]
+  },
+  {
+    "id": "en-015",
+    "language": "en",
+    "text": "My photos stopped syncing to iCloud after the update, and storage says it's almost full.",
+    "terms": [
+      "iCloud"
+    ]
+  },
+  {
+    "id": "en-016",
+    "language": "en",
+    "text": "NVIDIA released new drivers last night, and the training job is suddenly twice as fast.",
+    "terms": [
+      "NVIDIA"
+    ]
+  },
+  {
+    "id": "en-017",
+    "language": "en",
+    "text": "AWS billing went up again this month, mostly from storage buckets nobody uses.",
+    "terms": [
+      "AWS"
+    ]
+  },
+  {
+    "id": "en-018",
+    "language": "en",
+    "text": "The API returns an error whenever the request body is missing the language field.",
+    "terms": [
+      "API"
+    ]
+  },
+  {
+    "id": "en-019",
+    "language": "en",
+    "text": "JSON parsing is the slowest step in the import, so profile it before optimizing anything else.",
+    "terms": [
+      "JSON"
+    ]
+  },
+  {
+    "id": "en-020",
+    "language": "en",
+    "text": "Can you write a quick SQL query that counts signups per country for last week?",
+    "terms": [
+      "SQL"
+    ]
+  },
+  {
+    "id": "en-021",
+    "language": "en",
+    "text": "IKEA delivered the desks this morning, so the office should be ready by Friday.",
+    "terms": [
+      "IKEA"
+    ]
+  },
+  {
+    "id": "en-022",
+    "language": "en",
+    "text": "Wispr sent a follow-up email asking whether we want to talk about a partnership.",
+    "terms": [
+      "Wispr"
+    ]
+  },
+  {
+    "id": "en-023",
+    "language": "en",
+    "text": "I took a Lyft to the airport because the train was cancelled again.",
+    "terms": [
+      "Lyft"
+    ]
+  },
+  {
+    "id": "en-024",
+    "language": "en",
+    "text": "Tumblr was where I posted all my design experiments back in college.",
+    "terms": [
+      "Tumblr"
+    ]
+  },
+  {
+    "id": "en-025",
+    "language": "en",
+    "text": "Flickr still has the best archive of old product photos, so check their public collection.",
+    "terms": [
+      "Flickr"
+    ]
+  },
+  {
+    "id": "en-026",
+    "language": "en",
+    "text": "We hired an illustrator on Fiverr for the blog headers, and the results look great.",
+    "terms": [
+      "Fiverr"
+    ]
+  },
+  {
+    "id": "en-027",
+    "language": "en",
+    "text": "Krisp removes background noise on calls, but it might interfere with our microphone test.",
+    "terms": [
+      "Krisp"
+    ]
+  },
+  {
+    "id": "en-028",
+    "language": "en",
+    "text": "Wispr Flow has a new pricing tier, so update the comparison table on the site.",
+    "terms": [
+      "Wispr Flow"
+    ]
+  },
+  {
+    "id": "en-029",
+    "language": "en",
+    "text": "Claude Code fixed the flaky test in about two minutes, which honestly surprised me.",
+    "terms": [
+      "Claude Code"
+    ]
+  },
+  {
+    "id": "en-030",
+    "language": "en",
+    "text": "Open the project in Visual Studio Code and run the setup script from the terminal.",
+    "terms": [
+      "Visual Studio Code"
+    ]
+  },
+  {
+    "id": "en-031",
+    "language": "en",
+    "text": "Google Docs keeps suggesting weird corrections, so I turned off smart compose for now.",
+    "terms": [
+      "Google Docs"
+    ]
+  },
+  {
+    "id": "en-032",
+    "language": "en",
+    "text": "Upload the converted model weights to Hugging Face and pin the commit in the manifest.",
+    "terms": [
+      "Hugging Face"
+    ]
+  },
+  {
+    "id": "en-033",
+    "language": "en",
+    "text": "Fluid Speech Pro handled the Danish test clips much better than I expected.",
+    "terms": [
+      "Fluid Speech Pro"
+    ]
+  },
+  {
+    "id": "en-034",
+    "language": "en",
+    "text": "The App Store review took three days this time, which is faster than last month.",
+    "terms": [
+      "App Store"
+    ]
+  },
+  {
+    "id": "en-035",
+    "language": "en",
+    "text": "Whisper still hallucinates on silent audio, so keep the voice activity check enabled.",
+    "terms": [
+      "Whisper"
+    ]
+  },
+  {
+    "id": "en-036",
+    "language": "en",
+    "text": "Parakeet is fast enough for live dictation, even on the older laptops.",
+    "terms": [
+      "Parakeet"
+    ]
+  },
+  {
+    "id": "en-037",
+    "language": "en",
+    "text": "Notion has the meeting notes from Tuesday, I'll link them in the channel.",
+    "terms": [
+      "Notion"
+    ]
+  },
+  {
+    "id": "en-038",
+    "language": "en",
+    "text": "Figma is down again, so the design review moves to tomorrow at ten.",
+    "terms": [
+      "Figma"
+    ]
+  },
+  {
+    "id": "en-039",
+    "language": "en",
+    "text": "Vercel deployed the preview automatically, here is the link for the landing page changes.",
+    "terms": [
+      "Vercel"
+    ]
+  },
+  {
+    "id": "en-040",
+    "language": "en",
+    "text": "Shopify sent another payout this morning, please add it to the bookkeeping sheet.",
+    "terms": [
+      "Shopify"
+    ]
+  },
+  {
+    "id": "en-041",
+    "language": "en",
+    "text": "Repodo needs a short case study for the website, can you draft one this week?",
+    "terms": [
+      "Repodo"
+    ]
+  },
+  {
+    "id": "en-042",
+    "language": "en",
+    "text": "Codictate now transcribes files as well, so you can drop a recording onto the window.",
+    "terms": [
+      "Codictate"
+    ]
+  },
+  {
+    "id": "en-043",
+    "language": "en",
+    "text": "Codiclens found the old invoice instantly when I searched for the client's name.",
+    "terms": [
+      "Codiclens"
+    ]
+  },
+  {
+    "id": "en-044",
+    "language": "en",
+    "text": "Codicstack is the umbrella for all three apps, so the footer should link there.",
+    "terms": [
+      "Codicstack"
+    ]
+  },
+  {
+    "id": "en-045",
+    "language": "en",
+    "text": "CodicOS is still a research project, so please don't mention it in public yet.",
+    "terms": [
+      "CodicOS"
+    ]
+  },
+  {
+    "id": "en-046",
+    "language": "en",
+    "text": "Koffeelab orders spiked over the weekend, so let's restock the light roast early.",
+    "terms": [
+      "Koffeelab"
+    ]
+  },
+  {
+    "id": "en-047",
+    "language": "en",
+    "text": "Postflare scheduled all five videos for next week without a single error.",
+    "terms": [
+      "Postflare"
+    ]
+  },
+  {
+    "id": "en-048",
+    "language": "en",
+    "text": "Let's move the benchmark scripts from JavaScript to TypeScript and publish the package on npm.",
+    "terms": [
+      "JavaScript",
+      "TypeScript",
+      "npm"
+    ]
+  },
+  {
+    "id": "en-049",
+    "language": "en",
+    "text": "The keyboard crashes on my iPhone when I switch apps quickly, can you reproduce it on iOS?",
+    "terms": [
+      "iPhone",
+      "iOS"
+    ]
+  },
+  {
+    "id": "en-050",
+    "language": "en",
+    "text": "I asked ChatGPT and Claude Code the same question, and only one of them got the API right.",
+    "terms": [
+      "ChatGPT",
+      "Claude Code",
+      "API"
+    ]
+  },
+  {
+    "id": "en-051",
+    "language": "en",
+    "text": "Note to self: rotate the secret key for the payments API.",
+    "terms": [
+      "API"
+    ]
+  },
+  {
+    "id": "en-052",
+    "language": "en",
+    "text": "We still pay for GitHub, Figma and Notion, but nobody has opened Notion in months.",
+    "terms": [
+      "GitHub",
+      "Figma",
+      "Notion",
+      "Notion"
+    ]
+  },
+  {
+    "id": "en-053",
+    "language": "en",
+    "text": "The new laptop has a much better GPU, so local transcription feels instant now.",
+    "terms": [
+      "GPU"
+    ]
+  },
+  {
+    "id": "en-054",
+    "language": "en",
+    "text": "Our database bill dropped after we moved from the managed service to plain PostgreSQL.",
+    "terms": [
+      "PostgreSQL"
+    ]
+  },
+  {
+    "id": "en-055",
+    "language": "en",
+    "text": "I'll walk you through the reporting queries tomorrow, they're all written in plain SQL.",
+    "terms": [
+      "SQL"
+    ]
+  },
+  {
+    "id": "en-056",
+    "language": "en",
+    "text": "Here's the plan for Friday: record the demo, cut it down, and upload it to YouTube.",
+    "terms": [
+      "YouTube"
+    ]
+  },
+  {
+    "id": "en-057",
+    "language": "en",
+    "text": "Thanks for the intro, I just sent you a connection request on LinkedIn.",
+    "terms": [
+      "LinkedIn"
+    ]
+  },
+  {
+    "id": "en-058",
+    "language": "en",
+    "text": "The client wants the quarterly numbers as slides, so I'll build the deck in PowerPoint.",
+    "terms": [
+      "PowerPoint"
+    ]
+  },
+  {
+    "id": "en-059",
+    "language": "en",
+    "text": "My parents finally moved the family group chat to WhatsApp.",
+    "terms": [
+      "WhatsApp"
+    ]
+  },
+  {
+    "id": "en-060",
+    "language": "en",
+    "text": "The dictation shortcut conflicts with a system shortcut on macOS.",
+    "terms": [
+      "macOS"
+    ]
+  },
+  {
+    "id": "en-061",
+    "language": "en",
+    "text": "Nobody on the team has tested the latest build on iPadOS.",
+    "terms": [
+      "iPadOS"
+    ]
+  },
+  {
+    "id": "en-062",
+    "language": "en",
+    "text": "Turn off the duplicate backup, everything on this laptop already goes to iCloud.",
+    "terms": [
+      "iCloud"
+    ]
+  },
+  {
+    "id": "en-063",
+    "language": "en",
+    "text": "Most of our training budget this year goes straight to NVIDIA.",
+    "terms": [
+      "NVIDIA"
+    ]
+  },
+  {
+    "id": "en-064",
+    "language": "en",
+    "text": "Move the staging database to AWS and shut down the old server by Monday.",
+    "terms": [
+      "AWS"
+    ]
+  },
+  {
+    "id": "en-065",
+    "language": "en",
+    "text": "Pick up two more shelves at IKEA on the way home, the small white ones.",
+    "terms": [
+      "IKEA"
+    ]
+  },
+  {
+    "id": "en-066",
+    "language": "en",
+    "text": "Our biggest competitor in the dictation space is probably Wispr.",
+    "terms": [
+      "Wispr"
+    ]
+  },
+  {
+    "id": "en-067",
+    "language": "en",
+    "text": "If the train is late again tomorrow, I'll just grab a Lyft.",
+    "terms": [
+      "Lyft"
+    ]
+  },
+  {
+    "id": "en-068",
+    "language": "en",
+    "text": "Old posts from Tumblr still bring traffic to my portfolio, which surprises me every month.",
+    "terms": [
+      "Tumblr"
+    ]
+  },
+  {
+    "id": "en-069",
+    "language": "en",
+    "text": "Credit the photographer and link the original image on Flickr.",
+    "terms": [
+      "Flickr"
+    ]
+  },
+  {
+    "id": "en-070",
+    "language": "en",
+    "text": "If we need a voice-over quickly, let's look for someone on Fiverr.",
+    "terms": [
+      "Fiverr"
+    ]
+  },
+  {
+    "id": "en-071",
+    "language": "en",
+    "text": "The echo on yesterday's call disappeared once I switched on Krisp.",
+    "terms": [
+      "Krisp"
+    ]
+  },
+  {
+    "id": "en-072",
+    "language": "en",
+    "text": "Our onboarding copy should explain why we're cheaper than Wispr Flow.",
+    "terms": [
+      "Wispr Flow"
+    ]
+  },
+  {
+    "id": "en-073",
+    "language": "en",
+    "text": "Most of this refactor was written with Claude Code.",
+    "terms": [
+      "Claude Code"
+    ]
+  },
+  {
+    "id": "en-074",
+    "language": "en",
+    "text": "My default editor for everything these days is Visual Studio Code.",
+    "terms": [
+      "Visual Studio Code"
+    ]
+  },
+  {
+    "id": "en-075",
+    "language": "en",
+    "text": "I left comments on the proposal in Google Docs.",
+    "terms": [
+      "Google Docs"
+    ]
+  },
+  {
+    "id": "en-076",
+    "language": "en",
+    "text": "Please download the new Danish evaluation set from Hugging Face.",
+    "terms": [
+      "Hugging Face"
+    ]
+  },
+  {
+    "id": "en-077",
+    "language": "en",
+    "text": "The default English model in the next release will be Fluid Speech Pro.",
+    "terms": [
+      "Fluid Speech Pro"
+    ]
+  },
+  {
+    "id": "en-078",
+    "language": "en",
+    "text": "Submit the iPhone build to the App Store tonight so the review starts tomorrow.",
+    "terms": [
+      "iPhone",
+      "App Store"
+    ]
+  },
+  {
+    "id": "en-079",
+    "language": "en",
+    "text": "Switching from Whisper to Parakeet cut the latency in half on my machine.",
+    "terms": [
+      "Whisper",
+      "Parakeet"
+    ]
+  },
+  {
+    "id": "en-080",
+    "language": "en",
+    "text": "If anything breaks over the weekend, just ping me on Slack.",
+    "terms": [
+      "Slack"
+    ]
+  },
+  {
+    "id": "en-081",
+    "language": "en",
+    "text": "The landing page builds fine locally but fails on Vercel with a memory error.",
+    "terms": [
+      "Vercel"
+    ]
+  },
+  {
+    "id": "en-082",
+    "language": "en",
+    "text": "The new Koffeelab web store runs entirely on Shopify.",
+    "terms": [
+      "Koffeelab",
+      "Shopify"
+    ]
+  },
+  {
+    "id": "en-083",
+    "language": "en",
+    "text": "Tomorrow's call with the accountant is about pricing for Repodo.",
+    "terms": [
+      "Repodo"
+    ]
+  },
+  {
+    "id": "en-084",
+    "language": "en",
+    "text": "Most of my emails these days are dictated with Codictate.",
+    "terms": [
+      "Codictate"
+    ]
+  },
+  {
+    "id": "en-085",
+    "language": "en",
+    "text": "Searching my notes by meaning is the best part of Codiclens.",
+    "terms": [
+      "Codiclens"
+    ]
+  },
+  {
+    "id": "en-086",
+    "language": "en",
+    "text": "Every app on the site now links back to Codicstack.",
+    "terms": [
+      "Codicstack"
+    ]
+  },
+  {
+    "id": "en-087",
+    "language": "en",
+    "text": "I spent the whole evening sketching window ideas for CodicOS.",
+    "terms": [
+      "CodicOS"
+    ]
+  },
+  {
+    "id": "en-088",
+    "language": "en",
+    "text": "All social posts this month go out through Postflare.",
+    "terms": [
+      "Postflare"
+    ]
+  },
+  {
+    "id": "en-089",
+    "language": "en",
+    "text": "Remind me to update the OpenAI key in the server config tomorrow.",
+    "terms": [
+      "OpenAI"
+    ]
+  },
+  {
+    "id": "en-090",
+    "language": "en",
+    "text": "Edda is the best Danish model in the catalog, but it's slow on older machines.",
+    "terms": [
+      "Edda"
+    ]
+  },
+  {
+    "id": "en-091",
+    "language": "en",
+    "text": "Compare hviske and Edda on the Danish meeting clips before Friday.",
+    "terms": [
+      "hviske",
+      "Edda"
+    ]
+  },
+  {
+    "id": "en-092",
+    "language": "en",
+    "text": "The smallest Danish model we ship right now is ekko.",
+    "terms": [
+      "ekko"
+    ]
+  },
+  {
+    "id": "en-093",
+    "language": "en",
+    "text": "Write a short changelog for Codictate and mention that ekko is now on Android.",
+    "terms": [
+      "Codictate",
+      "ekko"
+    ]
+  },
+  {
+    "id": "en-094",
+    "language": "en",
+    "text": "For the Danish podcast episode, I got the cleanest transcript from hviske.",
+    "terms": [
+      "hviske"
+    ]
+  },
+  {
+    "id": "en-095",
+    "language": "en",
+    "text": "The summarization feature in the old prototype still depends on OpenAI.",
+    "terms": [
+      "OpenAI"
+    ]
+  },
+  {
+    "id": "en-096",
+    "language": "en",
+    "text": "TypeScript errors are blocking the deploy on Vercel, so I'll fix them before pushing to GitHub.",
+    "terms": [
+      "TypeScript",
+      "Vercel",
+      "GitHub"
+    ]
+  },
+  {
+    "id": "en-097",
+    "language": "en",
+    "text": "PostgreSQL backups run every night, and the job writes a short summary as JSON.",
+    "terms": [
+      "PostgreSQL",
+      "JSON"
+    ]
+  },
+  {
+    "id": "en-098",
+    "language": "en",
+    "text": "WhatsApp is blocked on the office network, so use Slack for anything urgent.",
+    "terms": [
+      "WhatsApp",
+      "Slack"
+    ]
+  },
+  {
+    "id": "en-099",
+    "language": "en",
+    "text": "iCloud keeps asking for my password, and the photos won't sync to my iPhone.",
+    "terms": [
+      "iCloud",
+      "iPhone"
+    ]
+  },
+  {
+    "id": "en-100",
+    "language": "en",
+    "text": "Transcription on this laptop is slow because the model never touches the GPU.",
+    "terms": [
+      "GPU"
+    ]
+  },
+  {
+    "id": "en-101",
+    "language": "en",
+    "text": "Lyft prices were crazy after the conference, so we walked back to the hotel.",
+    "terms": [
+      "Lyft"
+    ]
+  },
+  {
+    "id": "en-102",
+    "language": "en",
+    "text": "Can someone export the archive before we close the old account on Tumblr?",
+    "terms": [
+      "Tumblr"
+    ]
+  },
+  {
+    "id": "en-103",
+    "language": "en",
+    "text": "I found a great photo of the harbor on Flickr with an open license, so let's use it.",
+    "terms": [
+      "Flickr"
+    ]
+  },
+  {
+    "id": "en-104",
+    "language": "en",
+    "text": "Fiverr has plenty of voice actors, but test a few before you pay anyone.",
+    "terms": [
+      "Fiverr"
+    ]
+  },
+  {
+    "id": "en-105",
+    "language": "en",
+    "text": "Please turn off Krisp before the benchmark, otherwise it filters the test audio.",
+    "terms": [
+      "Krisp"
+    ]
+  },
+  {
+    "id": "en-106",
+    "language": "en",
+    "text": "The team at Wispr just shipped an Android app, according to their newsletter.",
+    "terms": [
+      "Wispr"
+    ]
+  },
+  {
+    "id": "en-107",
+    "language": "en",
+    "text": "Hugging Face is down, so draft the model card in Google Docs and publish it tonight.",
+    "terms": [
+      "Hugging Face",
+      "Google Docs"
+    ]
+  },
+  {
+    "id": "en-108",
+    "language": "en",
+    "text": "Our keyboard app was finally approved on the App Store.",
+    "terms": [
+      "App Store"
+    ]
+  },
+  {
+    "id": "en-109",
+    "language": "en",
+    "text": "We could sell coffee subscriptions through Shopify instead of building our own checkout.",
+    "terms": [
+      "Shopify"
+    ]
+  },
+  {
+    "id": "en-110",
+    "language": "en",
+    "text": "The browser extension is still written in plain JavaScript.",
+    "terms": [
+      "JavaScript"
+    ]
+  },
+  {
+    "id": "da-001",
+    "language": "da",
+    "text": "Husk at betale fakturaen via MobilePay inden fredag, ellers kommer der et rykkergebyr.",
+    "terms": [
+      "MobilePay"
+    ]
+  },
+  {
+    "id": "da-002",
+    "language": "da",
+    "text": "MobilePay virker ikke på min nye telefon, så jeg overfører pengene via netbank i stedet.",
+    "terms": [
+      "MobilePay"
+    ]
+  },
+  {
+    "id": "da-003",
+    "language": "da",
+    "text": "Jeg skylder dig stadig for frokosten, så jeg sender lige pengene på MobilePay.",
+    "terms": [
+      "MobilePay"
+    ]
+  },
+  {
+    "id": "da-004",
+    "language": "da",
+    "text": "MitID-appen kræver en opdatering, før jeg kan logge ind i netbanken.",
+    "terms": [
+      "MitID"
+    ]
+  },
+  {
+    "id": "da-005",
+    "language": "da",
+    "text": "Jeg kan ikke underskrive lånepapirerne, fordi jeg har glemt adgangskoden til MitID.",
+    "terms": [
+      "MitID"
+    ]
+  },
+  {
+    "id": "da-006",
+    "language": "da",
+    "text": "Log ind med MitID og hent årsopgørelsen, inden vi mødes med revisoren.",
+    "terms": [
+      "MitID"
+    ]
+  },
+  {
+    "id": "da-007",
+    "language": "da",
+    "text": "Der ligger et brev fra kommunen i e-Boks, kan du kigge på det i aften?",
+    "terms": [
+      "e-Boks"
+    ]
+  },
+  {
+    "id": "da-008",
+    "language": "da",
+    "text": "Lønsedlen for december er endnu ikke kommet i e-Boks.",
+    "terms": [
+      "e-Boks"
+    ]
+  },
+  {
+    "id": "da-009",
+    "language": "da",
+    "text": "Jeg har flyttet min opsparing fra Nordea til en bank med lavere gebyrer.",
+    "terms": [
+      "Nordea"
+    ]
+  },
+  {
+    "id": "da-010",
+    "language": "da",
+    "text": "Nordea har lukket filialen i byen, så nu skal alt klares online.",
+    "terms": [
+      "Nordea"
+    ]
+  },
+  {
+    "id": "da-011",
+    "language": "da",
+    "text": "Ring og book et møde om boliglånet hos Nordea.",
+    "terms": [
+      "Nordea"
+    ]
+  },
+  {
+    "id": "da-012",
+    "language": "da",
+    "text": "Netto har tilbud på kaffe i denne uge, så køb gerne et par poser.",
+    "terms": [
+      "Netto"
+    ]
+  },
+  {
+    "id": "da-013",
+    "language": "da",
+    "text": "Hent mælk og rugbrød i Netto på vej hjem fra arbejde.",
+    "terms": [
+      "Netto"
+    ]
+  },
+  {
+    "id": "da-014",
+    "language": "da",
+    "text": "Vi mangler bananer, havregryn og toiletpapir, så jeg smutter lige ned i Netto.",
+    "terms": [
+      "Netto"
+    ]
+  },
+  {
+    "id": "da-015",
+    "language": "da",
+    "text": "DSB har aflyst mit tog til Aarhus, så jeg kommer nok en time for sent.",
+    "terms": [
+      "DSB"
+    ]
+  },
+  {
+    "id": "da-016",
+    "language": "da",
+    "text": "Kan du tjekke, om DSB melder om forsinkelser på Kystbanen i morgen tidlig?",
+    "terms": [
+      "DSB"
+    ]
+  },
+  {
+    "id": "da-017",
+    "language": "da",
+    "text": "Togbilletterne til konferencen i Odense er købt hos DSB.",
+    "terms": [
+      "DSB"
+    ]
+  },
+  {
+    "id": "da-018",
+    "language": "da",
+    "text": "Rejseplanen siger, at bussen kommer om fire minutter, men jeg kan ikke se den.",
+    "terms": [
+      "Rejseplanen"
+    ]
+  },
+  {
+    "id": "da-019",
+    "language": "da",
+    "text": "Slå lige ruten op i Rejseplanen, før vi går.",
+    "terms": [
+      "Rejseplanen"
+    ]
+  },
+  {
+    "id": "da-020",
+    "language": "da",
+    "text": "Den hurtigste forbindelse til lufthavnen fandt jeg på Rejseplanen.",
+    "terms": [
+      "Rejseplanen"
+    ]
+  },
+  {
+    "id": "da-021",
+    "language": "da",
+    "text": "Danske Bank har sendt et nyt kort, som skal aktiveres inden udgangen af måneden.",
+    "terms": [
+      "Danske Bank"
+    ]
+  },
+  {
+    "id": "da-022",
+    "language": "da",
+    "text": "Overfør lønnen til kontoen i Danske Bank og sæt resten ind på opsparingen.",
+    "terms": [
+      "Danske Bank"
+    ]
+  },
+  {
+    "id": "da-023",
+    "language": "da",
+    "text": "Vi har fået et godt tilbud på en erhvervskonto fra Danske Bank.",
+    "terms": [
+      "Danske Bank"
+    ]
+  },
+  {
+    "id": "da-024",
+    "language": "da",
+    "text": "Dinero viser, at alle bilag for oktober er bogført, så momsen kan indberettes i morgen.",
+    "terms": [
+      "Dinero"
+    ]
+  },
+  {
+    "id": "da-025",
+    "language": "da",
+    "text": "Upload kvitteringerne til Dinero, så revisoren kan se dem.",
+    "terms": [
+      "Dinero"
+    ]
+  },
+  {
+    "id": "da-026",
+    "language": "da",
+    "text": "Husk at sende fakturaen til kunden direkte fra Dinero.",
+    "terms": [
+      "Dinero"
+    ]
+  },
+  {
+    "id": "da-027",
+    "language": "da",
+    "text": "Kan du pushe ændringerne til GitHub, inden du går hjem i dag?",
+    "terms": [
+      "GitHub"
+    ]
+  },
+  {
+    "id": "da-028",
+    "language": "da",
+    "text": "Jeg har spurgt ChatGPT om formuleringen, men den lyder stadig lidt stiv.",
+    "terms": [
+      "ChatGPT"
+    ]
+  },
+  {
+    "id": "da-029",
+    "language": "da",
+    "text": "Codictate understøtter nu dansk diktering med Edda, og resultatet er overraskende godt.",
+    "terms": [
+      "Codictate",
+      "Edda"
+    ]
+  },
+  {
+    "id": "da-030",
+    "language": "da",
+    "text": "Edda er langsommere end de andre modeller, men den staver danske navne bedre.",
+    "terms": [
+      "Edda"
+    ]
+  },
+  {
+    "id": "da-031",
+    "language": "da",
+    "text": "Prøv at transskribere mødet med hviske og sammenlign resultatet med ekko.",
+    "terms": [
+      "hviske",
+      "ekko"
+    ]
+  },
+  {
+    "id": "da-032",
+    "language": "da",
+    "text": "Den mindste danske model i appen er ekko, og den kører fint på en iPhone.",
+    "terms": [
+      "ekko",
+      "iPhone"
+    ]
+  },
+  {
+    "id": "da-033",
+    "language": "da",
+    "text": "Til lange danske interviews bruger jeg som regel hviske.",
+    "terms": [
+      "hviske"
+    ]
+  },
+  {
+    "id": "da-034",
+    "language": "da",
+    "text": "Codiclens fandt kontrakten på to sekunder, selvom jeg kun kunne huske kundens by.",
+    "terms": [
+      "Codiclens"
+    ]
+  },
+  {
+    "id": "da-035",
+    "language": "da",
+    "text": "Send lige linket til Codicstack til Mikkel, han vil gerne se de tre apps.",
+    "terms": [
+      "Codicstack"
+    ]
+  },
+  {
+    "id": "da-036",
+    "language": "da",
+    "text": "Koffeelab har fået en stor ordre fra et kontor i København.",
+    "terms": [
+      "Koffeelab"
+    ]
+  },
+  {
+    "id": "da-037",
+    "language": "da",
+    "text": "Husk at lave et udkast til nyhedsbrevet for Repodo inden mødet på torsdag.",
+    "terms": [
+      "Repodo"
+    ]
+  },
+  {
+    "id": "da-038",
+    "language": "da",
+    "text": "Planlæg videoerne i Postflare, så de bliver udgivet på LinkedIn og YouTube tirsdag morgen.",
+    "terms": [
+      "Postflare",
+      "LinkedIn",
+      "YouTube"
+    ]
+  },
+  {
+    "id": "da-039",
+    "language": "da",
+    "text": "Jeg har skrevet nogle noter om vinduesstyring til CodicOS, men de er ikke færdige endnu.",
+    "terms": [
+      "CodicOS"
+    ]
+  },
+  {
+    "id": "da-040",
+    "language": "da",
+    "text": "Opdateringen til iOS har ødelagt tastaturet, så vi skal have en ny version ud hurtigt.",
+    "terms": [
+      "iOS"
+    ]
+  },
+  {
+    "id": "da-041",
+    "language": "da",
+    "text": "Byg den nye version til macOS og læg den op på hjemmesiden i aften.",
+    "terms": [
+      "macOS"
+    ]
+  },
+  {
+    "id": "da-042",
+    "language": "da",
+    "text": "Har nogen testet appen på iPadOS, eller skal jeg gøre det i morgen?",
+    "terms": [
+      "iPadOS"
+    ]
+  },
+  {
+    "id": "da-043",
+    "language": "da",
+    "text": "Lav et hurtigt udtræk med SQL og send tallene til økonomiafdelingen.",
+    "terms": [
+      "SQL"
+    ]
+  },
+  {
+    "id": "da-044",
+    "language": "da",
+    "text": "API-nøglen er udløbet, så ingen af integrationerne virker lige nu.",
+    "terms": [
+      "API"
+    ]
+  },
+  {
+    "id": "da-045",
+    "language": "da",
+    "text": "Gem indstillingerne som JSON, så vi kan læse dem ind igen efter opdateringen.",
+    "terms": [
+      "JSON"
+    ]
+  },
+  {
+    "id": "da-046",
+    "language": "da",
+    "text": "Den store model kræver en GPU med mindst seksten gigabyte hukommelse.",
+    "terms": [
+      "GPU"
+    ]
+  },
+  {
+    "id": "da-047",
+    "language": "da",
+    "text": "Vi har brugt alt for mange penge på AWS i denne måned, så lad os rydde op.",
+    "terms": [
+      "AWS"
+    ]
+  },
+  {
+    "id": "da-048",
+    "language": "da",
+    "text": "Jeg købte reolen i IKEA, men der mangler to skruer i pakken.",
+    "terms": [
+      "IKEA"
+    ]
+  },
+  {
+    "id": "da-049",
+    "language": "da",
+    "text": "Skriv beskeden i Slack i stedet for en mail, så alle kan se svaret.",
+    "terms": [
+      "Slack"
+    ]
+  },
+  {
+    "id": "da-050",
+    "language": "da",
+    "text": "Referatet fra mødet ligger i Notion, hvis du vil læse det igennem.",
+    "terms": [
+      "Notion"
+    ]
+  },
+  {
+    "id": "da-051",
+    "language": "da",
+    "text": "Designet til forsiden er klar i Figma, så du kan begynde at bygge det.",
+    "terms": [
+      "Figma"
+    ]
+  },
+  {
+    "id": "da-052",
+    "language": "da",
+    "text": "Whisper laver stadig fejl på danske stednavne, især når lydkvaliteten er dårlig.",
+    "terms": [
+      "Whisper"
+    ]
+  },
+  {
+    "id": "da-053",
+    "language": "da",
+    "text": "Parakeet er hurtig nok til diktering i realtid, men den er ikke lige så god til dansk som Edda.",
+    "terms": [
+      "Parakeet",
+      "Edda"
+    ]
+  },
+  {
+    "id": "da-054",
+    "language": "da",
+    "text": "Fluid Speech Pro skal trænes på danske og svenske sætninger, før vi tester den igen.",
+    "terms": [
+      "Fluid Speech Pro"
+    ]
+  },
+  {
+    "id": "da-055",
+    "language": "da",
+    "text": "Spørg lige Claude Code, om den kan rette den test, der fejler.",
+    "terms": [
+      "Claude Code"
+    ]
+  },
+  {
+    "id": "da-056",
+    "language": "da",
+    "text": "Vores største konkurrent inden for diktering er nok Wispr Flow.",
+    "terms": [
+      "Wispr Flow"
+    ]
+  },
+  {
+    "id": "da-057",
+    "language": "da",
+    "text": "Kan du lave præsentationen i PowerPoint, så sender jeg dig tallene i aften?",
+    "terms": [
+      "PowerPoint"
+    ]
+  },
+  {
+    "id": "da-058",
+    "language": "da",
+    "text": "NVIDIA-aktien steg igen i dag, og alle på kontoret taler om det.",
+    "terms": [
+      "NVIDIA"
+    ]
+  },
+  {
+    "id": "da-059",
+    "language": "da",
+    "text": "Tjek lige din e-Boks, der er kommet en ny besked fra Skat.",
+    "terms": [
+      "e-Boks"
+    ]
+  },
+  {
+    "id": "da-060",
+    "language": "da",
+    "text": "Installer pakken med npm, og kør derefter testene igen.",
+    "terms": [
+      "npm"
+    ]
+  }
+]

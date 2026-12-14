@@ -30,12 +30,14 @@ import {
   UNMEASURED_RATE,
   type CompletedModelDatasetResult,
   type AdapterSeam,
+  type TermTestSample,
   type UtteranceResult,
 } from "./runner";
 import type { SampleRange } from "./sample-cursor";
 import type { ManifestEntry } from "../scripts/build-manifests";
 import {
   buildRunPlan,
+  isSampleMeasurementV2,
   pooledSpeed,
   uniqueInOrder,
   type RunPlan,
@@ -1057,3 +1059,47 @@ class StopSession extends Error {
 function basename(clipId: string): string {
   return clipId.slice(clipId.lastIndexOf("/") + 1);
 }
+
+describe("measureClips: recordHypothesis, for the Term Test", () => {
+  test("off by default: a publication Sample carries no transcript", async () => {
+    const pool = danishPool(6);
+    const outcome = await measureClips({
+      plan: planOver(pool, 0, 3),
+      entriesByClipId: entriesByClipId(pool),
+      adapter: countingAdapter(),
+    });
+    for (const measured of outcome.samples) {
+      expect("hypothesis" in measured).toBe(false);
+    }
+  });
+
+  test("on: every Sample keeps its raw transcript, and a failure keeps an empty one", async () => {
+    const pool = danishPool(6);
+    let call = 0;
+    const adapter = countingAdapter((request) =>
+      ++call === 5
+        ? failedTranscription("engine_exited_nonzero", "large-v3-turbo-q5_0")
+        : { status: "ok", rawTranscript: `Heard ${request.audioPath}.` },
+    );
+    const outcome = await measureClips({
+      plan: planOver(pool, 0, 3),
+      entriesByClipId: entriesByClipId(pool),
+      adapter,
+      recordHypothesis: true,
+    });
+    const samples = outcome.samples as TermTestSample[];
+    // Three warmups, then three scored clips; the fifth call (second scored) failed.
+    expect(samples.map((sample) => sample.hypothesis)).toEqual([
+      `Heard ${pool[0].audioPath}.`,
+      `Heard ${pool[1].audioPath}.`,
+      `Heard ${pool[2].audioPath}.`,
+      `Heard ${pool[3].audioPath}.`,
+      "",
+      `Heard ${pool[5].audioPath}.`,
+    ]);
+    expect(samples[4].status).toBe("failed");
+    // Still a v2 Sample the contract accepts: the extra field is carried, not checked.
+    for (const sample of samples)
+      expect(isSampleMeasurementV2(sample)).toBe(true);
+  });
+});

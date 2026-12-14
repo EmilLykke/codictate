@@ -1,0 +1,273 @@
+{
+  "version": 1,
+  "seed": 116,
+  "unseenFraction": 0.25,
+  "terms": [
+    {
+      "term": "OpenAI",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "GitHub",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "PostgreSQL",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "ChatGPT",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "TypeScript",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "JavaScript",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "YouTube",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "LinkedIn",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "PowerPoint",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "WhatsApp",
+      "stratum": "inner-caps"
+    },
+    {
+      "term": "iOS",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "macOS",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "iPadOS",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "npm",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "iCloud",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "iPhone",
+      "stratum": "lowercase-first"
+    },
+    {
+      "term": "NVIDIA",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "AWS",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "API",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "GPU",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "JSON",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "SQL",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "IKEA",
+      "stratum": "all-caps"
+    },
+    {
+      "term": "Wispr",
+      "stratum": "misspelling",
+      "forcedSeen": true
+    },
+    {
+      "term": "Lyft",
+      "stratum": "misspelling"
+    },
+    {
+      "term": "Tumblr",
+      "stratum": "misspelling"
+    },
+    {
+      "term": "Flickr",
+      "stratum": "misspelling"
+    },
+    {
+      "term": "Fiverr",
+      "stratum": "misspelling"
+    },
+    {
+      "term": "Krisp",
+      "stratum": "misspelling"
+    },
+    {
+      "term": "Wispr Flow",
+      "stratum": "multi-word",
+      "forcedSeen": true
+    },
+    {
+      "term": "Claude Code",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Visual Studio Code",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Google Docs",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Hugging Face",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Fluid Speech Pro",
+      "stratum": "multi-word",
+      "forcedSeen": true
+    },
+    {
+      "term": "App Store",
+      "stratum": "multi-word"
+    },
+    {
+      "term": "Whisper",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Parakeet",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Slack",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Notion",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Figma",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Vercel",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "Shopify",
+      "stratum": "capitalized"
+    },
+    {
+      "term": "MobilePay",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "MitID",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "e-Boks",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "Nordea",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "Netto",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "DSB",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "Rejseplanen",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "Danske Bank",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "Dinero",
+      "stratum": "danish-brand"
+    },
+    {
+      "term": "Repodo",
+      "stratum": "own"
+    },
+    {
+      "term": "Codictate",
+      "stratum": "own"
+    },
+    {
+      "term": "Codiclens",
+      "stratum": "own"
+    },
+    {
+      "term": "Codicstack",
+      "stratum": "own"
+    },
+    {
+      "term": "CodicOS",
+      "stratum": "own"
+    },
+    {
+      "term": "Koffeelab",
+      "stratum": "own"
+    },
+    {
+      "term": "Postflare",
+      "stratum": "own"
+    },
+    {
+      "term": "Edda",
+      "stratum": "own"
+    },
+    {
+      "term": "hviske",
+      "stratum": "own"
+    },
+    {
+      "term": "ekko",
+      "stratum": "own"
+    }
+  ],
+  "unseen": [
+    "JavaScript",
+    "PostgreSQL",
+    "YouTube",
+    "iOS",
+    "iPhone",
+    "AWS",
+    "SQL",
+    "Flickr",
+    "Claude Code",
+    "Notion",
+    "Slack",
+    "Danske Bank",
+    "MitID"
+  ]
+}

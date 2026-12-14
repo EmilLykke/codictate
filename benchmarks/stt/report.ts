@@ -82,6 +82,8 @@ const CONDITION_LABELS: Record<string, string> = {
   es_419: "Spanish",
   da_dk: "Danish",
   hu_hu: "Hungarian",
+  sv_se: "Swedish",
+  fi_fi: "Finnish",
 };
 
 /**

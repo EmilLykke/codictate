@@ -21,7 +21,9 @@ import { join } from "node:path";
 import {
   completedV2Records,
   incompleteV2Stages,
+  loadCoverage,
   loadV2Stages,
+  recordedRangesFromRun,
   reconciledContinuationCursor,
   unresumableV2Stages,
   v2DatasetCoverage,
@@ -341,5 +343,72 @@ describe("the scan validates plans with the contract's guard", () => {
     expect(stage.plan).not.toBeNull();
     expect(stage.plan!.orderedClipIds).toEqual(plan.orderedClipIds);
     expect(unresumableV2Stages(loadV2Stages(root))).toHaveLength(0);
+  });
+});
+
+describe("the termTest block of a Term Test run's stt.json", () => {
+  const termLeaf = (start: number, end: number) => ({
+    wer: 0.1,
+    referenceWords: 100,
+    meanRTF: 0.1,
+    peakRSS_MB: null,
+    utteranceCount: end - start,
+    failures: 0,
+    totalAudioSec: 10,
+    totalWallSec: 1,
+    sampleRange: {
+      startIndex: start,
+      endIndex: end,
+      manifestFingerprint: "100:0123456789abcdef",
+    },
+  });
+
+  test("feeds the cursor of the tree it lives in, like any other corpus", () => {
+    const ranges = recordedRangesFromRun("2026-12-14_10-00-00_terms", {
+      librispeech: {},
+      fleurs: {},
+      termTest: {
+        "en-v1": { crispasr: { "large-v3-turbo-q5_0": termLeaf(0, 40) } },
+      },
+    });
+    expect(ranges).toEqual([
+      {
+        runName: "2026-12-14_10-00-00_terms",
+        harness: "crispasr",
+        modelId: "large-v3-turbo-q5_0",
+        datasetKey: "en-v1",
+        utteranceCount: 40,
+        range: termLeaf(0, 40).sampleRange,
+      },
+    ]);
+  });
+
+  test("a run without one reads exactly as before", () => {
+    expect(
+      recordedRangesFromRun("2026-09-04_08-00-00_x", {
+        fleurs: {
+          da_dk: { crispasr: { "large-v3-turbo-q5_0": termLeaf(0, 5) } },
+        },
+      }).map((range) => range.datasetKey),
+    ).toEqual(["da_dk"]);
+  });
+
+  test("loadCoverage over a Term Test tree derives its cursor from the block", () => {
+    const root = makeResultsRoot();
+    const runDir = join(root, "2026-12-14_10-00-00_terms");
+    mkdirSync(runDir, { recursive: true });
+    writeFileSync(
+      join(runDir, "stt.json"),
+      JSON.stringify({
+        librispeech: {},
+        fleurs: {},
+        termTest: {
+          "da-v1": { crispasr: { "large-v3-turbo-q5_0": termLeaf(0, 12) } },
+        },
+      }),
+    );
+    const coverage = loadCoverage(root, { cache: false });
+    expect(coverage.knownDatasetKeys).toEqual(["da-v1"]);
+    expect(coverage.index.crispasr["large-v3-turbo-q5_0"]["da-v1"]).toBe(12);
   });
 });

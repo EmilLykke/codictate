@@ -291,6 +291,37 @@ describe("pooledV2Leaves", () => {
     expect(pooled.unplaceableBuckets).toHaveLength(1);
   });
 
+  test("a Term Test record has no v1 slot: unplaceable, never filed as FLEURS or LibriSpeech", () => {
+    // The Term Test's results tree is not a publication source (ADR-0016). If one of its
+    // records ever reached a pool, it must surface as unplaceable rather than land in a
+    // leaf the report and the website would render.
+    expect(v1DatasetLocation("termtest/en-v1")).toBeNull();
+    expect(v1DatasetLocation("termtest/da-v1-own")).toBeNull();
+    const termClips = Array.from(
+      { length: 8 },
+      (_, i) => `termtest/v1/en/en-${String(i + 1).padStart(3, "0")}.wav`,
+    );
+    const plan = buildRunPlan({
+      runId: "run-t/en-v1__crispasr__fluid-speech-pro-q4_k",
+      datasetId: "termtest/en-v1",
+      harness: CODICTATE_V2_HARNESS,
+      model: "fluid-speech-pro-q4_k",
+      consumableClipIds: termClips.slice(3),
+      warmupClipIds: termClips.slice(0, 3),
+      fromIndex: 0,
+      toIndex: 5,
+      createdAt: "2026-12-14T08:00:00.000Z",
+    });
+    const pooled = pooledV2Leaves([
+      recordFor(plan, {
+        sample: (clipId) => ({ ...sampleOf(clipId), hypothesis: "OpenAI" }),
+      }),
+    ]);
+    expect(pooled.leaves).toHaveLength(0);
+    expect(pooled.unplaceableBuckets).toHaveLength(1);
+    expect(pooled.unplaceableBuckets[0]).toContain("termtest/en-v1");
+  });
+
   test("CER is pooled for FLEURS and absent for LibriSpeech", () => {
     // LibriSpeech reference transcripts are already normalised upper-case ASCII, so a
     // character rate over them measures nothing - the same rule the runner applies.
