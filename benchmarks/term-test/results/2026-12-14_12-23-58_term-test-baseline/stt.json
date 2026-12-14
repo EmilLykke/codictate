@@ -1,0 +1,392 @@
+{
+  "description": "Term Test v1 baseline, TTS pools",
+  "hardware": {
+    "chip": "Apple M4 Max",
+    "ram": "36 GB",
+    "os": "macOS",
+    "osVersion": "27.2.1"
+  },
+  "runDate": "2026-12-14T12:30:47.993Z",
+  "config": {
+    "sampleSize": 107,
+    "sampleSizeBasis": "pooled-v2",
+    "warmupCount": 3,
+    "normalization": "whisper-basic",
+    "sampleSelection": {
+      "mode": "delta",
+      "requested": 200
+    }
+  },
+  "librispeech": {},
+  "fleurs": {},
+  "termTest": {
+    "da-v1": {
+      "crispasr": {
+        "edda-v0.2-q5_0": {
+          "wer": 0.09859154929577464,
+          "referenceWords": 710,
+          "wordErrors": 70,
+          "meanRTF": 0.14354770245167933,
+          "peakRSS_MB": {
+            "min": 989,
+            "avg": 990,
+            "max": 992
+          },
+          "utteranceCount": 57,
+          "failures": 0,
+          "speedV2": {
+            "responseMsPerAudioSec": 143.54770245167927,
+            "responseMs": 36242.923914999985,
+            "audioDurationSec": 252.48000000000002,
+            "wallRtf": 0.14354770245167928,
+            "medianResponseMs": 630.9806250000001,
+            "p90ResponseMs": 659.2150829999991,
+            "attemptedCount": 57,
+            "respondedCount": 57,
+            "speedExcludedCount": 0,
+            "missingDurationCount": 0,
+            "failureCount": 0,
+            "timeoutCount": 0,
+            "sampleCount": 57,
+            "inferenceRtf": null,
+            "inferenceMs": 0,
+            "inferenceAudioSec": 0,
+            "inferenceSampleCount": 0,
+            "inferenceSkippedCount": 57
+          },
+          "totalAudioSec": 252.48000000000002,
+          "totalWallSec": 36.242923915,
+          "sampleRange": {
+            "startIndex": 0,
+            "endIndex": 57,
+            "manifestFingerprint": "60:419abbe4d714d55f"
+          }
+        },
+        "fluid-speech-pro-q4_k": {
+          "wer": 0.13661971830985917,
+          "referenceWords": 710,
+          "wordErrors": 97,
+          "meanRTF": 0.011482513961501992,
+          "peakRSS_MB": {
+            "min": 101,
+            "avg": 102,
+            "max": 104
+          },
+          "utteranceCount": 57,
+          "failures": 0,
+          "speedV2": {
+            "responseMsPerAudioSec": 11.482513961501994,
+            "responseMs": 2899.1051250000237,
+            "audioDurationSec": 252.48000000000002,
+            "wallRtf": 0.011482513961501994,
+            "medianResponseMs": 50.38375000000087,
+            "p90ResponseMs": 58.60095900000306,
+            "attemptedCount": 57,
+            "respondedCount": 57,
+            "speedExcludedCount": 0,
+            "missingDurationCount": 0,
+            "failureCount": 0,
+            "timeoutCount": 0,
+            "sampleCount": 57,
+            "inferenceRtf": null,
+            "inferenceMs": 0,
+            "inferenceAudioSec": 0,
+            "inferenceSampleCount": 0,
+            "inferenceSkippedCount": 57
+          },
+          "totalAudioSec": 252.48000000000002,
+          "totalWallSec": 2.8991051250000233,
+          "sampleRange": {
+            "startIndex": 0,
+            "endIndex": 57,
+            "manifestFingerprint": "60:419abbe4d714d55f"
+          }
+        },
+        "large-v3-turbo-q5_0": {
+          "wer": 0.07887323943661972,
+          "referenceWords": 710,
+          "wordErrors": 56,
+          "meanRTF": 0.16717526074936626,
+          "peakRSS_MB": {
+            "min": 993,
+            "avg": 995,
+            "max": 996
+          },
+          "utteranceCount": 57,
+          "failures": 0,
+          "speedV2": {
+            "responseMsPerAudioSec": 167.1752607493663,
+            "responseMs": 42208.409834000006,
+            "audioDurationSec": 252.48000000000002,
+            "wallRtf": 0.16717526074936628,
+            "medianResponseMs": 716.6905000000042,
+            "p90ResponseMs": 838.9129589999939,
+            "attemptedCount": 57,
+            "respondedCount": 57,
+            "speedExcludedCount": 0,
+            "missingDurationCount": 0,
+            "failureCount": 0,
+            "timeoutCount": 0,
+            "sampleCount": 57,
+            "inferenceRtf": null,
+            "inferenceMs": 0,
+            "inferenceAudioSec": 0,
+            "inferenceSampleCount": 0,
+            "inferenceSkippedCount": 57
+          },
+          "totalAudioSec": 252.48000000000002,
+          "totalWallSec": 42.208409833999994,
+          "sampleRange": {
+            "startIndex": 0,
+            "endIndex": 57,
+            "manifestFingerprint": "60:419abbe4d714d55f"
+          }
+        },
+        "parakeet-tdt-0.6b-v3": {
+          "wer": 0.15211267605633802,
+          "referenceWords": 710,
+          "wordErrors": 108,
+          "meanRTF": 0.013856643924271012,
+          "peakRSS_MB": {
+            "min": 100,
+            "avg": 102,
+            "max": 104
+          },
+          "utteranceCount": 57,
+          "failures": 0,
+          "speedV2": {
+            "responseMsPerAudioSec": 13.856643924271012,
+            "responseMs": 3498.5254579999455,
+            "audioDurationSec": 252.48000000000002,
+            "wallRtf": 0.013856643924271012,
+            "medianResponseMs": 50.47879199999443,
+            "p90ResponseMs": 122.0623329999944,
+            "attemptedCount": 57,
+            "respondedCount": 57,
+            "speedExcludedCount": 0,
+            "missingDurationCount": 0,
+            "failureCount": 0,
+            "timeoutCount": 0,
+            "sampleCount": 57,
+            "inferenceRtf": null,
+            "inferenceMs": 0,
+            "inferenceAudioSec": 0,
+            "inferenceSampleCount": 0,
+            "inferenceSkippedCount": 57
+          },
+          "totalAudioSec": 252.48000000000002,
+          "totalWallSec": 3.4985254579999454,
+          "sampleRange": {
+            "startIndex": 0,
+            "endIndex": 57,
+            "manifestFingerprint": "60:419abbe4d714d55f"
+          }
+        }
+      }
+    },
+    "en-v1": {
+      "crispasr": {
+        "cohere-transcribe-2-nano-q8_0": {
+          "wer": 0.03589021815622801,
+          "referenceWords": 1421,
+          "wordErrors": 51,
+          "meanRTF": 0.08490929109718129,
+          "peakRSS_MB": {
+            "min": 778,
+            "avg": 784,
+            "max": 797
+          },
+          "utteranceCount": 107,
+          "failures": 0,
+          "speedV2": {
+            "responseMsPerAudioSec": 84.90929109718127,
+            "responseMs": 41449.31954200001,
+            "audioDurationSec": 488.16,
+            "wallRtf": 0.08490929109718126,
+            "medianResponseMs": 390.99225000001024,
+            "p90ResponseMs": 508.7517919999955,
+            "attemptedCount": 107,
+            "respondedCount": 107,
+            "speedExcludedCount": 0,
+            "missingDurationCount": 0,
+            "failureCount": 0,
+            "timeoutCount": 0,
+            "sampleCount": 107,
+            "inferenceRtf": null,
+            "inferenceMs": 0,
+            "inferenceAudioSec": 0,
+            "inferenceSampleCount": 0,
+            "inferenceSkippedCount": 107
+          },
+          "totalAudioSec": 488.16,
+          "totalWallSec": 41.44931954200002,
+          "sampleRange": {
+            "startIndex": 0,
+            "endIndex": 107,
+            "manifestFingerprint": "110:a752c48d7dc853a8"
+          }
+        },
+        "cohere-transcribe-2-q4_k": {
+          "wer": 0.03166783954961295,
+          "referenceWords": 1421,
+          "wordErrors": 45,
+          "meanRTF": 0.09867938534292059,
+          "peakRSS_MB": {
+            "min": 1506,
+            "avg": 1512,
+            "max": 1528
+          },
+          "utteranceCount": 107,
+          "failures": 0,
+          "speedV2": {
+            "responseMsPerAudioSec": 98.6793853429206,
+            "responseMs": 48171.328749000124,
+            "audioDurationSec": 488.16,
+            "wallRtf": 0.0986793853429206,
+            "medianResponseMs": 431.2415000000037,
+            "p90ResponseMs": 518.169332999998,
+            "attemptedCount": 107,
+            "respondedCount": 107,
+            "speedExcludedCount": 0,
+            "missingDurationCount": 0,
+            "failureCount": 0,
+            "timeoutCount": 0,
+            "sampleCount": 107,
+            "inferenceRtf": null,
+            "inferenceMs": 0,
+            "inferenceAudioSec": 0,
+            "inferenceSampleCount": 0,
+            "inferenceSkippedCount": 107
+          },
+          "totalAudioSec": 488.16,
+          "totalWallSec": 48.17132874900012,
+          "sampleRange": {
+            "startIndex": 0,
+            "endIndex": 107,
+            "manifestFingerprint": "110:a752c48d7dc853a8"
+          }
+        },
+        "fluid-speech-pro-q4_k": {
+          "wer": 0.05348346235045742,
+          "referenceWords": 1421,
+          "wordErrors": 76,
+          "meanRTF": 0.011545500800966764,
+          "peakRSS_MB": {
+            "min": 100,
+            "avg": 101,
+            "max": 102
+          },
+          "utteranceCount": 107,
+          "failures": 0,
+          "speedV2": {
+            "responseMsPerAudioSec": 11.545500800966764,
+            "responseMs": 5636.051670999936,
+            "audioDurationSec": 488.16,
+            "wallRtf": 0.011545500800966764,
+            "medianResponseMs": 50.559041000000434,
+            "p90ResponseMs": 65.36166699999012,
+            "attemptedCount": 107,
+            "respondedCount": 107,
+            "speedExcludedCount": 0,
+            "missingDurationCount": 0,
+            "failureCount": 0,
+            "timeoutCount": 0,
+            "sampleCount": 107,
+            "inferenceRtf": null,
+            "inferenceMs": 0,
+            "inferenceAudioSec": 0,
+            "inferenceSampleCount": 0,
+            "inferenceSkippedCount": 107
+          },
+          "totalAudioSec": 488.16,
+          "totalWallSec": 5.636051670999936,
+          "sampleRange": {
+            "startIndex": 0,
+            "endIndex": 107,
+            "manifestFingerprint": "110:a752c48d7dc853a8"
+          }
+        },
+        "large-v3-turbo-q5_0": {
+          "wer": 0.04081632653061224,
+          "referenceWords": 1421,
+          "wordErrors": 58,
+          "meanRTF": 0.1543973849045393,
+          "peakRSS_MB": {
+            "min": 993,
+            "avg": 995,
+            "max": 997
+          },
+          "utteranceCount": 107,
+          "failures": 0,
+          "speedV2": {
+            "responseMsPerAudioSec": 154.3973849045393,
+            "responseMs": 75370.62741499991,
+            "audioDurationSec": 488.16,
+            "wallRtf": 0.1543973849045393,
+            "medianResponseMs": 672.2200420000008,
+            "p90ResponseMs": 832.1952500000189,
+            "attemptedCount": 107,
+            "respondedCount": 107,
+            "speedExcludedCount": 0,
+            "missingDurationCount": 0,
+            "failureCount": 0,
+            "timeoutCount": 0,
+            "sampleCount": 107,
+            "inferenceRtf": null,
+            "inferenceMs": 0,
+            "inferenceAudioSec": 0,
+            "inferenceSampleCount": 0,
+            "inferenceSkippedCount": 107
+          },
+          "totalAudioSec": 488.16,
+          "totalWallSec": 75.37062741499992,
+          "sampleRange": {
+            "startIndex": 0,
+            "endIndex": 107,
+            "manifestFingerprint": "110:a752c48d7dc853a8"
+          }
+        },
+        "parakeet-tdt-0.6b-v3": {
+          "wer": 0.05207600281491907,
+          "referenceWords": 1421,
+          "wordErrors": 74,
+          "meanRTF": 0.014800128543919952,
+          "peakRSS_MB": {
+            "min": 101,
+            "avg": 102,
+            "max": 104
+          },
+          "utteranceCount": 107,
+          "failures": 0,
+          "speedV2": {
+            "responseMsPerAudioSec": 14.800128543919953,
+            "responseMs": 7224.830749999965,
+            "audioDurationSec": 488.16,
+            "wallRtf": 0.014800128543919953,
+            "medianResponseMs": 60.661750000028405,
+            "p90ResponseMs": 88.23708399996394,
+            "attemptedCount": 107,
+            "respondedCount": 107,
+            "speedExcludedCount": 0,
+            "missingDurationCount": 0,
+            "failureCount": 0,
+            "timeoutCount": 0,
+            "sampleCount": 107,
+            "inferenceRtf": null,
+            "inferenceMs": 0,
+            "inferenceAudioSec": 0,
+            "inferenceSampleCount": 0,
+            "inferenceSkippedCount": 107
+          },
+          "totalAudioSec": 488.16,
+          "totalWallSec": 7.224830749999964,
+          "sampleRange": {
+            "startIndex": 0,
+            "endIndex": 107,
+            "manifestFingerprint": "110:a752c48d7dc853a8"
+          }
+        }
+      }
+    }
+  }
+}

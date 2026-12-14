@@ -1,0 +1,1109 @@
+{
+  "schemaVersion": 2,
+  "runId": "2026-12-14_12-23-58_term-test-baseline/da-v1__crispasr__edda-v0.2-q5_0",
+  "status": "completed",
+  "startedAt": "2026-12-14T12:23:58.809Z",
+  "completedAt": "2026-12-14T12:26:12.872Z",
+  "harness": "codictate",
+  "model": "edda-v0.2-q5_0",
+  "datasetId": "termtest/da-v1",
+  "plan": {
+    "runId": "2026-12-14_12-23-58_term-test-baseline/da-v1__crispasr__edda-v0.2-q5_0",
+    "datasetId": "termtest/da-v1",
+    "fromIndex": 0,
+    "toIndex": 57,
+    "clipCount": 57,
+    "fingerprintV2": {
+      "version": "benchmark-v2",
+      "value": "160dbdf3caba33bb"
+    },
+    "createdAt": "2026-12-14T12:23:58.809Z"
+  },
+  "fingerprintV2": {
+    "version": "benchmark-v2",
+    "value": "160dbdf3caba33bb"
+  },
+  "samples": [
+    {
+      "clipId": "termtest/v1/da/da-057.wav",
+      "sentenceId": "da-057",
+      "audioDurationSec": 6.4,
+      "responseMs": 889.773292,
+      "status": "ok",
+      "wordErrors": 1,
+      "referenceWords": 13,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": true,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 889.773292
+      },
+      "hypothesis": "Kan du lave præsentationen i Ohhh, så sender jeg dig tallene i aften"
+    },
+    {
+      "clipId": "termtest/v1/da/da-005.wav",
+      "sentenceId": "da-005",
+      "audioDurationSec": 5.6,
+      "responseMs": 626.974917,
+      "status": "ok",
+      "wordErrors": 0,
+      "referenceWords": 12,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": true,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 626.974917
+      },
+      "hypothesis": "Jeg kan ikke underskrive lånepapirerne, fordi jeg har glemt adgangskoden til mitid."
+    },
+    {
+      "clipId": "termtest/v1/da/da-006.wav",
+      "sentenceId": "da-006",
+      "audioDurationSec": 4.48,
+      "responseMs": 617.5492920000002,
+      "status": "ok",
+      "wordErrors": 0,
+      "referenceWords": 12,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": true,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 617.5492920000002
+      },
+      "hypothesis": "Log ind med MitID og hent årsopgørelsen inden vi mødes med revisoren."
+    },
+    {
+      "clipId": "termtest/v1/da/da-008.wav",
+      "sentenceId": "da-008",
+      "audioDurationSec": 2.88,
+      "responseMs": 614.0000839999998,
+      "status": "ok",
+      "wordErrors": 0,
+      "referenceWords": 9,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 614.0000839999998
+      },
+      "hypothesis": "Lønsedlen for december er endnu ikke kommet i e-boks."
+    },
+    {
+      "clipId": "termtest/v1/da/da-004.wav",
+      "sentenceId": "da-004",
+      "audioDurationSec": 3.04,
+      "responseMs": 618.652333,
+      "status": "ok",
+      "wordErrors": 1,
+      "referenceWords": 11,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 618.652333
+      },
+      "hypothesis": "Mitchetappen kræver en opdatering før jeg kan logge ind i netbanken."
+    },
+    {
+      "clipId": "termtest/v1/da/da-041.wav",
+      "sentenceId": "da-041",
+      "audioDurationSec": 4.16,
+      "responseMs": 614.3940000000002,
+      "status": "ok",
+      "wordErrors": 2,
+      "referenceWords": 14,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 614.3940000000002
+      },
+      "hypothesis": "Byg den nye version til Mac OS og læg den op på hjemmesiden i aften"
+    },
+    {
+      "clipId": "termtest/v1/da/da-043.wav",
+      "sentenceId": "da-043",
+      "audioDurationSec": 4.64,
+      "responseMs": 624.3283339999998,
+      "status": "ok",
+      "wordErrors": 2,
+      "referenceWords": 11,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 624.3283339999998
+      },
+      "hypothesis": "Lav et hurtigt udtræk med S Anderson og send tallene til Økonomiafdelingen"
+    },
+    {
+      "clipId": "termtest/v1/da/da-044.wav",
+      "sentenceId": "da-044",
+      "audioDurationSec": 3.36,
+      "responseMs": 619.0643749999999,
+      "status": "ok",
+      "wordErrors": 3,
+      "referenceWords": 10,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 619.0643749999999
+      },
+      "hypothesis": "AP i nøglen er udløbet, så ingen af integrationerne virker lige nu."
+    },
+    {
+      "clipId": "termtest/v1/da/da-059.wav",
+      "sentenceId": "da-059",
+      "audioDurationSec": 3.52,
+      "responseMs": 619.852167,
+      "status": "ok",
+      "wordErrors": 0,
+      "referenceWords": 12,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 619.852167
+      },
+      "hypothesis": "Tjek lige din e-boks, der er kommet en ny besked fra skat."
+    },
+    {
+      "clipId": "termtest/v1/da/da-055.wav",
+      "sentenceId": "da-055",
+      "audioDurationSec": 3.68,
+      "responseMs": 621.2249999999995,
+      "status": "ok",
+      "wordErrors": 2,
+      "referenceWords": 12,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 621.2249999999995
+      },
+      "hypothesis": "Spørg lige klokkogt, om den kan rette den test, der fejler"
+    },
+    {
+      "clipId": "termtest/v1/da/da-051.wav",
+      "sentenceId": "da-051",
+      "audioDurationSec": 4.16,
+      "responseMs": 620.6879170000002,
+      "status": "ok",
+      "wordErrors": 1,
+      "referenceWords": 14,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 620.6879170000002
+      },
+      "hypothesis": "Designet til forsiden er klar i fikma, så du kan begynde at bygge det"
+    },
+    {
+      "clipId": "termtest/v1/da/da-019.wav",
+      "sentenceId": "da-019",
+      "audioDurationSec": 4.16,
+      "responseMs": 605.9993749999994,
+      "status": "ok",
+      "wordErrors": 2,
+      "referenceWords": 9,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 605.9993749999994
+      },
+      "hypothesis": "Lå lige ruten op i rejseplanen før vi går op"
+    },
+    {
+      "clipId": "termtest/v1/da/da-040.wav",
+      "sentenceId": "da-040",
+      "audioDurationSec": 5.44,
+      "responseMs": 627.5239580000007,
+      "status": "ok",
+      "wordErrors": 0,
+      "referenceWords": 15,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 627.5239580000007
+      },
+      "hypothesis": "Opdateringen til IOS har ødelagt tastaturet, så vi skal have en ny version ud hurtigt."
+    },
+    {
+      "clipId": "termtest/v1/da/da-035.wav",
+      "sentenceId": "da-035",
+      "audioDurationSec": 4.16,
+      "responseMs": 603.9102500000008,
+      "status": "ok",
+      "wordErrors": 1,
+      "referenceWords": 14,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 603.9102500000008
+      },
+      "hypothesis": "Send lige linket til feststack til Mikkel, han vil gerne se de tre apps"
+    },
+    {
+      "clipId": "termtest/v1/da/da-042.wav",
+      "sentenceId": "da-042",
+      "audioDurationSec": 3.84,
+      "responseMs": 602.9760420000002,
+      "status": "ok",
+      "wordErrors": 3,
+      "referenceWords": 13,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 602.9760420000002
+      },
+      "hypothesis": "Har nogen testet appen på iPad OS eller skal gøre det i morgen?"
+    },
+    {
+      "clipId": "termtest/v1/da/da-049.wav",
+      "sentenceId": "da-049",
+      "audioDurationSec": 5.6,
+      "responseMs": 610.2411249999986,
+      "status": "ok",
+      "wordErrors": 1,
+      "referenceWords": 14,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 610.2411249999986
+      },
+      "hypothesis": "Skriv beskeden i Psych i stedet for en mail, så alle kan se svaret."
+    },
+    {
+      "clipId": "termtest/v1/da/da-016.wav",
+      "sentenceId": "da-016",
+      "audioDurationSec": 3.84,
+      "responseMs": 611.9461659999997,
+      "status": "ok",
+      "wordErrors": 0,
+      "referenceWords": 13,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 611.9461659999997
+      },
+      "hypothesis": "Kan du tjekke om DSB melder om forsinkelser på Kystbanen i morgen tidlig"
+    },
+    {
+      "clipId": "termtest/v1/da/da-024.wav",
+      "sentenceId": "da-024",
+      "audioDurationSec": 4.16,
+      "responseMs": 659.2150829999991,
+      "status": "ok",
+      "wordErrors": 4,
+      "referenceWords": 15,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 659.2150829999991
+      },
+      "hypothesis": "Dine euro viser at alle biler fra oktober er bogført, så momsen kan indberettes i morgen."
+    },
+    {
+      "clipId": "termtest/v1/da/da-047.wav",
+      "sentenceId": "da-047",
+      "audioDurationSec": 4.8,
+      "responseMs": 646.5468330000003,
+      "status": "ok",
+      "wordErrors": 1,
+      "referenceWords": 17,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 646.5468330000003
+      },
+      "hypothesis": "Vi har brugt alt for mange penge på writers i denne måned, så lad os rydde op"
+    },
+    {
+      "clipId": "termtest/v1/da/da-026.wav",
+      "sentenceId": "da-026",
+      "audioDurationSec": 2.88,
+      "responseMs": 614.102499999999,
+      "status": "ok",
+      "wordErrors": 0,
+      "referenceWords": 9,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 614.102499999999
+      },
+      "hypothesis": "Husk at sende fakturaen til kunden direkte fra dinero."
+    },
+    {
+      "clipId": "termtest/v1/da/da-031.wav",
+      "sentenceId": "da-031",
+      "audioDurationSec": 5.44,
+      "responseMs": 624.2976669999989,
+      "status": "ok",
+      "wordErrors": 3,
+      "referenceWords": 11,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 624.2976669999989
+      },
+      "hypothesis": "Prøver at transkribere mødet med hviske og sammenligne resultatet med ekko."
+    },
+    {
+      "clipId": "termtest/v1/da/da-046.wav",
+      "sentenceId": "da-046",
+      "audioDurationSec": 4.16,
+      "responseMs": 746.515958,
+      "status": "ok",
+      "wordErrors": 3,
+      "referenceWords": 11,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 746.515958
+      },
+      "hypothesis": "Den store model kræver en GPS med mindst 16 gigabite hukommelse."
+    },
+    {
+      "clipId": "termtest/v1/da/da-054.wav",
+      "sentenceId": "da-054",
+      "audioDurationSec": 4.32,
+      "responseMs": 685.4497079999983,
+      "status": "ok",
+      "wordErrors": 1,
+      "referenceWords": 15,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 685.4497079999983
+      },
+      "hypothesis": "Fluid roomie Pro skal trænes på danske og svenske sætninger, før vi tester den igen."
+    },
+    {
+      "clipId": "termtest/v1/da/da-034.wav",
+      "sentenceId": "da-034",
+      "audioDurationSec": 4.64,
+      "responseMs": 641.456209,
+      "status": "ok",
+      "wordErrors": 2,
+      "referenceWords": 13,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 641.456209
+      },
+      "hypothesis": "Cordi Clans fandt kontrakten på to sekunder, selvom jeg kun kunne huske kundens by."
+    },
+    {
+      "clipId": "termtest/v1/da/da-029.wav",
+      "sentenceId": "da-029",
+      "audioDurationSec": 5.76,
+      "responseMs": 651.1091670000005,
+      "status": "ok",
+      "wordErrors": 1,
+      "referenceWords": 12,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 651.1091670000005
+      },
+      "hypothesis": "Kodiktate understøtter nu dansk diktering med edda, og resultatet er overraskende godt."
+    },
+    {
+      "clipId": "termtest/v1/da/da-050.wav",
+      "sentenceId": "da-050",
+      "audioDurationSec": 3.2,
+      "responseMs": 620.6660830000019,
+      "status": "ok",
+      "wordErrors": 2,
+      "referenceWords": 12,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 620.6660830000019
+      },
+      "hypothesis": "Referatet fra mødet ligger iadyen, hvis du vil læse det igennem."
+    },
+    {
+      "clipId": "termtest/v1/da/da-032.wav",
+      "sentenceId": "da-032",
+      "audioDurationSec": 3.52,
+      "responseMs": 622.819666000003,
+      "status": "ok",
+      "wordErrors": 2,
+      "referenceWords": 15,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 622.819666000003
+      },
+      "hypothesis": "Den mindste danske model i Paris er 1K, og den kører fint på en iPhone."
+    },
+    {
+      "clipId": "termtest/v1/da/da-009.wav",
+      "sentenceId": "da-009",
+      "audioDurationSec": 6.72,
+      "responseMs": 636.1370830000014,
+      "status": "ok",
+      "wordErrors": 1,
+      "referenceWords": 13,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 636.1370830000014
+      },
+      "hypothesis": "Jeg har flyttet min opsparing fra Nordær til en bank med lavere gebyrer."
+    },
+    {
+      "clipId": "termtest/v1/da/da-010.wav",
+      "sentenceId": "da-010",
+      "audioDurationSec": 4.32,
+      "responseMs": 626.8811669999996,
+      "status": "ok",
+      "wordErrors": 0,
+      "referenceWords": 12,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 626.8811669999996
+      },
+      "hypothesis": "Nordea har lukket filialen i byen, så nu skal alt klares online."
+    },
+    {
+      "clipId": "termtest/v1/da/da-003.wav",
+      "sentenceId": "da-003",
+      "audioDurationSec": 4.48,
+      "responseMs": 653.7475830000003,
+      "status": "ok",
+      "wordErrors": 0,
+      "referenceWords": 13,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 653.7475830000003
+      },
+      "hypothesis": "Jeg skylder dig stadig for frokosten, så jeg sender lige pengene på MobilePay"
+    },
+    {
+      "clipId": "termtest/v1/da/da-039.wav",
+      "sentenceId": "da-039",
+      "audioDurationSec": 5.44,
+      "responseMs": 636.6078330000018,
+      "status": "ok",
+      "wordErrors": 2,
+      "referenceWords": 15,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 636.6078330000018
+      },
+      "hypothesis": "Jeg har skrevet nogle noter om vinduesstyring til Cutty KS, men de er ikke færdige endnu."
+    },
+    {
+      "clipId": "termtest/v1/da/da-001.wav",
+      "sentenceId": "da-001",
+      "audioDurationSec": 5.92,
+      "responseMs": 650.9420839999984,
+      "status": "ok",
+      "wordErrors": 0,
+      "referenceWords": 13,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 650.9420839999984
+      },
+      "hypothesis": "Husk at betale fakturaen via MobilePay inden fredag, ellers kommer der et rykkergebyr."
+    },
+    {
+      "clipId": "termtest/v1/da/da-033.wav",
+      "sentenceId": "da-033",
+      "audioDurationSec": 3.2,
+      "responseMs": 622.8692919999994,
+      "status": "ok",
+      "wordErrors": 0,
+      "referenceWords": 9,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 622.8692919999994
+      },
+      "hypothesis": "Til lange danske interviews bruger jeg som regel hviske."
+    },
+    {
+      "clipId": "termtest/v1/da/da-052.wav",
+      "sentenceId": "da-052",
+      "audioDurationSec": 4,
+      "responseMs": 655.9215409999997,
+      "status": "ok",
+      "wordErrors": 0,
+      "referenceWords": 12,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 655.9215409999997
+      },
+      "hypothesis": "Whisper laver stadig fejl på danske stednavne, især når lydkvaliteten er dårlig."
+    },
+    {
+      "clipId": "termtest/v1/da/da-020.wav",
+      "sentenceId": "da-020",
+      "audioDurationSec": 3.04,
+      "responseMs": 628.0726250000007,
+      "status": "ok",
+      "wordErrors": 1,
+      "referenceWords": 9,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 628.0726250000007
+      },
+      "hypothesis": "Den hurtigste forbindelse til lufthavnen fandt jeg på rejseplan"
+    },
+    {
+      "clipId": "termtest/v1/da/da-021.wav",
+      "sentenceId": "da-021",
+      "audioDurationSec": 6.08,
+      "responseMs": 640.2044999999998,
+      "status": "ok",
+      "wordErrors": 0,
+      "referenceWords": 14,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 640.2044999999998
+      },
+      "hypothesis": "Danske Bank har sendt et nyt kort, som skal aktiveres inden udgangen af måneden."
+    },
+    {
+      "clipId": "termtest/v1/da/da-014.wav",
+      "sentenceId": "da-014",
+      "audioDurationSec": 4.96,
+      "responseMs": 637.8802910000013,
+      "status": "ok",
+      "wordErrors": 1,
+      "referenceWords": 13,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 637.8802910000013
+      },
+      "hypothesis": "Vi mangler bananer, havregryn og toiletpapir, så jeg smuttede lige ned i netto."
+    },
+    {
+      "clipId": "termtest/v1/da/da-013.wav",
+      "sentenceId": "da-013",
+      "audioDurationSec": 3.52,
+      "responseMs": 638.3452079999988,
+      "status": "ok",
+      "wordErrors": 0,
+      "referenceWords": 11,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 638.3452079999988
+      },
+      "hypothesis": "Hent mælk og rugbrød i netto på vej hjem fra arbejde."
+    },
+    {
+      "clipId": "termtest/v1/da/da-012.wav",
+      "sentenceId": "da-012",
+      "audioDurationSec": 3.68,
+      "responseMs": 622.0567499999997,
+      "status": "ok",
+      "wordErrors": 0,
+      "referenceWords": 14,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 622.0567499999997
+      },
+      "hypothesis": "Netto har tilbud på kaffe i denne uge, så køb gerne et par poser."
+    },
+    {
+      "clipId": "termtest/v1/da/da-048.wav",
+      "sentenceId": "da-048",
+      "audioDurationSec": 3.36,
+      "responseMs": 630.3788749999985,
+      "status": "ok",
+      "wordErrors": 1,
+      "referenceWords": 12,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 630.3788749999985
+      },
+      "hypothesis": "Jeg købte reolen i Christina, men der mangler to skruer i pakken"
+    },
+    {
+      "clipId": "termtest/v1/da/da-036.wav",
+      "sentenceId": "da-036",
+      "audioDurationSec": 2.56,
+      "responseMs": 635.6217919999981,
+      "status": "ok",
+      "wordErrors": 1,
+      "referenceWords": 11,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 635.6217919999981
+      },
+      "hypothesis": "Coffelab har fået en stor ordre fra et kontor i København"
+    },
+    {
+      "clipId": "termtest/v1/da/da-011.wav",
+      "sentenceId": "da-011",
+      "audioDurationSec": 5.92,
+      "responseMs": 627.3171660000007,
+      "status": "ok",
+      "wordErrors": 0,
+      "referenceWords": 9,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 627.3171660000007
+      },
+      "hypothesis": "Ring og book et møde om boliglånet hos Nordea."
+    },
+    {
+      "clipId": "termtest/v1/da/da-030.wav",
+      "sentenceId": "da-030",
+      "audioDurationSec": 4.32,
+      "responseMs": 638.2111250000016,
+      "status": "ok",
+      "wordErrors": 1,
+      "referenceWords": 13,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 638.2111250000016
+      },
+      "hypothesis": "Edder er langsommere end de andre modeller, men den staver danske navne bedre."
+    },
+    {
+      "clipId": "termtest/v1/da/da-056.wav",
+      "sentenceId": "da-056",
+      "audioDurationSec": 2.88,
+      "responseMs": 640.1558330000007,
+      "status": "ok",
+      "wordErrors": 6,
+      "referenceWords": 10,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 640.1558330000007
+      },
+      "hypothesis": "Vor største konkurrent indenfor dikteringen er nokespaceper flow."
+    },
+    {
+      "clipId": "termtest/v1/da/da-058.wav",
+      "sentenceId": "da-058",
+      "audioDurationSec": 3.52,
+      "responseMs": 639.9745839999996,
+      "status": "ok",
+      "wordErrors": 3,
+      "referenceWords": 12,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 639.9745839999996
+      },
+      "hypothesis": "Nradio er aktionsdag igen i dag, og alle på kontoret taler om det."
+    },
+    {
+      "clipId": "termtest/v1/da/da-007.wav",
+      "sentenceId": "da-007",
+      "audioDurationSec": 3.68,
+      "responseMs": 649.8703329999989,
+      "status": "ok",
+      "wordErrors": 0,
+      "referenceWords": 15,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 649.8703329999989
+      },
+      "hypothesis": "Der ligger et brev fra kommunen i e-boks, kan du kigge på det i aften?"
+    },
+    {
+      "clipId": "termtest/v1/da/da-037.wav",
+      "sentenceId": "da-037",
+      "audioDurationSec": 6.4,
+      "responseMs": 659.2162499999977,
+      "status": "ok",
+      "wordErrors": 1,
+      "referenceWords": 13,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 659.2162499999977
+      },
+      "hypothesis": "Husk at lave et udkast til nyhedsbrevet for Reparo inden mødet på torsdag."
+    },
+    {
+      "clipId": "termtest/v1/da/da-017.wav",
+      "sentenceId": "da-017",
+      "audioDurationSec": 5.28,
+      "responseMs": 630.9806250000001,
+      "status": "ok",
+      "wordErrors": 0,
+      "referenceWords": 9,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 630.9806250000001
+      },
+      "hypothesis": "Togbilletterne til konferencen i Odense er købt hos DSB."
+    },
+    {
+      "clipId": "termtest/v1/da/da-018.wav",
+      "sentenceId": "da-018",
+      "audioDurationSec": 3.84,
+      "responseMs": 661.455667000002,
+      "status": "ok",
+      "wordErrors": 0,
+      "referenceWords": 14,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 661.455667000002
+      },
+      "hypothesis": "Rejseplanen siger, at bussen kommer om fire minutter, men jeg kan ikke se den."
+    },
+    {
+      "clipId": "termtest/v1/da/da-023.wav",
+      "sentenceId": "da-023",
+      "audioDurationSec": 5.6,
+      "responseMs": 711.3402500000011,
+      "status": "ok",
+      "wordErrors": 0,
+      "referenceWords": 12,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 711.3402500000011
+      },
+      "hypothesis": "Vi har fået et godt tilbud på en erhvervskonto fra Danske Bank"
+    },
+    {
+      "clipId": "termtest/v1/da/da-022.wav",
+      "sentenceId": "da-022",
+      "audioDurationSec": 4.16,
+      "responseMs": 645.1187080000018,
+      "status": "ok",
+      "wordErrors": 1,
+      "referenceWords": 13,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 645.1187080000018
+      },
+      "hypothesis": "Overfør lønnen til kontoen i danske bank, og sæt resten ind på opsparing."
+    },
+    {
+      "clipId": "termtest/v1/da/da-045.wav",
+      "sentenceId": "da-045",
+      "audioDurationSec": 5.44,
+      "responseMs": 623.5872500000005,
+      "status": "ok",
+      "wordErrors": 2,
+      "referenceWords": 13,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 623.5872500000005
+      },
+      "hypothesis": "Gem indstillingerne som Jason, så vi kan læse dem ind igen efter opdatering."
+    },
+    {
+      "clipId": "termtest/v1/da/da-060.wav",
+      "sentenceId": "da-060",
+      "audioDurationSec": 3.04,
+      "responseMs": 611.3072919999977,
+      "status": "ok",
+      "wordErrors": 3,
+      "referenceWords": 9,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 611.3072919999977
+      },
+      "hypothesis": "Indstiller jeg pakken med Npm og kører derefter testene igen"
+    },
+    {
+      "clipId": "termtest/v1/da/da-053.wav",
+      "sentenceId": "da-053",
+      "audioDurationSec": 6.72,
+      "responseMs": 642.5007499999992,
+      "status": "ok",
+      "wordErrors": 4,
+      "referenceWords": 19,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 642.5007499999992
+      },
+      "hypothesis": "Parakket er hurtigt nok til diktering i realtid, men den er ikke ligeså god til dansk som edda."
+    },
+    {
+      "clipId": "termtest/v1/da/da-038.wav",
+      "sentenceId": "da-038",
+      "audioDurationSec": 5.28,
+      "responseMs": 630.5718339999949,
+      "status": "ok",
+      "wordErrors": 2,
+      "referenceWords": 14,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 630.5718339999949
+      },
+      "hypothesis": "Planlæg videoerne i postflader, så de bliver udgivet på Groening og YouTube tirsdag morgen."
+    },
+    {
+      "clipId": "termtest/v1/da/da-025.wav",
+      "sentenceId": "da-025",
+      "audioDurationSec": 5.76,
+      "responseMs": 624.1871249999967,
+      "status": "ok",
+      "wordErrors": 0,
+      "referenceWords": 9,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 624.1871249999967
+      },
+      "hypothesis": "Upload kvitteringerne til dinero, så revisoren kan se dem."
+    },
+    {
+      "clipId": "termtest/v1/da/da-002.wav",
+      "sentenceId": "da-002",
+      "audioDurationSec": 5.12,
+      "responseMs": 635.2862079999977,
+      "status": "ok",
+      "wordErrors": 0,
+      "referenceWords": 15,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 635.2862079999977
+      },
+      "hypothesis": "MobilePay virker ikke på min nye telefon, så jeg overfører pengene via netbank i stedet."
+    },
+    {
+      "clipId": "termtest/v1/da/da-027.wav",
+      "sentenceId": "da-027",
+      "audioDurationSec": 4.96,
+      "responseMs": 635.1040839999987,
+      "status": "ok",
+      "wordErrors": 3,
+      "referenceWords": 12,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 635.1040839999987
+      },
+      "hypothesis": "Kan du pudse ændringerne tilgoinghop inden du går hjem i dag"
+    },
+    {
+      "clipId": "termtest/v1/da/da-015.wav",
+      "sentenceId": "da-015",
+      "audioDurationSec": 6.08,
+      "responseMs": 648.0026660000003,
+      "status": "ok",
+      "wordErrors": 0,
+      "referenceWords": 15,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 648.0026660000003
+      },
+      "hypothesis": "DSB har aflyst mit tog til Aarhus, så jeg kommer nok en time for sent."
+    },
+    {
+      "clipId": "termtest/v1/da/da-028.wav",
+      "sentenceId": "da-028",
+      "audioDurationSec": 3.84,
+      "responseMs": 646.0895410000012,
+      "status": "ok",
+      "wordErrors": 0,
+      "referenceWords": 12,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 646.0895410000012
+      },
+      "hypothesis": "Jeg har spurgt chatGPT om formuleringen, men den lyder stadig lidt stiv"
+    }
+  ],
+  "description": "Term Test v1 baseline, TTS pools"
+}
