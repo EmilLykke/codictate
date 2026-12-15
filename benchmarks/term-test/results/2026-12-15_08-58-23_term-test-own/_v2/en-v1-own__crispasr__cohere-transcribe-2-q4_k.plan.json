@@ -1,0 +1,35 @@
+{
+  "runId": "2026-12-15_08-58-23_term-test-own/en-v1-own__crispasr__cohere-transcribe-2-q4_k",
+  "datasetId": "termtest/en-v1-own",
+  "harness": "codictate",
+  "model": "cohere-transcribe-2-q4_k",
+  "fromIndex": 0,
+  "toIndex": 15,
+  "orderedClipIds": [
+    "local/termtest/v1/en/en-082.wav",
+    "local/termtest/v1/en/en-107.wav",
+    "local/termtest/v1/en/en-087.wav",
+    "local/termtest/v1/en/en-052.wav",
+    "local/termtest/v1/en/en-097.wav",
+    "local/termtest/v1/en/en-079.wav",
+    "local/termtest/v1/en/en-083.wav",
+    "local/termtest/v1/en/en-091.wav",
+    "local/termtest/v1/en/en-088.wav",
+    "local/termtest/v1/en/en-098.wav",
+    "local/termtest/v1/en/en-086.wav",
+    "local/termtest/v1/en/en-048.wav",
+    "local/termtest/v1/en/en-007.wav",
+    "local/termtest/v1/en/en-060.wav",
+    "local/termtest/v1/en/en-085.wav"
+  ],
+  "warmupClipIds": [
+    "local/termtest/v1/en/en-093.wav",
+    "local/termtest/v1/en/en-078.wav",
+    "local/termtest/v1/en/en-050.wav"
+  ],
+  "fingerprintV2": {
+    "version": "benchmark-v2",
+    "value": "89e9600e0a5a55b0"
+  },
+  "createdAt": "2026-12-15T08:58:23.375Z"
+}

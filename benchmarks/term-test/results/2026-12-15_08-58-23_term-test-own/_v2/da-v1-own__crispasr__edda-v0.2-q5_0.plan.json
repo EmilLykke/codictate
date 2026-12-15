@@ -1,0 +1,35 @@
+{
+  "runId": "2026-12-15_08-58-23_term-test-own/da-v1-own__crispasr__edda-v0.2-q5_0",
+  "datasetId": "termtest/da-v1-own",
+  "harness": "codictate",
+  "model": "edda-v0.2-q5_0",
+  "fromIndex": 0,
+  "toIndex": 15,
+  "orderedClipIds": [
+    "local/termtest/v1/da/da-025.wav",
+    "local/termtest/v1/da/da-056.wav",
+    "local/termtest/v1/da/da-035.wav",
+    "local/termtest/v1/da/da-011.wav",
+    "local/termtest/v1/da/da-039.wav",
+    "local/termtest/v1/da/da-019.wav",
+    "local/termtest/v1/da/da-029.wav",
+    "local/termtest/v1/da/da-037.wav",
+    "local/termtest/v1/da/da-036.wav",
+    "local/termtest/v1/da/da-044.wav",
+    "local/termtest/v1/da/da-034.wav",
+    "local/termtest/v1/da/da-004.wav",
+    "local/termtest/v1/da/da-003.wav",
+    "local/termtest/v1/da/da-013.wav",
+    "local/termtest/v1/da/da-031.wav"
+  ],
+  "warmupClipIds": [
+    "local/termtest/v1/da/da-038.wav",
+    "local/termtest/v1/da/da-017.wav",
+    "local/termtest/v1/da/da-008.wav"
+  ],
+  "fingerprintV2": {
+    "version": "benchmark-v2",
+    "value": "64e4a47a3ca2628b"
+  },
+  "createdAt": "2026-12-15T08:58:23.375Z"
+}

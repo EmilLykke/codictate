@@ -48,6 +48,50 @@
       }
     },
     {
+      "datasetKey": "en-v1-own",
+      "modelId": "cohere-transcribe-2-nano-q8_0",
+      "sampleCount": 15,
+      "failedCount": 0,
+      "terms": {
+        "all": {
+          "hits": 17,
+          "occurrences": 27,
+          "accuracy": 0.6296296296296297,
+          "low": 0.391304347826087,
+          "high": 0.8125
+        },
+        "seen": {
+          "hits": 11,
+          "occurrences": 21,
+          "accuracy": 0.5238095238095238,
+          "low": 0.30434782608695654,
+          "high": 0.7272727272727273
+        },
+        "unseen": {
+          "hits": 6,
+          "occurrences": 6,
+          "accuracy": 1,
+          "low": 1,
+          "high": 1
+        }
+      },
+      "wer": {
+        "wordErrors": 21,
+        "referenceWords": 181,
+        "wer": 0.11602209944751381
+      },
+      "punctuation": {
+        "tp": 13,
+        "fp": 0,
+        "fn": 2,
+        "precision": 1,
+        "recall": 0.8666666666666667,
+        "f1": 0.9285714285714286,
+        "low": 0.8275862068965517,
+        "high": 1
+      }
+    },
+    {
       "datasetKey": "en-v1",
       "modelId": "cohere-transcribe-2-q4_k",
       "sampleCount": 107,
@@ -92,6 +136,50 @@
       }
     },
     {
+      "datasetKey": "en-v1-own",
+      "modelId": "cohere-transcribe-2-q4_k",
+      "sampleCount": 15,
+      "failedCount": 0,
+      "terms": {
+        "all": {
+          "hits": 19,
+          "occurrences": 27,
+          "accuracy": 0.7037037037037037,
+          "low": 0.4782608695652174,
+          "high": 0.875
+        },
+        "seen": {
+          "hits": 13,
+          "occurrences": 21,
+          "accuracy": 0.6190476190476191,
+          "low": 0.3888888888888889,
+          "high": 0.8260869565217391
+        },
+        "unseen": {
+          "hits": 6,
+          "occurrences": 6,
+          "accuracy": 1,
+          "low": 1,
+          "high": 1
+        }
+      },
+      "wer": {
+        "wordErrors": 15,
+        "referenceWords": 181,
+        "wer": 0.08287292817679558
+      },
+      "punctuation": {
+        "tp": 16,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "low": 1,
+        "high": 1
+      }
+    },
+    {
       "datasetKey": "da-v1",
       "modelId": "edda-v0.2-q5_0",
       "sampleCount": 57,
@@ -133,6 +221,50 @@
         "f1": 0.8662420382165605,
         "low": 0.7945156902749442,
         "high": 0.9230769230769231
+      }
+    },
+    {
+      "datasetKey": "da-v1-own",
+      "modelId": "edda-v0.2-q5_0",
+      "sampleCount": 15,
+      "failedCount": 0,
+      "terms": {
+        "all": {
+          "hits": 4,
+          "occurrences": 17,
+          "accuracy": 0.23529411764705882,
+          "low": 0,
+          "high": 0.47368421052631576
+        },
+        "seen": {
+          "hits": 4,
+          "occurrences": 16,
+          "accuracy": 0.25,
+          "low": 0,
+          "high": 0.5
+        },
+        "unseen": {
+          "hits": 0,
+          "occurrences": 1,
+          "accuracy": 0,
+          "low": 0,
+          "high": 0
+        }
+      },
+      "wer": {
+        "wordErrors": 20,
+        "referenceWords": 171,
+        "wer": 0.11695906432748537
+      },
+      "punctuation": {
+        "tp": 19,
+        "fp": 0,
+        "fn": 3,
+        "precision": 1,
+        "recall": 0.8636363636363636,
+        "f1": 0.926829268292683,
+        "low": 0.8,
+        "high": 1
       }
     },
     {
@@ -180,6 +312,50 @@
       }
     },
     {
+      "datasetKey": "da-v1-own",
+      "modelId": "fluid-speech-pro-q4_k",
+      "sampleCount": 15,
+      "failedCount": 0,
+      "terms": {
+        "all": {
+          "hits": 1,
+          "occurrences": 17,
+          "accuracy": 0.058823529411764705,
+          "low": 0,
+          "high": 0.1875
+        },
+        "seen": {
+          "hits": 1,
+          "occurrences": 16,
+          "accuracy": 0.0625,
+          "low": 0,
+          "high": 0.21428571428571427
+        },
+        "unseen": {
+          "hits": 0,
+          "occurrences": 1,
+          "accuracy": 0,
+          "low": 0,
+          "high": 0
+        }
+      },
+      "wer": {
+        "wordErrors": 29,
+        "referenceWords": 171,
+        "wer": 0.1695906432748538
+      },
+      "punctuation": {
+        "tp": 14,
+        "fp": 1,
+        "fn": 2,
+        "precision": 0.9333333333333333,
+        "recall": 0.875,
+        "f1": 0.9032258064516129,
+        "low": 0.7692307692307693,
+        "high": 1
+      }
+    },
+    {
       "datasetKey": "en-v1",
       "modelId": "fluid-speech-pro-q4_k",
       "sampleCount": 107,
@@ -221,6 +397,50 @@
         "f1": 0.9355932203389831,
         "low": 0.8979591836734694,
         "high": 0.9686411149825784
+      }
+    },
+    {
+      "datasetKey": "en-v1-own",
+      "modelId": "fluid-speech-pro-q4_k",
+      "sampleCount": 15,
+      "failedCount": 0,
+      "terms": {
+        "all": {
+          "hits": 15,
+          "occurrences": 27,
+          "accuracy": 0.5555555555555556,
+          "low": 0.2857142857142857,
+          "high": 0.76
+        },
+        "seen": {
+          "hits": 10,
+          "occurrences": 21,
+          "accuracy": 0.47619047619047616,
+          "low": 0.23809523809523808,
+          "high": 0.7
+        },
+        "unseen": {
+          "hits": 5,
+          "occurrences": 6,
+          "accuracy": 0.8333333333333334,
+          "low": 0.35312500000000924,
+          "high": 1
+        }
+      },
+      "wer": {
+        "wordErrors": 18,
+        "referenceWords": 181,
+        "wer": 0.09944751381215469
+      },
+      "punctuation": {
+        "tp": 14,
+        "fp": 0,
+        "fn": 1,
+        "precision": 1,
+        "recall": 0.9333333333333333,
+        "f1": 0.9655172413793104,
+        "low": 0.8888888888888888,
+        "high": 1
       }
     },
     {
@@ -268,6 +488,50 @@
       }
     },
     {
+      "datasetKey": "da-v1-own",
+      "modelId": "large-v3-turbo-q5_0",
+      "sampleCount": 15,
+      "failedCount": 0,
+      "terms": {
+        "all": {
+          "hits": 4,
+          "occurrences": 17,
+          "accuracy": 0.23529411764705882,
+          "low": 0.05555555555555555,
+          "high": 0.4666666666666667
+        },
+        "seen": {
+          "hits": 4,
+          "occurrences": 16,
+          "accuracy": 0.25,
+          "low": 0.058823529411764705,
+          "high": 0.5
+        },
+        "unseen": {
+          "hits": 0,
+          "occurrences": 1,
+          "accuracy": 0,
+          "low": 0,
+          "high": 0
+        }
+      },
+      "wer": {
+        "wordErrors": 27,
+        "referenceWords": 171,
+        "wer": 0.15789473684210525
+      },
+      "punctuation": {
+        "tp": 17,
+        "fp": 0,
+        "fn": 1,
+        "precision": 1,
+        "recall": 0.9444444444444444,
+        "f1": 0.9714285714285714,
+        "low": 0.9090909090909091,
+        "high": 1
+      }
+    },
+    {
       "datasetKey": "en-v1",
       "modelId": "large-v3-turbo-q5_0",
       "sampleCount": 107,
@@ -309,6 +573,50 @@
         "f1": 0.9466666666666667,
         "low": 0.9139072847682119,
         "high": 0.9757575757575757
+      }
+    },
+    {
+      "datasetKey": "en-v1-own",
+      "modelId": "large-v3-turbo-q5_0",
+      "sampleCount": 15,
+      "failedCount": 0,
+      "terms": {
+        "all": {
+          "hits": 16,
+          "occurrences": 27,
+          "accuracy": 0.5925925925925926,
+          "low": 0.370321637426901,
+          "high": 0.7666666666666667
+        },
+        "seen": {
+          "hits": 10,
+          "occurrences": 21,
+          "accuracy": 0.47619047619047616,
+          "low": 0.2777777777777778,
+          "high": 0.6666666666666666
+        },
+        "unseen": {
+          "hits": 6,
+          "occurrences": 6,
+          "accuracy": 1,
+          "low": 1,
+          "high": 1
+        }
+      },
+      "wer": {
+        "wordErrors": 19,
+        "referenceWords": 181,
+        "wer": 0.10497237569060773
+      },
+      "punctuation": {
+        "tp": 15,
+        "fp": 1,
+        "fn": 1,
+        "precision": 0.9375,
+        "recall": 0.9375,
+        "f1": 0.9375,
+        "low": 0.8461538461538461,
+        "high": 1
       }
     },
     {
@@ -356,6 +664,50 @@
       }
     },
     {
+      "datasetKey": "da-v1-own",
+      "modelId": "parakeet-tdt-0.6b-v3",
+      "sampleCount": 15,
+      "failedCount": 0,
+      "terms": {
+        "all": {
+          "hits": 1,
+          "occurrences": 17,
+          "accuracy": 0.058823529411764705,
+          "low": 0,
+          "high": 0.1875
+        },
+        "seen": {
+          "hits": 1,
+          "occurrences": 16,
+          "accuracy": 0.0625,
+          "low": 0,
+          "high": 0.21428571428571427
+        },
+        "unseen": {
+          "hits": 0,
+          "occurrences": 1,
+          "accuracy": 0,
+          "low": 0,
+          "high": 0
+        }
+      },
+      "wer": {
+        "wordErrors": 39,
+        "referenceWords": 171,
+        "wer": 0.22807017543859648
+      },
+      "punctuation": {
+        "tp": 15,
+        "fp": 1,
+        "fn": 1,
+        "precision": 0.9375,
+        "recall": 0.9375,
+        "f1": 0.9375,
+        "low": 0.8125,
+        "high": 1
+      }
+    },
+    {
       "datasetKey": "en-v1",
       "modelId": "parakeet-tdt-0.6b-v3",
       "sampleCount": 107,
@@ -398,299 +750,352 @@
         "low": 0.8941939967904527,
         "high": 0.9672739156268568
       }
+    },
+    {
+      "datasetKey": "en-v1-own",
+      "modelId": "parakeet-tdt-0.6b-v3",
+      "sampleCount": 15,
+      "failedCount": 0,
+      "terms": {
+        "all": {
+          "hits": 14,
+          "occurrences": 27,
+          "accuracy": 0.5185185185185185,
+          "low": 0.25,
+          "high": 0.7297297297297297
+        },
+        "seen": {
+          "hits": 8,
+          "occurrences": 21,
+          "accuracy": 0.38095238095238093,
+          "low": 0.15,
+          "high": 0.6086956521739131
+        },
+        "unseen": {
+          "hits": 6,
+          "occurrences": 6,
+          "accuracy": 1,
+          "low": 1,
+          "high": 1
+        }
+      },
+      "wer": {
+        "wordErrors": 19,
+        "referenceWords": 181,
+        "wer": 0.10497237569060773
+      },
+      "punctuation": {
+        "tp": 14,
+        "fp": 0,
+        "fn": 2,
+        "precision": 1,
+        "recall": 0.875,
+        "f1": 0.9333333333333333,
+        "low": 0.8333333333333334,
+        "high": 1
+      }
     }
   ],
   "models": [
     {
       "modelId": "cohere-transcribe-2-nano-q8_0",
       "datasetKeys": [
-        "en-v1"
+        "en-v1",
+        "en-v1-own"
       ],
-      "sampleCount": 107,
+      "sampleCount": 122,
       "failedCount": 0,
       "terms": {
         "all": {
-          "hits": 92,
-          "occurrences": 127,
-          "accuracy": 0.7244094488188977,
-          "low": 0.6416666666666667,
-          "high": 0.8000342465753421
+          "hits": 109,
+          "occurrences": 154,
+          "accuracy": 0.7077922077922078,
+          "low": 0.618421052631579,
+          "high": 0.7914110429447853
         },
         "seen": {
-          "hits": 67,
-          "occurrences": 100,
-          "accuracy": 0.67,
-          "low": 0.5742574257425742,
-          "high": 0.7596153846153846
+          "hits": 78,
+          "occurrences": 121,
+          "accuracy": 0.6446280991735537,
+          "low": 0.543859649122807,
+          "high": 0.7410714285714286
         },
         "unseen": {
-          "hits": 25,
-          "occurrences": 27,
-          "accuracy": 0.9259259259259259,
-          "low": 0.8095238095238095,
+          "hits": 31,
+          "occurrences": 33,
+          "accuracy": 0.9393939393939394,
+          "low": 0.8461538461538461,
           "high": 1
         }
       },
       "wer": {
-        "wordErrors": 51,
-        "referenceWords": 1421,
-        "wer": 0.03589021815622801
+        "wordErrors": 72,
+        "referenceWords": 1602,
+        "wer": 0.0449438202247191
       },
       "punctuation": {
-        "tp": 141,
+        "tp": 154,
         "fp": 11,
-        "fn": 10,
-        "precision": 0.9276315789473685,
-        "recall": 0.9337748344370861,
-        "f1": 0.9306930693069307,
-        "low": 0.8932038834951457,
-        "high": 0.9652777777777778
+        "fn": 12,
+        "precision": 0.9333333333333333,
+        "recall": 0.927710843373494,
+        "f1": 0.9305135951661632,
+        "low": 0.8957055214723927,
+        "high": 0.9625
       }
     },
     {
       "modelId": "cohere-transcribe-2-q4_k",
       "datasetKeys": [
-        "en-v1"
+        "en-v1",
+        "en-v1-own"
       ],
-      "sampleCount": 107,
+      "sampleCount": 122,
       "failedCount": 0,
       "terms": {
         "all": {
-          "hits": 94,
-          "occurrences": 127,
-          "accuracy": 0.7401574803149606,
-          "low": 0.6614173228346457,
-          "high": 0.8125112410071941
+          "hits": 113,
+          "occurrences": 154,
+          "accuracy": 0.7337662337662337,
+          "low": 0.6527703900709221,
+          "high": 0.8098658406133
         },
         "seen": {
-          "hits": 69,
-          "occurrences": 100,
-          "accuracy": 0.69,
-          "low": 0.6,
-          "high": 0.7755102040816326
+          "hits": 82,
+          "occurrences": 121,
+          "accuracy": 0.6776859504132231,
+          "low": 0.5862068965517241,
+          "high": 0.766919118183809
         },
         "unseen": {
-          "hits": 25,
-          "occurrences": 27,
-          "accuracy": 0.9259259259259259,
-          "low": 0.8095238095238095,
+          "hits": 31,
+          "occurrences": 33,
+          "accuracy": 0.9393939393939394,
+          "low": 0.8461538461538461,
           "high": 1
         }
       },
       "wer": {
-        "wordErrors": 45,
-        "referenceWords": 1421,
-        "wer": 0.03166783954961295
+        "wordErrors": 60,
+        "referenceWords": 1602,
+        "wer": 0.03745318352059925
       },
       "punctuation": {
-        "tp": 143,
+        "tp": 159,
         "fp": 14,
         "fn": 10,
-        "precision": 0.910828025477707,
-        "recall": 0.934640522875817,
-        "f1": 0.9225806451612903,
-        "low": 0.8842698306434104,
-        "high": 0.9570957095709571
+        "precision": 0.9190751445086706,
+        "recall": 0.9408284023668639,
+        "f1": 0.9298245614035088,
+        "low": 0.8944099378881988,
+        "high": 0.9611940298507463
       }
     },
     {
       "modelId": "edda-v0.2-q5_0",
       "datasetKeys": [
-        "da-v1"
+        "da-v1",
+        "da-v1-own"
       ],
-      "sampleCount": 57,
+      "sampleCount": 72,
       "failedCount": 0,
       "terms": {
         "all": {
-          "hits": 18,
-          "occurrences": 63,
-          "accuracy": 0.2857142857142857,
-          "low": 0.1746031746031746,
-          "high": 0.39705882352941174
+          "hits": 22,
+          "occurrences": 80,
+          "accuracy": 0.275,
+          "low": 0.16049382716049382,
+          "high": 0.3974358974358974
         },
         "seen": {
-          "hits": 14,
-          "occurrences": 51,
-          "accuracy": 0.27450980392156865,
-          "low": 0.14893617021276595,
-          "high": 0.40816326530612246
+          "hits": 18,
+          "occurrences": 67,
+          "accuracy": 0.26865671641791045,
+          "low": 0.1388888888888889,
+          "high": 0.4098360655737705
         },
         "unseen": {
           "hits": 4,
-          "occurrences": 12,
-          "accuracy": 0.3333333333333333,
-          "low": 0.08333333333333333,
-          "high": 0.625
+          "occurrences": 13,
+          "accuracy": 0.3076923076923077,
+          "low": 0.07142857142857142,
+          "high": 0.6
         }
       },
       "wer": {
-        "wordErrors": 70,
-        "referenceWords": 710,
-        "wer": 0.09859154929577464
+        "wordErrors": 90,
+        "referenceWords": 881,
+        "wer": 0.1021566401816118
       },
       "punctuation": {
-        "tp": 68,
+        "tp": 87,
         "fp": 1,
-        "fn": 20,
-        "precision": 0.9855072463768116,
-        "recall": 0.7727272727272727,
-        "f1": 0.8662420382165605,
-        "low": 0.7945156902749442,
-        "high": 0.9230769230769231
+        "fn": 23,
+        "precision": 0.9886363636363636,
+        "recall": 0.7909090909090909,
+        "f1": 0.8787878787878788,
+        "low": 0.8135593220338984,
+        "high": 0.9313725490196079
       }
     },
     {
       "modelId": "fluid-speech-pro-q4_k",
       "datasetKeys": [
         "da-v1",
-        "en-v1"
+        "da-v1-own",
+        "en-v1",
+        "en-v1-own"
       ],
-      "sampleCount": 164,
+      "sampleCount": 194,
       "failedCount": 0,
       "terms": {
         "all": {
-          "hits": 101,
-          "occurrences": 190,
-          "accuracy": 0.531578947368421,
-          "low": 0.4581005586592179,
-          "high": 0.6030948289968908
+          "hits": 117,
+          "occurrences": 234,
+          "accuracy": 0.5,
+          "low": 0.42212639205921015,
+          "high": 0.5782621791513881
         },
         "seen": {
-          "hits": 73,
-          "occurrences": 151,
-          "accuracy": 0.48344370860927155,
-          "low": 0.40559440559440557,
-          "high": 0.5605095541401274
+          "hits": 84,
+          "occurrences": 188,
+          "accuracy": 0.44680851063829785,
+          "low": 0.3689839572192513,
+          "high": 0.5291083099906628
         },
         "unseen": {
-          "hits": 28,
-          "occurrences": 39,
-          "accuracy": 0.717948717948718,
-          "low": 0.5609756097560976,
-          "high": 0.8571428571428571
+          "hits": 33,
+          "occurrences": 46,
+          "accuracy": 0.717391304347826,
+          "low": 0.5641025641025641,
+          "high": 0.85
         }
       },
       "wer": {
-        "wordErrors": 173,
-        "referenceWords": 2131,
-        "wer": 0.08118254340685124
+        "wordErrors": 220,
+        "referenceWords": 2483,
+        "wer": 0.08860249697946034
       },
       "punctuation": {
-        "tp": 216,
-        "fp": 14,
-        "fn": 13,
-        "precision": 0.9391304347826087,
-        "recall": 0.9432314410480349,
-        "f1": 0.9411764705882353,
-        "low": 0.9119621423812412,
-        "high": 0.967032967032967
+        "tp": 244,
+        "fp": 15,
+        "fn": 16,
+        "precision": 0.9420849420849421,
+        "recall": 0.9384615384615385,
+        "f1": 0.9402697495183044,
+        "low": 0.9115900332476953,
+        "high": 0.9655172413793104
       }
     },
     {
       "modelId": "large-v3-turbo-q5_0",
       "datasetKeys": [
         "da-v1",
-        "en-v1"
+        "da-v1-own",
+        "en-v1",
+        "en-v1-own"
       ],
-      "sampleCount": 164,
+      "sampleCount": 194,
       "failedCount": 0,
       "terms": {
         "all": {
-          "hits": 123,
-          "occurrences": 190,
-          "accuracy": 0.6473684210526316,
-          "low": 0.5736842105263158,
-          "high": 0.7171743614151991
+          "hits": 143,
+          "occurrences": 234,
+          "accuracy": 0.6111111111111112,
+          "low": 0.534245111813605,
+          "high": 0.6866359447004609
         },
         "seen": {
-          "hits": 90,
-          "occurrences": 151,
-          "accuracy": 0.5960264900662252,
-          "low": 0.5135135135135135,
-          "high": 0.6772151898734177
+          "hits": 104,
+          "occurrences": 188,
+          "accuracy": 0.5531914893617021,
+          "low": 0.4726340823355749,
+          "high": 0.6350073529411764
         },
         "unseen": {
-          "hits": 33,
-          "occurrences": 39,
-          "accuracy": 0.8461538461538461,
-          "low": 0.7222222222222222,
-          "high": 0.95
+          "hits": 39,
+          "occurrences": 46,
+          "accuracy": 0.8478260869565217,
+          "low": 0.717391304347826,
+          "high": 0.9545454545454546
         }
       },
       "wer": {
-        "wordErrors": 114,
-        "referenceWords": 2131,
-        "wer": 0.05349601126231816
+        "wordErrors": 160,
+        "referenceWords": 2483,
+        "wer": 0.0644381796214257
       },
       "punctuation": {
-        "tp": 227,
-        "fp": 12,
-        "fn": 15,
-        "precision": 0.9497907949790795,
-        "recall": 0.9380165289256198,
-        "f1": 0.9438669438669439,
-        "low": 0.9173904060366511,
-        "high": 0.967479674796748
+        "tp": 259,
+        "fp": 13,
+        "fn": 17,
+        "precision": 0.9522058823529411,
+        "recall": 0.9384057971014492,
+        "f1": 0.9452554744525548,
+        "low": 0.9209138840070299,
+        "high": 0.9671848013816926
       }
     },
     {
       "modelId": "parakeet-tdt-0.6b-v3",
       "datasetKeys": [
         "da-v1",
-        "en-v1"
+        "da-v1-own",
+        "en-v1",
+        "en-v1-own"
       ],
-      "sampleCount": 164,
+      "sampleCount": 194,
       "failedCount": 0,
       "terms": {
         "all": {
-          "hits": 103,
-          "occurrences": 190,
-          "accuracy": 0.5421052631578948,
-          "low": 0.4725274725274725,
-          "high": 0.6108183183183182
+          "hits": 118,
+          "occurrences": 234,
+          "accuracy": 0.5042735042735043,
+          "low": 0.4279475982532751,
+          "high": 0.5797151081993249
         },
         "seen": {
-          "hits": 75,
-          "occurrences": 151,
-          "accuracy": 0.4966887417218543,
-          "low": 0.42138364779874216,
-          "high": 0.5724137931034483
+          "hits": 84,
+          "occurrences": 188,
+          "accuracy": 0.44680851063829785,
+          "low": 0.3712871287128713,
+          "high": 0.526595744680851
         },
         "unseen": {
-          "hits": 28,
-          "occurrences": 39,
-          "accuracy": 0.717948717948718,
-          "low": 0.5625,
-          "high": 0.8542410714285703
+          "hits": 34,
+          "occurrences": 46,
+          "accuracy": 0.7391304347826086,
+          "low": 0.5862068965517241,
+          "high": 0.8695652173913043
         }
       },
       "wer": {
-        "wordErrors": 182,
-        "referenceWords": 2131,
-        "wer": 0.08540591271703425
+        "wordErrors": 240,
+        "referenceWords": 2483,
+        "wer": 0.09665726943213854
       },
       "punctuation": {
-        "tp": 209,
-        "fp": 14,
-        "fn": 20,
-        "precision": 0.9372197309417041,
-        "recall": 0.9126637554585153,
-        "f1": 0.9247787610619469,
-        "low": 0.8925233644859814,
-        "high": 0.9537037037037037
+        "tp": 238,
+        "fp": 15,
+        "fn": 23,
+        "precision": 0.9407114624505929,
+        "recall": 0.9118773946360154,
+        "f1": 0.9260700389105059,
+        "low": 0.8962818003913894,
+        "high": 0.9540229885057471
       }
     }
   ],
   "gate": {
     "studentModelId": "fluid-speech-pro-q4_k",
     "teacherModelId": "large-v3-turbo-q5_0",
-    "sharedClips": 164,
-    "student": 0.531578947368421,
-    "teacher": 0.6473684210526316,
+    "sharedClips": 194,
+    "student": 0.5,
+    "teacher": 0.6111111111111112,
     "difference": {
-      "estimate": 0.11578947368421055,
-      "low": 0.061224489795918435,
-      "high": 0.17204301075268824
+      "estimate": 0.11111111111111116,
+      "low": 0.05857740585774063,
+      "high": 0.16744186046511622
     },
     "open": true
   }

@@ -1,0 +1,353 @@
+{
+  "schemaVersion": 2,
+  "runId": "2026-12-15_08-58-23_term-test-own/en-v1-own__crispasr__fluid-speech-pro-q4_k",
+  "status": "completed",
+  "startedAt": "2026-12-15T08:58:23.375Z",
+  "completedAt": "2026-12-15T08:58:33.870Z",
+  "harness": "codictate",
+  "model": "fluid-speech-pro-q4_k",
+  "datasetId": "termtest/en-v1-own",
+  "plan": {
+    "runId": "2026-12-15_08-58-23_term-test-own/en-v1-own__crispasr__fluid-speech-pro-q4_k",
+    "datasetId": "termtest/en-v1-own",
+    "fromIndex": 0,
+    "toIndex": 15,
+    "clipCount": 15,
+    "fingerprintV2": {
+      "version": "benchmark-v2",
+      "value": "89e9600e0a5a55b0"
+    },
+    "createdAt": "2026-12-15T08:58:23.375Z"
+  },
+  "fingerprintV2": {
+    "version": "benchmark-v2",
+    "value": "89e9600e0a5a55b0"
+  },
+  "samples": [
+    {
+      "clipId": "local/termtest/v1/en/en-093.wav",
+      "sentenceId": "en-093",
+      "audioDurationSec": 6.517,
+      "responseMs": 126.35408300000017,
+      "status": "ok",
+      "wordErrors": 3,
+      "referenceWords": 14,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": true,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 126.35408300000017
+      },
+      "hypothesis": "Write a short change log for Codictate and mention that Echo is now on Android."
+    },
+    {
+      "clipId": "local/termtest/v1/en/en-078.wav",
+      "sentenceId": "en-078",
+      "audioDurationSec": 5.333,
+      "responseMs": 65.10187499999938,
+      "status": "ok",
+      "wordErrors": 2,
+      "referenceWords": 14,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": true,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 65.10187499999938
+      },
+      "hypothesis": "Submit the iPhone bill to App Store tonight so the review starts tomorrow."
+    },
+    {
+      "clipId": "local/termtest/v1/en/en-050.wav",
+      "sentenceId": "en-050",
+      "audioDurationSec": 7.989,
+      "responseMs": 66.35641699999996,
+      "status": "ok",
+      "wordErrors": 1,
+      "referenceWords": 18,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": true,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 66.35641699999996
+      },
+      "hypothesis": "I asked ChatGPT and Claude Code the same question, and only 1 of them got the API right."
+    },
+    {
+      "clipId": "local/termtest/v1/en/en-082.wav",
+      "sentenceId": "en-082",
+      "audioDurationSec": 5.183625,
+      "responseMs": 50.606707999999344,
+      "status": "ok",
+      "wordErrors": 2,
+      "referenceWords": 9,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 50.606707999999344
+      },
+      "hypothesis": "The new Coffee Lab web store runs entirely on Shopify."
+    },
+    {
+      "clipId": "local/termtest/v1/en/en-107.wav",
+      "sentenceId": "en-107",
+      "audioDurationSec": 5.013,
+      "responseMs": 63.75720799999999,
+      "status": "ok",
+      "wordErrors": 2,
+      "referenceWords": 16,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 63.75720799999999
+      },
+      "hypothesis": "Hogging phase is down, so draft the model card in Google Docs and publish it tonight."
+    },
+    {
+      "clipId": "local/termtest/v1/en/en-087.wav",
+      "sentenceId": "en-087",
+      "audioDurationSec": 6.997,
+      "responseMs": 126.28779200000008,
+      "status": "ok",
+      "wordErrors": 1,
+      "referenceWords": 10,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 126.28779200000008
+      },
+      "hypothesis": "I spent the whole evening sketching window ideas for codecOS."
+    },
+    {
+      "clipId": "local/termtest/v1/en/en-052.wav",
+      "sentenceId": "en-052",
+      "audioDurationSec": 6.581,
+      "responseMs": 59.40491699999984,
+      "status": "ok",
+      "wordErrors": 0,
+      "referenceWords": 15,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 59.40491699999984
+      },
+      "hypothesis": "We still pay for GitHub, Figma and Notion, but nobody has opened Notion in months."
+    },
+    {
+      "clipId": "local/termtest/v1/en/en-097.wav",
+      "sentenceId": "en-097",
+      "audioDurationSec": 9.6103125,
+      "responseMs": 72.69687499999964,
+      "status": "ok",
+      "wordErrors": 2,
+      "referenceWords": 14,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 72.69687499999964
+      },
+      "hypothesis": "PostgreSQL backs up run every night and the job writes a short summary as JSON."
+    },
+    {
+      "clipId": "local/termtest/v1/en/en-079.wav",
+      "sentenceId": "en-079",
+      "audioDurationSec": 5.429,
+      "responseMs": 53.842791000000034,
+      "status": "ok",
+      "wordErrors": 0,
+      "referenceWords": 13,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 53.842791000000034
+      },
+      "hypothesis": "Switching from whisper to parakeet cut the latency in half on my machine."
+    },
+    {
+      "clipId": "local/termtest/v1/en/en-083.wav",
+      "sentenceId": "en-083",
+      "audioDurationSec": 5.919625,
+      "responseMs": 50.715290999999525,
+      "status": "ok",
+      "wordErrors": 1,
+      "referenceWords": 10,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 50.715290999999525
+      },
+      "hypothesis": "Tomorrow's call with the accountant is about pricing for reporto."
+    },
+    {
+      "clipId": "local/termtest/v1/en/en-091.wav",
+      "sentenceId": "en-091",
+      "audioDurationSec": 6.261,
+      "responseMs": 53.495083000000704,
+      "status": "ok",
+      "wordErrors": 2,
+      "referenceWords": 11,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 53.495083000000704
+      },
+      "hypothesis": "Compare Viska and Eda on the Danish meeting clips before Friday."
+    },
+    {
+      "clipId": "local/termtest/v1/en/en-088.wav",
+      "sentenceId": "en-088",
+      "audioDurationSec": 4.501,
+      "responseMs": 43.00304200000028,
+      "status": "ok",
+      "wordErrors": 1,
+      "referenceWords": 9,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 43.00304200000028
+      },
+      "hypothesis": "All social posts this month go through Postflare."
+    },
+    {
+      "clipId": "local/termtest/v1/en/en-098.wav",
+      "sentenceId": "en-098",
+      "audioDurationSec": 4.991625,
+      "responseMs": 115.2687909999986,
+      "status": "ok",
+      "wordErrors": 1,
+      "referenceWords": 13,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 115.2687909999986
+      },
+      "hypothesis": "WhatsApp is blocked on the office network, so use like for anything urgent."
+    },
+    {
+      "clipId": "local/termtest/v1/en/en-086.wav",
+      "sentenceId": "en-086",
+      "audioDurationSec": 4.5543125,
+      "responseMs": 113.62083299999904,
+      "status": "ok",
+      "wordErrors": 2,
+      "referenceWords": 10,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 113.62083299999904
+      },
+      "hypothesis": "Every app on the site now links back to Codec stack."
+    },
+    {
+      "clipId": "local/termtest/v1/en/en-048.wav",
+      "sentenceId": "en-048",
+      "audioDurationSec": 7.039625,
+      "responseMs": 63.09429100000125,
+      "status": "ok",
+      "wordErrors": 0,
+      "referenceWords": 15,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 63.09429100000125
+      },
+      "hypothesis": "Let's move the benchmark scripts from JavaScript to TypeScript and publish the package on npm."
+    },
+    {
+      "clipId": "local/termtest/v1/en/en-007.wav",
+      "sentenceId": "en-007",
+      "audioDurationSec": 7.1783125,
+      "responseMs": 58.38091700000041,
+      "status": "ok",
+      "wordErrors": 0,
+      "referenceWords": 15,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 58.38091700000041
+      },
+      "hypothesis": "I recorded a short demo for YouTube showing how dictation works inside Visual Studio Code."
+    },
+    {
+      "clipId": "local/termtest/v1/en/en-060.wav",
+      "sentenceId": "en-060",
+      "audioDurationSec": 5.813,
+      "responseMs": 52.58758300000045,
+      "status": "ok",
+      "wordErrors": 2,
+      "referenceWords": 10,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 52.58758300000045
+      },
+      "hypothesis": "The dictation shortcut conflicts with a system shortcut on Mac OS."
+    },
+    {
+      "clipId": "local/termtest/v1/en/en-085.wav",
+      "sentenceId": "en-085",
+      "audioDurationSec": 4.373,
+      "responseMs": 46.05741599999965,
+      "status": "ok",
+      "wordErrors": 2,
+      "referenceWords": 11,
+      "charErrors": 0,
+      "referenceChars": 0,
+      "isWarmup": false,
+      "overhead": {
+        "timingRegime": "direct-adapter",
+        "inferenceMs": null,
+        "wallClockMs": 46.05741599999965
+      },
+      "hypothesis": "Searching my notes by meaning is the best part of codic lens."
+    }
+  ],
+  "description": "Term Test v1, maintainer's own recordings"
+}
