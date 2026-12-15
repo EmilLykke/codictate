@@ -149,6 +149,22 @@ describe("FLEURS clip identity is TSV column 1, not column 0", () => {
     );
   });
 
+  test("Swedish and Finnish clips carry their Transcription Language", () => {
+    for (const [locale, language] of [
+      ["sv_se", "sv"],
+      ["fi_fi", "fi"],
+    ] as const) {
+      const [entry] = fleursEntriesFromTsv(
+        locale,
+        row("101", "1000000000000000001.wav", "Hej.", "hej"),
+      );
+      expect(entry.language).toBe(language);
+      expect(entry.clipId).toBe(
+        `fleurs/${locale}/audio/test/1000000000000000001.wav`,
+      );
+    }
+  });
+
   test("a row whose wav is missing contributes no clip", () => {
     const entries = fleursEntriesFromTsv(
       "da_dk",

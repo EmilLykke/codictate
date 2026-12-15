@@ -138,6 +138,9 @@ _Avoid_: brand test, casing test
 
 **Unseen Term** - a Term Test term that never appears in any training data. It measures whether a model learned to spell terms in general, not a fixed list.
 
+**Candidate** - a local Speech Model file that is not in the catalog, measured by the speech benchmark under its own Model ID starting with `candidate-` (a Codictator training candidate). Its results never reach the published Benchmark Runs.
+_Avoid_: test model, custom model
+
 **Training Lexicon** - the versioned list of brand and tech terms that synthetic training scripts are written around. It holds every Seen Term and never an Unseen Term.
 _Avoid_: word list, vocabulary
 

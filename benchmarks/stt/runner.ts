@@ -407,8 +407,9 @@ function transcriptionRequestFor(
   harness: AsrHarnessId,
   language: string | null,
   audioDurationSec: number,
+  catalogModelId: string = modelId,
 ): TranscriptionRequest {
-  const speech = getSpeechModel(modelId)!;
+  const speech = getSpeechModel(catalogModelId)!;
   const timeoutMs = engineProcessTimeoutMs(audioDurationSec * 1000);
 
   if (speech.engine === PARAKEET_ENGINE_ID) {
@@ -516,13 +517,20 @@ export interface AdapterSeam {
   close?: () => Promise<void>;
 }
 
-/** The Speech Engine Adapter for one Benchmark Combination. */
+/**
+ * The Speech Engine Adapter for one Benchmark Combination.
+ *
+ * `catalogModelId` is the catalog Speech Model to run as, which differs from `modelId`
+ * only for a candidate GGUF (`candidates.ts`): it runs as its base Speech Model, with its
+ * own weights at `modelPath`, while every Request and failure still names the candidate.
+ */
 export function adapterFor(
   modelId: string,
   modelPath: string,
   harness: AsrHarnessId,
+  catalogModelId: string = modelId,
 ): AdapterSeam {
-  const speech = getSpeechModel(modelId)!;
+  const speech = getSpeechModel(catalogModelId)!;
   const prepare = (entry: ManifestEntry) =>
     transcriptionRequestFor(
       modelId,
@@ -531,6 +539,7 @@ export function adapterFor(
       harness,
       entry.language,
       entry.audioDurationSec,
+      catalogModelId,
     );
 
   if (speech.engine === PARAKEET_ENGINE_ID) {
@@ -1152,6 +1161,11 @@ export interface BenchmarkModelOptions {
   measureMemory?: boolean;
   /** Default: the real Speech Engine Adapter. Overridden by the tests. See `AdapterSeam`. */
   adapter?: AdapterSeam;
+  /**
+   * A candidate GGUF (`candidates.ts`): `modelId` is its candidate Model ID, and it runs
+   * exactly as `baseModelId` does with the weights at `ggufPath`.
+   */
+  candidate?: { ggufPath: string; baseModelId: string };
   /** Injected clock, so a test can assert the timing window deterministically. */
   now?: () => number;
 }
@@ -1236,13 +1250,21 @@ export async function benchmarkModel(
   options: BenchmarkModelOptions,
 ): Promise<BenchmarkModelOutcome> {
   const harness = options?.harness ?? DEFAULT_ASR_HARNESS;
-  const speech = getSpeechModel(modelId);
+  const candidate = options.candidate;
+  const catalogModelId = candidate?.baseModelId ?? modelId;
+  const speech = getSpeechModel(catalogModelId);
   if (!speech) {
-    throw new Error(`Unknown model: ${modelId}`);
+    throw new Error(`Unknown model: ${catalogModelId}`);
   }
 
   const adapterOverride = options.adapter;
-  const modelPath = adapterOverride ? "" : resolveModelPath(modelId);
+  const modelPath = adapterOverride
+    ? ""
+    : candidate
+      ? existsSync(candidate.ggufPath)
+        ? candidate.ggufPath
+        : null
+      : resolveModelPath(modelId);
   if (modelPath === null) {
     throw new Error(
       `Speech Model ${modelId} is not on disk. This Combination remains incomplete; ` +
@@ -1275,7 +1297,8 @@ export async function benchmarkModel(
   }
 
   const shouldComputeCer = options?.computeCer ?? false;
-  const adapter = adapterOverride ?? adapterFor(modelId, modelPath, harness);
+  const adapter =
+    adapterOverride ?? adapterFor(modelId, modelPath, harness, catalogModelId);
   let outcome: MeasureClipsOutcome;
   try {
     outcome = await measureClips({
@@ -1328,7 +1351,12 @@ export async function benchmarkModel(
     const memSample = scoredEntries.slice(0, MEMORY_SAMPLE_COUNT);
     const validResults: number[] = [];
     for (const entry of memSample) {
-      const rss = await measureModelMemory(modelId, modelPath, entry, harness);
+      const rss = await measureModelMemory(
+        catalogModelId,
+        modelPath,
+        entry,
+        harness,
+      );
       if (rss !== null) validResults.push(rss);
     }
     if (validResults.length > 0) {

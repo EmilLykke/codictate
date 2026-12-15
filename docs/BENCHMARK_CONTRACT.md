@@ -766,6 +766,23 @@ not a publication source:
 
 Why a separate tree rather than a filter in every reader: ADR-0016.
 
+## Candidate GGUFs and FLEURS sv_se, fi_fi are not published
+
+Two more kinds of measurement never enter `benchmarks/results/` (`benchmarks/stt/unpublished.ts`):
+
+- **Candidate GGUFs**: a local Parakeet GGUF that is not a catalog Speech Model, recorded
+  under a candidate Model ID that starts with `candidate-`. Measured only on a Term Test
+  run or into an absolute `--out` outside `benchmarks/results/`. Its Run Plans and run
+  records carry an extra `candidate` field, `{ modelId, baseModelId, ggufPath, sha256 }`,
+  beside the contract's own fields (the guards accept it, like a Term Test Sample's
+  `hypothesis`). A resume re-reads it and refuses a GGUF whose sha256 has changed.
+- **FLEURS `sv_se` and `fi_fi`** (datasetIds `fleurs/sv_se`, `fleurs/fi_fi`): measured only
+  into an `--out` outside `benchmarks/results/` until the whole catalog is measured on them.
+
+The runner refuses such a run without the right tree, refuses a plan or record write of
+one under `benchmarks/results/` whatever the flags said, and `--aggregate` on
+`benchmarks/results/` refuses while a `_v2` plan or record of one is there.
+
 ## Acceptance gates
 
 The tests that hold this document up. `benchmarks/contract/*.test.ts` covers 1-7 and 9-11

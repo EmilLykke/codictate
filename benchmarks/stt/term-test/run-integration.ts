@@ -126,9 +126,9 @@ export function termTestFlagRefusal(argv: readonly string[]): string[] | null {
       "  --aggregate builds the published stt.json; Term Test results are never aggregated. Use --term-test-report for the Term Test's own report.",
     ];
   }
-  if (!argv.includes("--models")) {
+  if (!argv.includes("--models") && !argv.includes("--candidate")) {
     return [
-      "Error: --term-test needs --models.",
+      "Error: --term-test needs --models or --candidate.",
       "  The interactive picker offers publication runs only. Name the Speech Models: --term-test all --models fluid-speech-pro-q4_k,large-v3-turbo-q5_0",
     ];
   }

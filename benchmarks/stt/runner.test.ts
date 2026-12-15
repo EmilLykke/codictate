@@ -515,6 +515,46 @@ describe("benchmark adapter lifecycle", () => {
     ).rejects.toThrow("adapter exploded");
     expect(closeCalls).toBe(1);
   });
+
+  test("a candidate GGUF is measured under its own id, and refused without its weights", async () => {
+    const [entry] = danishPool(1);
+    const options = {
+      range: {
+        startIndex: 0,
+        endIndex: 1,
+        manifestFingerprint: "1:0123456789abcdef",
+      },
+      plan: { orderedClipIds: [entry.clipId], warmupClipIds: [] },
+      measureMemory: false,
+    };
+    const candidate = {
+      ggufPath: "/nonexistent/codictator-r1-q4_k.gguf",
+      baseModelId: "fluid-speech-pro-q4_k",
+    };
+
+    const outcome = await benchmarkModel(
+      "candidate-codictator-r1",
+      [entry],
+      "test",
+      { ...options, candidate, adapter: countingAdapter() },
+    );
+    expect(outcome.samples.filter((s) => !s.isWarmup)).toHaveLength(1);
+
+    // Not a catalog Speech Model, so without --candidate's weights it is unknown.
+    await expect(
+      benchmarkModel("candidate-codictator-r1", [entry], "test", {
+        ...options,
+        adapter: countingAdapter(),
+      }),
+    ).rejects.toThrow("Unknown model");
+    // With them, a missing file is refused before any helper is spawned.
+    await expect(
+      benchmarkModel("candidate-codictator-r1", [entry], "test", {
+        ...options,
+        candidate,
+      }),
+    ).rejects.toThrow("not on disk");
+  });
 });
 
 describe("measureClips: resume", () => {
@@ -1046,6 +1086,36 @@ describe("adapterFor", () => {
     ).prepare({ ...base, audioDurationSec: 30 * 60 });
 
     expect(request.timeoutMs).toBe(91 * 60_000);
+  });
+
+  test("a candidate GGUF runs as Fluid Speech Pro, on its own weights, under its own id", () => {
+    const [entry] = danishPool(1);
+    const seam = adapterFor(
+      "candidate-codictator-r1",
+      "/Users/me/codictator/r1-q4_k.gguf",
+      "crispasr",
+      "fluid-speech-pro-q4_k",
+    );
+    const request = seam.prepare(entry);
+    // Exactly Fluid Speech Pro's Request: the Parakeet helper, no language, no backend.
+    const fluid = adapterFor(
+      "fluid-speech-pro-q4_k",
+      "/Users/me/codictator/r1-q4_k.gguf",
+      "crispasr",
+    ).prepare(entry);
+    expect(request).toEqual({
+      ...fluid,
+      speechModelId: "candidate-codictator-r1",
+    });
+    expect(request).toEqual({
+      engineId: "parakeet",
+      speechModelId: "candidate-codictator-r1",
+      audioPath: entry.audioPath,
+      timeoutMs: 180_000,
+      modelPath: "/Users/me/codictator/r1-q4_k.gguf",
+    });
+    // A Parakeet session, started lazily: nothing spawns until start().
+    expect(seam.start).toBeDefined();
   });
 });
 

@@ -242,10 +242,10 @@ The coverage badge in the TUI shows both numbers, because they can legitimately 
 | ------------------------------------------------------------------ | ----------------------- | -------------------------------------------------------- |
 | [LibriSpeech](https://www.openslr.org/12) test-clean               | English                 | Standard WER benchmark (comparable to published numbers) |
 | [LibriSpeech](https://www.openslr.org/12) test-other               | English                 | Harder/noisier speakers                                  |
-| [FLEURS](https://huggingface.co/datasets/google/fleurs) test split | es, da, hu (expandable) | Multilingual WER                                         |
+| [FLEURS](https://huggingface.co/datasets/google/fleurs) test split | es, da, hu; sv, fi unpublished | Multilingual WER                                  |
 | [Term Test](term-test/README.md)                                   | en, da                  | Exact spelling and casing of brand and tech terms        |
 
-LibriSpeech downloads automatically. FLEURS and the Term Test's synthetic audio download via `hf`. The Term Test has its own results tree and never reaches the site; see [Term Test](#term-test) below.
+LibriSpeech downloads automatically. FLEURS and the Term Test's synthetic audio download via `hf`. The Term Test has its own results tree and never reaches the site; see [Term Test](#term-test) below. FLEURS `sv_se` and `fi_fi` are measured only into an `--out` tree; see [Unpublished measurements](#unpublished-measurements-candidate-ggufs-and-fleurs-sv_se-fi_fi) below.
 
 ## Usage
 
@@ -492,6 +492,38 @@ bun run bench:stt -- --term-test-report
 `--term-test` takes `en`, `da`, `en,da` or `all`, needs `--models`, and cannot be combined with `--splits` or `--languages`. A model is skipped on a Term Test pool whose language it does not transcribe (Cohere Transcribe has no Danish, Edda no English).
 
 Term Test results stay out of `benchmarks/results/` because the site publishes every run directory there. The runner refuses to write a Term Test plan or record into that tree, and `--aggregate` refuses to run if one is there (ADR-0016).
+
+## Unpublished measurements: candidate GGUFs and FLEURS sv_se, fi_fi
+
+Two kinds of measurement never go into `benchmarks/results/`, because the site publishes every run directory there and `--aggregate` builds the app's ratings from it. The rules live in `stt/unpublished.ts` and hold like the Term Test's three walls: the run refuses to start, every Run Plan and run record write into `benchmarks/results/` is refused, and `--aggregate` on `benchmarks/results/` refuses while one is there. An `--out` tree may aggregate them: nothing publishes it.
+
+### Candidate GGUFs
+
+`--candidate <id>=<absolute path>` measures a local Parakeet GGUF that is not in the Speech Model catalog, such as a Codictator training candidate (codictate#116), under its own candidate Model ID. Repeat it for several candidates.
+
+- The id must start with `candidate-` (lowercase letters, digits, `.`, `_`, `-`, never `__`), so it can never be a catalog Model ID or collide with the shipped model's later one.
+- The file must be an absolute path to an existing `.gguf`. macOS only: Codictate's Parakeet helper runs GGUFs through parakeet.cpp there.
+- It runs exactly as `fluid-speech-pro-q4_k` does: the same Parakeet helper session, decoding, automatic language and ITN, with only the weights file changed. It is filed under the same Harness bucket and skipped on the same Term Test languages.
+- The GGUF's path and sha256 go on every Run Plan and run record (`candidate`). A resume re-reads them from the plan and refuses if the file is gone or its sha256 changed. `--candidate` itself is refused with `--resume`, `--aggregate`, `--report-only`, `--term-test-report` and `--status`.
+- Allowed only with `--term-test` (whose tree is isolated) or with an absolute `--out` outside `benchmarks/results/`. Without `--models`, the candidates are the whole run; with it, they are added to it. A candidate id in `--models` is refused.
+
+```bash
+# Score a candidate on the Term Test beside its references
+bun run bench:stt -- --term-test all --name codictator-r1 --description "Codictator r1 on the Term Test" \
+  --models fluid-speech-pro-q4_k,large-v3-turbo-q5_0 \
+  --candidate candidate-codictator-r1=/Users/me/codictator/release/codictator-r1-q4_k.gguf
+
+# Measure it on FLEURS into its own tree
+bun run bench:stt -- --name codictator-r1-fleurs --description "Codictator r1 on FLEURS" --splits none --languages da_dk,sv_se,fi_fi \
+  --models fluid-speech-pro-q4_k --candidate candidate-codictator-r1=/Users/me/codictator/release/codictator-r1-q4_k.gguf \
+  --out /Users/me/bench/codictator
+```
+
+The Term Test report lists each candidate as a model row and adds a pass bar section; see [term-test/README.md](term-test/README.md#the-pass-bar).
+
+### FLEURS sv_se and fi_fi
+
+Swedish and Finnish FLEURS are benchmark languages for Codictator's Nordic pass bar (codictate#116), downloaded and manifested like `da_dk`, `es_419` and `hu_hu` (`bun run benchmarks/scripts/download-fleurs.ts sv_se fi_fi`, or let a run download them). `--languages` with either of them needs an absolute `--out` outside `benchmarks/results/`, so the app's ratings and the site do not shift until the whole catalog is measured on them. They are not in the default language set.
 
 ## Models
 

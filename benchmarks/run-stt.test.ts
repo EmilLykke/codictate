@@ -1027,3 +1027,109 @@ describe("the Term Test never writes to benchmarks/results/", () => {
     );
   });
 });
+
+describe("candidate GGUFs and unpublished FLEURS languages stay out of production", () => {
+  const CANDIDATE = {
+    modelId: "candidate-codictator-r1",
+    baseModelId: "fluid-speech-pro-q4_k",
+    ggufPath: "/Users/me/codictator/codictator-r1-q4_k.gguf",
+    sha256: "a".repeat(64),
+  };
+
+  function candidatePlan(runId: string) {
+    return {
+      ...buildRunPlan({
+        runId,
+        datasetId: "fleurs/da_dk",
+        harness: CODICTATE_V2_HARNESS,
+        model: CANDIDATE.modelId,
+        consumableClipIds: POOL,
+        warmupClipIds: WARMUPS,
+        fromIndex: 0,
+        toIndex: 3,
+        createdAt: "2026-12-15T08:00:00.000Z",
+      }),
+      candidate: CANDIDATE,
+    };
+  }
+
+  test("the run record carries the candidate's path and sha256 from its plan", () => {
+    const plan = candidatePlan("2026-12-15_08-00-00_r1/s");
+    const record = stageRecord({
+      runId: plan.runId,
+      plan,
+      status: "incomplete",
+      startedAt: "2026-12-15T08:00:00.000Z",
+      completedAt: null,
+      samples: [],
+    });
+    expect(record.candidate).toEqual(CANDIDATE);
+    expect(record.model).toBe("candidate-codictator-r1");
+    // Still a v2 record to every reader: the field is an addition.
+    expect(parseRunRecordV2(record)).not.toBeNull();
+  });
+
+  test("a catalog Speech Model's record carries no candidate", () => {
+    const plan = planFor("2026-12-15_08-00-00_cat/s", 0, 3);
+    const record = stageRecord({
+      runId: plan.runId,
+      plan,
+      status: "incomplete",
+      startedAt: "2026-12-15T08:00:00.000Z",
+      completedAt: null,
+      samples: [],
+    });
+    expect("candidate" in record).toBe(false);
+  });
+
+  test("a candidate or sv_se plan written under production throws before touching disk", () => {
+    const runDir = join(
+      PRODUCTION_RESULTS_DIR,
+      "2099-01-01_00-00-00_candidate-guard-must-not-exist",
+    );
+    const plan = candidatePlan(
+      "2099-01-01_00-00-00_x/da_dk__crispasr__candidate-codictator-r1",
+    );
+    const swedish = buildRunPlan({
+      runId: "2099-01-01_00-00-00_x/sv_se__crispasr__large-v3-turbo-q5_0",
+      datasetId: "fleurs/sv_se",
+      harness: CODICTATE_V2_HARNESS,
+      model: "large-v3-turbo-q5_0",
+      consumableClipIds: POOL,
+      warmupClipIds: WARMUPS,
+      fromIndex: 0,
+      toIndex: 3,
+      createdAt: "2026-12-15T08:00:00.000Z",
+    });
+    try {
+      expect(() => writeStagePlan(runDir, "s", plan)).toThrow(/production/);
+      expect(() =>
+        writeStageRecord(
+          runDir,
+          "s",
+          stageRecord({
+            runId: plan.runId,
+            plan,
+            status: "incomplete",
+            startedAt: "2026-12-15T08:00:00.000Z",
+            completedAt: null,
+            samples: [],
+          }),
+        ),
+      ).toThrow(/production/);
+      expect(() => writeStagePlan(runDir, "sv", swedish)).toThrow(/production/);
+      expect(existsSync(runDir)).toBe(false);
+    } finally {
+      rmSync(runDir, { recursive: true, force: true });
+    }
+  });
+
+  test("the same candidate plan writes normally into an --out tree", () => {
+    const runDir = tempDir();
+    writeStagePlan(runDir, "s", candidatePlan("run/s"));
+    const onDisk = JSON.parse(
+      readFileSync(stagePlanPath(runDir, "s"), "utf-8"),
+    );
+    expect(onDisk.candidate).toEqual(CANDIDATE);
+  });
+});

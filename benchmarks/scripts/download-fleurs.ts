@@ -5,6 +5,14 @@ const DATASETS_DIR = join(import.meta.dir, "../datasets/fleurs");
 
 export const DEFAULT_FLEURS_LANGUAGES = ["es_419", "da_dk", "hu_hu"];
 
+/**
+ * FLEURS locales the benchmark measures only into an `--out` tree outside
+ * `benchmarks/results/` (`stt/unpublished.ts`). Added for Codictator's Nordic pass bar
+ * (codictate#116); they join the published set once the whole catalog is measured on them,
+ * so the app's ratings and the site never show a language only some models have.
+ */
+export const UNPUBLISHED_FLEURS_LANGUAGES = ["sv_se", "fi_fi"] as const;
+
 async function downloadLanguage(lang: string): Promise<void> {
   const langDir = join(DATASETS_DIR, lang);
   const audioDir = join(langDir, "audio", "test");

@@ -6,11 +6,14 @@
  * Model ID, which also covers a candidate GGUF that is not in the catalog yet.
  */
 
-import type {
-  TermAccuracy,
-  TermTestGate,
-  TermTestScores,
-  TermTestSummary,
+import {
+  PASS_BAR_WER_MARGIN,
+  type PassBarCheck,
+  type TermAccuracy,
+  type TermTestGate,
+  type TermTestPassBar,
+  type TermTestScores,
+  type TermTestSummary,
 } from "./summarize";
 
 export interface TermTestReportMeta {
@@ -93,6 +96,63 @@ function gateSection(gate: TermTestGate, level: number): string[] {
   return lines;
 }
 
+function verdict(pass: boolean | null): string {
+  return pass === null ? "Not judged" : pass ? "Pass" : "Fail";
+}
+
+function checkRow(
+  bar: string,
+  check: PassBarCheck,
+  referenceLabel: string,
+): string[] {
+  return [
+    bar,
+    `${referenceLabel} (\`${check.referenceModelId}\`)`,
+    String(check.sharedClips),
+    percent(check.candidate),
+    percent(check.reference),
+    verdict(check.pass),
+  ];
+}
+
+function passBarSection(passBar: TermTestPassBar[]): string[] {
+  if (passBar.length === 0) return [];
+  const margin = (PASS_BAR_WER_MARGIN * 100).toFixed(0);
+  const lines = [
+    "## Pass bar",
+    "",
+    `The Term Test half of codictate#116's pass bar, for each candidate GGUF. Each line compares the candidate with one reference model on the clips both were measured on, as point estimates. Part (c), FLEURS Danish and Swedish WER, is measured outside the Term Test.`,
+  ];
+  for (const candidate of passBar) {
+    lines.push(
+      "",
+      `### \`${candidate.modelId}\`: ${verdict(candidate.pass)}`,
+      "",
+      ...table(
+        ["Bar", "Against", "Shared clips", "Candidate", "Reference", "Verdict"],
+        [
+          checkRow(
+            "(a) Terms, at least",
+            candidate.terms,
+            "Whisper large-v3-turbo",
+          ),
+          checkRow(
+            "(a) Unseen Terms, at least",
+            candidate.unseenTerms,
+            "Fluid Speech Pro",
+          ),
+          checkRow(
+            `(b) WER, at most ${margin} point worse`,
+            candidate.wer,
+            "Fluid Speech Pro",
+          ),
+        ],
+      ),
+    );
+  }
+  return lines;
+}
+
 /** The Term Test report as Markdown. */
 export function renderTermTestReport(
   summary: TermTestSummary,
@@ -107,9 +167,12 @@ export function renderTermTestReport(
     "",
     ...gateSection(summary.gate, summary.level),
     "",
+    ...(summary.passBar.length === 0
+      ? []
+      : [...passBarSection(summary.passBar), ""]),
     "## Models",
     "",
-    "Each row pools every pool the model was measured on. Rows with different pools are not measured on the same Samples.",
+    "Each row pools every pool the model was measured on. Rows with different pools are not measured on the same Samples. A Model ID starting with `candidate-` is a candidate GGUF, not a catalog Speech Model.",
     "",
   ];
 

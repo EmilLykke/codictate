@@ -48,7 +48,7 @@ bun run bench:stt -- --term-test en,da --name term-test-baseline --description "
 bun run bench:stt -- --term-test-report
 ```
 
-`--term-test` takes `en`, `da`, `en,da` or `all`, needs `--models`, and cannot be combined with `--splits` or `--languages`. Runs go to `benchmarks/term-test/results/` unless `--out` names another absolute directory. A Term Test run never writes into `benchmarks/results/`: the runner refuses.
+`--term-test` takes `en`, `da`, `en,da` or `all`, needs `--models` or `--candidate`, and cannot be combined with `--splits` or `--languages`. Runs go to `benchmarks/term-test/results/` unless `--out` names another absolute directory. A Term Test run never writes into `benchmarks/results/`: the runner refuses.
 
 The report is scored from each Sample's raw transcript every time it is generated, so a scorer fix re-scores old runs without measuring anything again.
 
@@ -66,7 +66,30 @@ Warmups are never scored. Failed and timed-out Samples are counted and left out.
 
 ## The training gate
 
-The report compares Whisper large-v3-turbo (`large-v3-turbo-q5_0`) with Fluid Speech Pro (`fluid-speech-pro-q4_k`) on the clips both were measured on, paired. The gate is **open**, and training may start, only when the whole interval for "Whisper turbo minus Fluid Speech Pro" term accuracy lies above zero. Otherwise there is no clear gap, and nothing is trained.
+The report compares Whisper large-v3-turbo (`large-v3-turbo-q5_0`) with Fluid Speech Pro (`fluid-speech-pro-q4_k`) on the clips both were measured on, paired. The gate is **open**, and training may start, only when the whole interval for "Whisper turbo minus Fluid Speech Pro" term accuracy lies above zero. Otherwise there is no clear gap, and nothing is trained. Candidates do not change it.
+
+## Scoring a candidate
+
+A Codictator candidate is a local GGUF, not a catalog Speech Model. Score it with `--candidate`, beside the two reference models, so the report can compare them on the same clips:
+
+```bash
+bun run bench:stt -- --term-test all --name codictator-r1 --description "Codictator r1 on the Term Test" \
+  --models fluid-speech-pro-q4_k,large-v3-turbo-q5_0 \
+  --candidate candidate-codictator-r1=/Users/me/codictator/release/codictator-r1-q4_k.gguf
+bun run bench:stt -- --term-test-report
+```
+
+The id must start with `candidate-`. The candidate runs exactly as Fluid Speech Pro does, and its GGUF's path and sha256 are recorded on every Run Plan and run record. The flag's full rules are in [../README.md](../README.md#candidate-ggufs).
+
+## The pass bar
+
+With a candidate in the tree, the report adds a **Pass bar** section with the Term Test half of codictate#116's pass bar, one table per candidate. Each line compares the candidate with one reference model on the clips both were measured on, as point estimates:
+
+- (a) term accuracy at least Whisper large-v3-turbo's;
+- (a) Unseen Term accuracy at least Fluid Speech Pro's;
+- (b) WER at most 1 point worse than Fluid Speech Pro's.
+
+A line with no shared clip, or nothing to count on them, reads "Not judged", and so does the candidate until every line can be judged. Part (c), FLEURS Danish and Swedish WER, is measured outside the Term Test: FLEURS `sv_se` and `fi_fi` into an `--out` tree, as [../README.md](../README.md#fleurs-sv_se-and-fi_fi) describes.
 
 ## Making the synthetic audio
 

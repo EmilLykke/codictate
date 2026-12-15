@@ -152,6 +152,17 @@ describe("the flags --term-test refuses", () => {
       "--models",
     );
   });
+
+  test("--candidate stands in for --models: the candidates are the run", () => {
+    expect(
+      termTestFlagRefusal([
+        "--term-test",
+        "all",
+        "--candidate",
+        "candidate-codictator-r1=/tmp/r1.gguf",
+      ]),
+    ).toBeNull();
+  });
 });
 
 describe("isolation from the production results tree", () => {

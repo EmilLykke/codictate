@@ -73,6 +73,24 @@ import {
 } from "./stt/term-test/run-integration";
 import { termTestLanguageOf } from "./stt/term-test/manifest";
 import {
+  candidateFileKind,
+  candidateGguf,
+  candidateOf,
+  candidateResumeError,
+  candidateSpecError,
+  catalogModelIdFor,
+  isCandidateModelId,
+  parseCandidateFlag,
+  sha256OfFileSync,
+  type CandidateGguf,
+} from "./stt/candidates";
+import {
+  assertUnpublishedWriteAllowed,
+  unpublishedContamination,
+  unpublishedRunRefusal,
+} from "./stt/unpublished";
+import { isSameOrInside } from "./stt/term-test/run-integration";
+import {
   completedV2Records,
   incompleteV2Stages,
   loadCoverage,
@@ -553,7 +571,15 @@ function parseArgs() {
     termTest: [] as string[],
     /** `--term-test-report`: score the Term Test tree and write its report. */
     termTestReport: false,
+    /**
+     * `--candidate <id>=<abs .gguf>`, repeatable: local Parakeet GGUFs measured under their
+     * own candidate Model IDs, exactly as Fluid Speech Pro runs (`stt/candidates.ts`).
+     * Their ids are also in `models`. Only on a Term Test run or into an `--out` outside
+     * `benchmarks/results/` (`stt/unpublished.ts`).
+     */
+    candidates: [] as CandidateGguf[],
   };
+  const candidateSpecs: { modelId: string; ggufPath: string }[] = [];
 
   // `--samples` and `--to` answer the same question two ways, so taking both would mean
   // silently honouring one of them.
@@ -697,6 +723,15 @@ function parseArgs() {
       case "--term-test-report":
         flags.termTestReport = true;
         break;
+      case "--candidate": {
+        const spec = parseCandidateFlag(args[++i]);
+        if ("error" in spec) {
+          console.error(`Error: ${spec.error}`);
+          process.exit(1);
+        }
+        candidateSpecs.push(spec);
+        break;
+      }
       case "--name":
         flags.name = args[++i];
         break;
@@ -743,6 +778,75 @@ function parseArgs() {
     flags.splits = [];
     flags.languages = [];
   }
+
+  // A candidate Model ID names weights only `--candidate` can supply.
+  const typedCandidates = flags.models.filter(isCandidateModelId);
+  if (typedCandidates.length > 0) {
+    console.error(
+      `Error: --models ${typedCandidates.join(",")} names a candidate. --models takes catalog Model IDs; pass a candidate GGUF as --candidate <id>=<absolute path>.`,
+    );
+    process.exit(1);
+  }
+  if (candidateSpecs.length > 0) {
+    const conflicting = [
+      "--resume",
+      "--aggregate",
+      "--report-only",
+      "--term-test-report",
+      "--status",
+    ].filter((flag) => args.includes(flag));
+    if (conflicting.length > 0) {
+      console.error(
+        `Error: --candidate starts a new Benchmark Run and cannot be combined with ${conflicting.join(", ")}.`,
+      );
+      if (conflicting.includes("--resume")) {
+        console.error(
+          "  A resume reads each candidate's GGUF path and sha256 from its Run Plan. Drop --candidate.",
+        );
+      }
+      process.exit(1);
+    }
+    // With no --models, the candidates are the whole run, and there is no picker.
+    if (!flags.modelsExplicit) {
+      flags.models = [];
+      flags.modelsExplicit = true;
+    }
+    const taken = [...flags.models];
+    for (const spec of candidateSpecs) {
+      const error = candidateSpecError(spec, {
+        takenIds: taken,
+        platform: process.platform,
+        fileKind: candidateFileKind,
+      });
+      if (error) {
+        console.error(`Error: ${error}`);
+        process.exit(1);
+      }
+      taken.push(spec.modelId);
+    }
+  }
+
+  // Candidate GGUFs and FLEURS sv_se/fi_fi never reach benchmarks/results/. Checked before
+  // --out is adopted, for the same reason as the Term Test wall below.
+  const unpublishedRefusal = unpublishedRunRefusal({
+    candidateIds: candidateSpecs.map((spec) => spec.modelId),
+    fleursLanguages: flags.languages,
+    termTest: flags.termTest.length > 0,
+    out: flags.out,
+    productionResultsDir: PRODUCTION_RESULTS_DIR,
+  });
+  if (unpublishedRefusal) {
+    for (const line of unpublishedRefusal) console.error(line);
+    process.exit(1);
+  }
+  for (const spec of candidateSpecs) {
+    console.log(`Hashing candidate ${spec.modelId}: ${spec.ggufPath} ...`);
+    flags.candidates.push(candidateGguf(spec, sha256OfFileSync(spec.ggufPath)));
+  }
+  flags.models = [
+    ...flags.models,
+    ...flags.candidates.map((candidate) => candidate.modelId),
+  ];
 
   // The first wall (ADR-0016): a Term Test invocation reads and writes its own tree, never
   // the production one. Checked before --out is adopted, because adopting creates the
@@ -967,6 +1071,8 @@ export function writeStagePlan(
   // The second wall: whatever the flags said, a Term Test plan never lands in the
   // production tree.
   assertTermTestWriteAllowed(runDir, plan.datasetId, PRODUCTION_RESULTS_DIR);
+  // Nor does a candidate GGUF's or an unpublished FLEURS language's.
+  assertUnpublishedWriteAllowed(runDir, plan, PRODUCTION_RESULTS_DIR);
   const path = stagePlanPath(runDir, stageId);
   if (existsSync(path)) {
     throw new Error(
@@ -985,6 +1091,7 @@ export function writeStageRecord(
   record: RunRecordV2,
 ): void {
   assertTermTestWriteAllowed(runDir, record.datasetId, PRODUCTION_RESULTS_DIR);
+  assertUnpublishedWriteAllowed(runDir, record, PRODUCTION_RESULTS_DIR);
   mkdirSync(v2Dir(runDir), { recursive: true });
   atomicWriteJsonSync(stageRecordPath(runDir, stageId), record);
 }
@@ -1044,8 +1151,9 @@ export function stageRecord(input: {
   completedAt: string | null;
   samples: readonly SampleMeasurementV2[];
   description?: string;
-}): RunRecordV2 {
+}): RunRecordV2 & { candidate?: CandidateGguf } {
   assertSamplesInPlanOrder(input.plan, input.samples);
+  const candidate = candidateOf(input.plan);
   if (input.status === "completed") {
     const scoredCount = input.samples.filter(
       (sample) => !sample.isWarmup,
@@ -1078,6 +1186,9 @@ export function stageRecord(input: {
     ...(input.description === undefined
       ? {}
       : { description: input.description }),
+    // A candidate GGUF's path and sha256, copied from its plan, so the record says which
+    // weights produced its Samples. Absent for every catalog Speech Model.
+    ...(candidate === null ? {} : { candidate }),
   };
 }
 
@@ -1146,6 +1257,8 @@ interface Stage {
   recordedSamples: readonly SampleMeasurementV2[];
   /** When the stage first started measuring. Preserved across a resume. */
   startedAt: string;
+  /** Set when `modelId` is a candidate GGUF: what the helper loads, and its sha256. */
+  candidate?: CandidateGguf;
 }
 
 /**
@@ -1243,10 +1356,16 @@ async function runStages(
       // Parakeet ignores the selected Harness entirely, so printing one next to it read as
       // a claim that crispasr produced the numbers.
       const runsOwnHelper =
-        getSpeechModel(modelId)?.engine === PARAKEET_ENGINE_ID;
+        getSpeechModel(stage.candidate?.baseModelId ?? modelId)?.engine ===
+        PARAKEET_ENGINE_ID;
       console.log(
         `\n[${modelId} / ${runsOwnHelper ? "parakeet helper" : bucket}]`,
       );
+      if (stage.candidate) {
+        console.log(
+          `  [${modelId}] candidate GGUF ${stage.candidate.ggufPath} (sha256 ${stage.candidate.sha256}), run as ${stage.candidate.baseModelId}`,
+        );
+      }
       if (runsOwnHelper) {
         console.log(
           `  [${modelId}] recorded under "${bucket}": Parakeet runs through its own helper, so harness does not apply`,
@@ -1301,6 +1420,7 @@ async function runStages(
 
     const outcome = await benchmarkModel(modelId, clips, pool.label, {
       harness,
+      ...(stage.candidate === undefined ? {} : { candidate: stage.candidate }),
       range,
       plan,
       recordedSamples: stage.recordedSamples,
@@ -1677,11 +1797,32 @@ async function resumeRun(flags: ReturnType<typeof parseArgs>): Promise<void> {
       // and the selected Harness that produces it - not `harnesses[0]`. Parakeet and
       // hviske force their bucket, so bucket-to-Harness is not invertible; the selected
       // Harness is whichever of the run's own Harnesses maps onto the recorded bucket.
+      // A candidate GGUF's path and sha256 come from its plan, and the file must still be
+      // the one it was planned with.
+      const candidateGgufOnPlan = candidateOf(stage.plan) ?? undefined;
+      if (candidateGgufOnPlan) {
+        const error = candidateResumeError(candidateGgufOnPlan, {
+          kind: candidateFileKind(candidateGgufOnPlan.ggufPath),
+          sha256: () => sha256OfFileSync(candidateGgufOnPlan.ggufPath),
+        });
+        if (error) {
+          console.error(`Error: ${error}`);
+          process.exit(1);
+        }
+      } else if (isCandidateModelId(stage.plan.model)) {
+        console.error(
+          `Error: ${stage.stageId} in ${runId} measures candidate ${stage.plan.model}, but its Run Plan records no candidate GGUF. Delete ${runDir} to discard the run.`,
+        );
+        process.exit(1);
+      }
       const recorded = parseStageId(stage.stageId);
       const bucket = recorded?.bucket;
       const harness = harnesses.find(
         (candidate) =>
-          harnessBucketForModel(stage.plan.model, candidate) === bucket,
+          harnessBucketForModel(
+            candidateGgufOnPlan?.baseModelId ?? stage.plan.model,
+            candidate,
+          ) === bucket,
       );
       if (!bucket || !isBenchmarkHarnessLabel(bucket) || !harness) {
         console.error(
@@ -1711,6 +1852,9 @@ async function resumeRun(flags: ReturnType<typeof parseArgs>): Promise<void> {
         },
         recordedSamples: stage.record.samples,
         startedAt: stage.record.startedAt,
+        ...(candidateGgufOnPlan === undefined
+          ? {}
+          : { candidate: candidateGgufOnPlan }),
       });
     }
 
@@ -2008,6 +2152,21 @@ export function peakRssForPooledLeaf(
  * without that step is what published a dash for every v2 row on the site.
  */
 async function aggregateAllRuns(): Promise<void> {
+  // Candidate GGUFs and FLEURS sv_se/fi_fi never reach the published aggregate. Another
+  // tree (an --out) may aggregate them: nothing publishes it.
+  if (isSameOrInside(resultsDir(), PRODUCTION_RESULTS_DIR)) {
+    const unpublished = unpublishedContamination(resultsDir());
+    if (unpublished.length > 0) {
+      console.error(
+        `Error: ${resultsDir()} holds candidate GGUF or FLEURS sv_se/fi_fi results, which are never aggregated or published:`,
+      );
+      for (const path of unpublished) console.error(`  ${path}`);
+      console.error(
+        "  Move those run directories to an --out tree outside benchmarks/results/, then aggregate again.",
+      );
+      process.exit(1);
+    }
+  }
   // The third wall (ADR-0016): the merge written here is what the website and the model
   // picker's ratings are built from, so a tree holding any Term Test result is refused
   // outright rather than merged around.
@@ -2235,6 +2394,11 @@ async function startNewRun(flags: ReturnType<typeof parseArgs>): Promise<void> {
   if (flags.name) console.log(`Name: ${flags.name}`);
   console.log(`ASR harnesses: ${flags.harnesses.join(", ")}`);
   console.log(`Models: ${flags.models.join(", ")}`);
+  for (const candidate of flags.candidates) {
+    console.log(
+      `Candidate: ${candidate.modelId} = ${candidate.ggufPath} (sha256 ${candidate.sha256}), run as ${candidate.baseModelId}`,
+    );
+  }
   console.log(`LibriSpeech splits: ${flags.splits.join(", ") || "none"}`);
   console.log(`FLEURS languages: ${flags.languages.join(", ") || "none"}`);
   const isTermTest = flags.termTest.length > 0;
@@ -2449,18 +2613,23 @@ async function startNewRun(flags: ReturnType<typeof parseArgs>): Promise<void> {
   }
 
   // Step 4: Plan every Combination before a single clip runs.
+  const candidatesById = new Map(
+    flags.candidates.map((candidate) => [candidate.modelId, candidate]),
+  );
   const planned: PlannedCombination[] = [];
   const plannedKeys = new Map<string, PlannedCombination>();
   const languageSkips: string[] = [];
   for (const harness of flags.harnesses) {
     for (const modelId of flags.models) {
-      const bucket = harnessBucketForModel(modelId, harness);
+      // A candidate GGUF is filed and language-judged as the Speech Model it runs as.
+      const catalogModelId = catalogModelIdFor(modelId, candidatesById);
+      const bucket = harnessBucketForModel(catalogModelId, harness);
       for (const pool of pools) {
         // A Term Test pool in a language this Speech Model cannot transcribe (Cohere
         // Transcribe on Danish, Edda on English) is left out, not measured as failures.
         if (
           pool.language !== undefined &&
-          !modelTranscribesTermTestLanguage(modelId, pool.language)
+          !modelTranscribesTermTestLanguage(catalogModelId, pool.language)
         ) {
           if (harness === flags.harnesses[0]) {
             languageSkips.push(
@@ -2634,6 +2803,10 @@ async function startNewRun(flags: ReturnType<typeof parseArgs>): Promise<void> {
   if (!flags.skipDownload) {
     console.log("--- Downloading models ---");
     for (const modelId of flags.models) {
+      if (candidatesById.has(modelId)) {
+        console.log(`  [${modelId}] skipped (local candidate GGUF)`);
+        continue;
+      }
       const model = getSpeechModel(modelId);
       if (!model || !benchmarkDownloadsWeights(model.engine)) {
         console.log(
@@ -2696,7 +2869,8 @@ async function startNewRun(flags: ReturnType<typeof parseArgs>): Promise<void> {
       combination.bucket,
       combination.modelId,
     );
-    const runPlan = buildRunPlan({
+    const candidate = candidatesById.get(combination.modelId);
+    const builtPlan = buildRunPlan({
       runId: `${runName}/${stageId}`,
       ...(flags.batch === undefined ? {} : { batchId: flags.batch }),
       datasetId: datasetIdFor(pool.datasetType, pool.datasetKey),
@@ -2708,6 +2882,10 @@ async function startNewRun(flags: ReturnType<typeof parseArgs>): Promise<void> {
       toIndex: rangePlan.endIndex,
       createdAt: startedAt,
     });
+    // A candidate GGUF's path and sha256 go on the plan, which a resume trusts completely,
+    // and from there onto every record written from it.
+    const runPlan: RunPlan & { candidate?: CandidateGguf } =
+      candidate === undefined ? builtPlan : { ...builtPlan, candidate };
     writeStagePlan(runDir, stageId, runPlan);
     stages.push({
       harness: combination.harness,
@@ -2719,6 +2897,7 @@ async function startNewRun(flags: ReturnType<typeof parseArgs>): Promise<void> {
       range: rangeOf(rangePlan, pool.fingerprint),
       recordedSamples: [],
       startedAt,
+      ...(candidate === undefined ? {} : { candidate }),
     });
     // An empty incomplete record beside every plan, so a resume can tell a Combination
     // nobody started from one that does not exist. Without it, a run killed before its
@@ -2773,6 +2952,8 @@ async function startNewRun(flags: ReturnType<typeof parseArgs>): Promise<void> {
   if (flags.offloadModels) {
     console.log("\n--- Offloading models ---");
     for (const modelId of flags.models) {
+      // A candidate GGUF is the operator's own file, never the benchmark's to delete.
+      if (candidatesById.has(modelId)) continue;
       const deleted = modelManager.deleteModel(modelId);
       if (deleted) {
         console.log(`  [${modelId}] offloaded (deleted from disk)`);

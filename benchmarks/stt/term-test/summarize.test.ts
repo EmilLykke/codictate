@@ -323,3 +323,107 @@ describe("summarizeTermTest gate", () => {
     expect(summary.gate.unavailable).toContain(GATE_TEACHER_MODEL_ID);
   });
 });
+
+describe("summarizeTermTest pass bar", () => {
+  const CANDIDATE = "candidate-codictator-r1";
+  // en-001: GitHub, ChatGPT (Seen). en-002: Tumblr (Unseen), GitHub (Seen).
+  const leaf = (
+    modelId: string,
+    samples: TermTestScoredSample[],
+  ): TermTestLeafInput => ({ datasetKey: "en-v1", modelId, samples });
+  const teacher = leaf(GATE_TEACHER_MODEL_ID, [
+    sample("en-001", "I opened GitHub and asked ChatGPT."),
+    sample("en-002", "Tumbler is back, and GitHub is down.", { wordErrors: 1 }),
+  ]);
+  const student = leaf(GATE_STUDENT_MODEL_ID, [
+    sample("en-001", "I opened Github and asked ChatGPT.", { wordErrors: 1 }),
+    sample("en-002", "Tumblr is back, and Github is down.", { wordErrors: 1 }),
+  ]);
+
+  test("is empty without a candidate", () => {
+    const summary = summarizeTermTest([teacher, student], dataset, OPTS);
+    expect(summary.passBar).toEqual([]);
+  });
+
+  test("a candidate at least as good on terms, and within 1 point of WER, passes", () => {
+    const summary = summarizeTermTest(
+      [
+        teacher,
+        student,
+        leaf(CANDIDATE, [
+          sample("en-001", "I opened GitHub and asked ChatGPT."),
+          sample("en-002", "Tumblr is back, and GitHub is down.", {
+            wordErrors: 2,
+          }),
+        ]),
+      ],
+      dataset,
+      OPTS,
+    );
+    expect(summary.passBar).toHaveLength(1);
+    const bar = summary.passBar[0];
+    expect(bar.modelId).toBe(CANDIDATE);
+    expect(bar.terms).toMatchObject({
+      referenceModelId: GATE_TEACHER_MODEL_ID,
+      sharedClips: 2,
+      candidate: 1,
+      reference: 0.75,
+      pass: true,
+    });
+    expect(bar.unseenTerms).toMatchObject({
+      referenceModelId: GATE_STUDENT_MODEL_ID,
+      candidate: 1,
+      reference: 1,
+      pass: true,
+    });
+    // 2/12 against 2/12: equal is within the margin.
+    expect(bar.wer.pass).toBe(true);
+    expect(bar.pass).toBe(true);
+    // The candidate also gets an ordinary model row.
+    expect(summary.models.map((m) => m.modelId)).toContain(CANDIDATE);
+  });
+
+  test("more than 1 point worse WER, or fewer Unseen Terms, fails", () => {
+    const summary = summarizeTermTest(
+      [
+        teacher,
+        student,
+        leaf(CANDIDATE, [
+          sample("en-001", "I opened GitHub and asked ChatGPT.", {
+            wordErrors: 2,
+          }),
+          sample("en-002", "Tumbler is back, and GitHub is down.", {
+            wordErrors: 2,
+          }),
+        ]),
+      ],
+      dataset,
+      OPTS,
+    );
+    const bar = summary.passBar[0];
+    expect(bar.terms.pass).toBe(true);
+    expect(bar.unseenTerms).toMatchObject({ candidate: 0, pass: false });
+    expect(bar.wer.candidate).toBeCloseTo(4 / 12);
+    expect(bar.wer.pass).toBe(false);
+    expect(bar.pass).toBe(false);
+  });
+
+  test("compares only shared clips, and is not judged without a reference", () => {
+    const summary = summarizeTermTest(
+      [
+        student,
+        leaf(CANDIDATE, [
+          sample("en-001", "I opened GitHub and asked ChatGPT."),
+        ]),
+      ],
+      dataset,
+      OPTS,
+    );
+    const bar = summary.passBar[0];
+    expect(bar.terms).toMatchObject({ sharedClips: 0, pass: null });
+    expect(bar.wer).toMatchObject({ sharedClips: 1, pass: true });
+    // en-001 holds no Unseen Term, so there is nothing to compare.
+    expect(bar.unseenTerms).toMatchObject({ sharedClips: 1, pass: null });
+    expect(bar.pass).toBeNull();
+  });
+});

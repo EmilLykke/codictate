@@ -10,7 +10,9 @@
  *   a model measured on the English half only (Cohere Transcribe) is not pooled over
  *   the same Samples as one measured on both;
  * - the training gate compares Whisper large-v3-turbo with Fluid Speech Pro on the
- *   clips both were measured on, paired.
+ *   clips both were measured on, paired;
+ * - the pass bar checks each candidate GGUF (`../candidates.ts`) against the Term Test
+ *   half of codictate#116's pass bar, on the clips it shares with each reference.
  *
  * Warmups and failed or timed-out Samples are left out of every score and counted.
  * Intervals are percentile cluster bootstraps: a sentence is the cluster (its TTS and
@@ -29,11 +31,15 @@ import {
   type BootstrapInterval,
 } from "./bootstrap";
 import type { TermTestDataset } from "./dataset";
+import { isCandidateModelId } from "../candidates";
 
 /** The Fluid Speech Pro Quantization the training gate measures. */
 export const GATE_STUDENT_MODEL_ID = "fluid-speech-pro-q4_k";
 /** The Whisper large-v3-turbo Quantization the training gate measures against. */
 export const GATE_TEACHER_MODEL_ID = "large-v3-turbo-q5_0";
+
+/** How much worse than Fluid Speech Pro's pooled WER a candidate's may be: 1 point. */
+export const PASS_BAR_WER_MARGIN = 0.01;
 
 export const DEFAULT_REPLICATES = 10_000;
 export const DEFAULT_LEVEL = 0.95;
@@ -131,6 +137,34 @@ export interface TermTestGate {
   unavailable?: string;
 }
 
+/** One pass bar comparison: a candidate and a reference model on the clips both have. */
+export interface PassBarCheck {
+  referenceModelId: string;
+  /** Clips both models have a scored Sample for. */
+  sharedClips: number;
+  candidate: number | null;
+  reference: number | null;
+  /** `null` when it could not be judged: no shared clip, or nothing to count on them. */
+  pass: boolean | null;
+}
+
+/**
+ * The Term Test half of codictate#116's pass bar for one candidate. Point estimates, as the
+ * bar is written ("at least equal", "at most 1 point worse"). FLEURS Danish and Swedish
+ * WER, part (c), is measured outside the Term Test.
+ */
+export interface TermTestPassBar {
+  modelId: string;
+  /** (a) Term accuracy at least Whisper large-v3-turbo's. */
+  terms: PassBarCheck;
+  /** (a) Unseen Term accuracy at least Fluid Speech Pro's. */
+  unseenTerms: PassBarCheck;
+  /** (b) WER at most Fluid Speech Pro's plus {@link PASS_BAR_WER_MARGIN}. */
+  wer: PassBarCheck;
+  /** All three hold; `false` once one fails; `null` while one cannot be judged. */
+  pass: boolean | null;
+}
+
 export interface TermTestSummary {
   seed: number;
   replicates: number;
@@ -138,6 +172,8 @@ export interface TermTestSummary {
   leaves: TermTestLeafSummary[];
   models: TermTestModelSummary[];
   gate: TermTestGate;
+  /** One entry per candidate GGUF, sorted by Model ID. Empty with no candidate. */
+  passBar: TermTestPassBar[];
 }
 
 /** One scored Sample with its scores precomputed, so a bootstrap replicate only sums. */
@@ -326,9 +362,92 @@ function gateOf(
   };
 }
 
+function werOf(items: ScoredItem[]): number | null {
+  let wordErrors = 0;
+  let referenceWords = 0;
+  for (const item of items) {
+    wordErrors += item.wordErrors;
+    referenceWords += item.referenceWords;
+  }
+  return referenceWords === 0 ? null : wordErrors / referenceWords;
+}
+
+/** Floating-point slack, so "at least equal" holds for equal shares computed two ways. */
+const PASS_BAR_EPSILON = 1e-9;
+
+function passBarCheck(
+  candidate: ScoredItem[],
+  referenceModelId: string,
+  reference: ScoredItem[] | undefined,
+  stat: (items: ScoredItem[]) => number | null,
+  passes: (candidate: number, reference: number) => boolean,
+): PassBarCheck {
+  const referenceByClip = new Map(
+    (reference ?? []).map((item) => [item.clipId, item]),
+  );
+  const shared = candidate.filter((item) => referenceByClip.has(item.clipId));
+  const candidateValue = stat(shared);
+  const referenceValue = stat(
+    shared.map((item) => referenceByClip.get(item.clipId)!),
+  );
+  return {
+    referenceModelId,
+    sharedClips: shared.length,
+    candidate: candidateValue,
+    reference: referenceValue,
+    pass:
+      candidateValue === null || referenceValue === null
+        ? null
+        : passes(candidateValue, referenceValue),
+  };
+}
+
+function passBarOf(
+  modelId: string,
+  scoredByModel: Map<string, ScoredItem[]>,
+): TermTestPassBar {
+  const items = scoredByModel.get(modelId) ?? [];
+  const teacher = scoredByModel.get(GATE_TEACHER_MODEL_ID);
+  const student = scoredByModel.get(GATE_STUDENT_MODEL_ID);
+  const atLeast = (c: number, r: number) => c >= r - PASS_BAR_EPSILON;
+  const terms = passBarCheck(
+    items,
+    GATE_TEACHER_MODEL_ID,
+    teacher,
+    (xs) => termAccuracyOf(xs, "all"),
+    atLeast,
+  );
+  const unseenTerms = passBarCheck(
+    items,
+    GATE_STUDENT_MODEL_ID,
+    student,
+    (xs) => termAccuracyOf(xs, "unseen"),
+    atLeast,
+  );
+  const wer = passBarCheck(
+    items,
+    GATE_STUDENT_MODEL_ID,
+    student,
+    werOf,
+    (c, r) => c <= r + PASS_BAR_WER_MARGIN + PASS_BAR_EPSILON,
+  );
+  const checks = [terms, unseenTerms, wer];
+  return {
+    modelId,
+    terms,
+    unseenTerms,
+    wer,
+    pass: checks.some((check) => check.pass === false)
+      ? false
+      : checks.some((check) => check.pass === null)
+        ? null
+        : true,
+  };
+}
+
 /**
  * Scores every leaf, pools each model over the leaves it was measured on, and judges
- * the training gate. Leaves and models come out sorted by model then pool, so the
+ * the training gate and each candidate's pass bar. Leaves and models come out sorted by model then pool, so the
  * report does not depend on the order runs were loaded in.
  *
  * Throws on a Sample whose sentence the dataset does not hold: that is a run scored
@@ -410,5 +529,9 @@ export function summarizeTermTest(
     leaves,
     models,
     gate: gateOf(scoredByModel, opts),
+    passBar: [...scoredByModel.keys()]
+      .filter(isCandidateModelId)
+      .sort(byString)
+      .map((modelId) => passBarOf(modelId, scoredByModel)),
   };
 }

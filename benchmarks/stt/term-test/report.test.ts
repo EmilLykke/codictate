@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { renderTermTestReport } from "./report";
 import type {
   TermTestGate,
+  TermTestPassBar,
   TermTestScores,
   TermTestSummary,
 } from "./summarize";
@@ -69,6 +70,7 @@ function summary(overrides: Partial<TermTestSummary> = {}): TermTestSummary {
       },
     ],
     gate: OPEN_GATE,
+    passBar: [],
     ...overrides,
   };
 }
@@ -202,5 +204,82 @@ describe("renderTermTestReport", () => {
 
   test("uses no em dashes", () => {
     expect(renderTermTestReport(summary(), META)).not.toContain("—");
+  });
+});
+
+describe("the pass bar section", () => {
+  const passing: TermTestPassBar = {
+    modelId: "candidate-codictator-r1",
+    terms: {
+      referenceModelId: "large-v3-turbo-q5_0",
+      sharedClips: 120,
+      candidate: 0.9,
+      reference: 0.85,
+      pass: true,
+    },
+    unseenTerms: {
+      referenceModelId: "fluid-speech-pro-q4_k",
+      sharedClips: 120,
+      candidate: 0.6,
+      reference: 0.55,
+      pass: true,
+    },
+    wer: {
+      referenceModelId: "fluid-speech-pro-q4_k",
+      sharedClips: 120,
+      candidate: 0.055,
+      reference: 0.05,
+      pass: true,
+    },
+    pass: true,
+  };
+
+  test("is absent with no candidate", () => {
+    expect(renderTermTestReport(summary(), META)).not.toContain("## Pass bar");
+  });
+
+  test("lists each candidate with its three checks, after the training gate", () => {
+    const md = renderTermTestReport(summary({ passBar: [passing] }), META);
+    expect(md.indexOf("## Training gate")).toBeLessThan(
+      md.indexOf("## Pass bar"),
+    );
+    expect(md.indexOf("## Pass bar")).toBeLessThan(md.indexOf("## Models"));
+    expect(md).toContain("### `candidate-codictator-r1`: Pass");
+    expect(md).toContain(
+      "| (a) Terms, at least | Whisper large-v3-turbo (`large-v3-turbo-q5_0`) | 120 | 90.0% | 85.0% | Pass |",
+    );
+    expect(md).toContain(
+      "| (a) Unseen Terms, at least | Fluid Speech Pro (`fluid-speech-pro-q4_k`) | 120 | 60.0% | 55.0% | Pass |",
+    );
+    expect(md).toContain(
+      "| (b) WER, at most 1 point worse | Fluid Speech Pro (`fluid-speech-pro-q4_k`) | 120 | 5.5% | 5.0% | Pass |",
+    );
+  });
+
+  test("a failed or unjudged check says so, and the gate text is unchanged", () => {
+    const md = renderTermTestReport(
+      summary({
+        passBar: [
+          {
+            ...passing,
+            terms: { ...passing.terms, candidate: 0.8, pass: false },
+            wer: {
+              ...passing.wer,
+              sharedClips: 0,
+              candidate: null,
+              reference: null,
+              pass: null,
+            },
+            pass: false,
+          },
+        ],
+      }),
+      META,
+    );
+    expect(md).toContain("### `candidate-codictator-r1`: Fail");
+    expect(md).toContain("| 120 | 80.0% | 85.0% | Fail |");
+    expect(md).toContain("| 0 | n/a | n/a | Not judged |");
+    expect(md).toContain("**Open.** On 120 clips");
+    expect(md).not.toContain("—");
   });
 });
